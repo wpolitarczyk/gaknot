@@ -756,7 +756,7 @@ commit. The recent work should therefore be understood as **AI-assisted
 software development** carried out **under Wojciech's mathematical direction
 and supervision**, rather than as code authored by him alone.
 
-**Mateusz Kujawski** later contributed code for signature calculations,
+**Mateusz Kujawski** and **Weronika Obcowska** later contributed code for signature calculations,
 convention alignment, and generation of algebraically slice knot examples.
 The current `src/gaknot/legacy/compute_signature.sage` retains part of that
 work.
