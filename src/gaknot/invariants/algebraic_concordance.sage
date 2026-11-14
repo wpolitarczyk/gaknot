@@ -465,10 +465,65 @@ def algebraic_cabling_coordinates(knot_or_terms):
     )
 
 
+@lru_cache(maxsize=None)
+def _cached_cabled_torus_jumps(M, p, q):
+    """Return the sparse jump items ``((location, weight), ...)`` for ``(M,p,q)``."""
+    M, p, q = normalize_cabling_generator(M, p, q)
+    base_sig = LT_signature_torus_knot(p, q)
+    cabled_sig = reparametrize(base_sig, M) if M > 1 else base_sig
+    return tuple(sorted(cabled_sig.jumps_counter.items()))
 
 
+def signature_from_cabling_coordinates(knot_or_terms):
+    r"""Compute the exact :class:`SignatureFunction` from collected coordinates.
+
+    Because formally cancelling cabling stages disappear when coordinates are
+    collected, computing jumps from ``coordinates`` avoids redundant jump
+    expansions while remaining mathematically identical to ``knot.signature()``.
+    """
+    coords = algebraic_cabling_coordinates(knot_or_terms)
+    combined = {}
+    for (M, p, q), coeff in coords.coordinates:
+        for location, weight in _cached_cabled_torus_jumps(M, p, q):
+            combined[location] = (
+                combined.get(location, Integer(0)) + coeff * Integer(weight)
+            )
+    return SignatureFunction(
+        counter=Counter({k: v for k, v in combined.items() if v != 0})
+    )
 
 
+@dataclass(frozen=True)
+class SignatureJumpWitness:
+    r"""Exact witness for a nonvanishing Levine--Tristram signature function.
+
+    Attributes:
+        argument: Rational point :math:`x \in (0, 1)` where the jump occurs.
+        half_jump: Stored jump weight :math:`j_c(x) \ne 0`.
+        signature_jump: Full signature jump :math:`2\,j_c(x)`.
+        midpoint_value: Midpoint signature value :math:`\sigma_c(x)`.
+    """
+
+    argument: object
+    half_jump: Integer
+    signature_jump: Integer
+    midpoint_value: Integer
+
+    def __post_init__(self):
+        arg = QQ(self.argument)
+        if not (0 <= arg < 1):
+            raise ValueError("Witness argument must lie in [0, 1).")
+        half_jump = _validated_integer(self.half_jump, "half_jump")
+        if half_jump == 0:
+            raise ValueError("Signature witness must have a nonzero half_jump.")
+        sig_jump = _validated_integer(self.signature_jump, "signature_jump")
+        if sig_jump != 2 * half_jump:
+            raise ValueError("signature_jump must equal 2 * half_jump.")
+        mid = _validated_integer(self.midpoint_value, "midpoint_value")
+        object.__setattr__(self, "argument", arg)
+        object.__setattr__(self, "half_jump", half_jump)
+        object.__setattr__(self, "signature_jump", sig_jump)
+        object.__setattr__(self, "midpoint_value", mid)
 
 
 

@@ -75,7 +75,9 @@ from .invariants.algebraic_concordance import (
     ALGEBRAIC_CONCORDANCE_CRITERION_VERSION,
     AlgebraicCablingCoordinates,
     CablingExpansionTerm,
+    SignatureJumpWitness,
     algebraic_cabling_coordinates,
+    signature_from_cabling_coordinates,
 )
 
 # Keep a lightweight public version string available even when the package is
@@ -143,5 +145,7 @@ __all__ = [
     'ALGEBRAIC_CONCORDANCE_CRITERION_VERSION',
     'AlgebraicCablingCoordinates',
     'CablingExpansionTerm',
+    'SignatureJumpWitness',
     'algebraic_cabling_coordinates',
+    'signature_from_cabling_coordinates',
 ]
