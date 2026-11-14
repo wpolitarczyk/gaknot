@@ -301,6 +301,23 @@ class GeneralizedAlgebraicKnot:
         from gaknot.invariants.ckp import ckp_cable_levels
         return ckp_cable_levels(self)
 
+    def algebraic_cabling_coordinates(self):
+        r"""Return the collected formal cabling coordinates of this knot.
+
+        For each signed iterated-torus component, the expansion walks from the
+        outermost cabling layer to the innermost base torus knot, accumulating
+        the outer longitudinal winding product ``M`` from the original first
+        cabling parameters while sorting each emitted torus key as
+        ``(M, min(p,q), max(p,q))``.  This does not modify the knot's stored
+        structural description.
+        """
+        from gaknot.invariants.algebraic_concordance import (
+            algebraic_cabling_coordinates,
+        )
+        return algebraic_cabling_coordinates(self)
+
+
+
 
     # ------------------------------------------------------------------
     # Shape predicates used to select specialized invariant formulas

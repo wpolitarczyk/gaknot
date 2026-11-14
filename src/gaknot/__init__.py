@@ -68,6 +68,15 @@ from .invariants.ckp import (
     ckp_torus_knot_data,
     zero_surgery_twisted_alexander_torus_knot,
 )
+from .invariants.cyclotomic_discriminant import (
+    normalize_cabling_generator,
+)
+from .invariants.algebraic_concordance import (
+    ALGEBRAIC_CONCORDANCE_CRITERION_VERSION,
+    AlgebraicCablingCoordinates,
+    CablingExpansionTerm,
+    algebraic_cabling_coordinates,
+)
 
 # Keep a lightweight public version string available even when the package is
 # imported directly from ``src/`` rather than installed through packaging
@@ -130,4 +139,9 @@ __all__ = [
     'ckp_cable_levels',
     'ckp_torus_knot_data',
     'zero_surgery_twisted_alexander_torus_knot',
+    'normalize_cabling_generator',
+    'ALGEBRAIC_CONCORDANCE_CRITERION_VERSION',
+    'AlgebraicCablingCoordinates',
+    'CablingExpansionTerm',
+    'algebraic_cabling_coordinates',
 ]
