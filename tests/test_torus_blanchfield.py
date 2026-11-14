@@ -1,0 +1,269 @@
+#!/usr/bin/env sage -python
+
+r"""Tests for Yanagida's ordinary Blanchfield formula and primary localization.
+
+Covers:
+
+* exact Laurent-polynomial construction via finite geometric sums, modular
+  Hermitian symmetry, and nonsingularity for ``T(p,q)`` and cabled blocks;
+* primary localization :math:`(b Q_d^{-1} \bmod \pi_d)` at self-reciprocal
+  cyclotomic factors :math:`\pi_d(t) = t^{-\varphi(d)/2}\Phi_d(t)`;
+* detection of omitted primary cofactors :math:`Q_d(t)` when a torus or cabled
+  polynomial has multiple cyclotomic factors;
+* the derived conversion identity
+  :math:`\beta_{t,d}(z) = \kappa_d(z)\operatorname{N}(\alpha_{t,d}(z))h_t(z)`;
+* direct comparisons with Seifert matrices for torus and cabled torus knots; and
+* cross-backend agreement of discriminant norm classes and local obstruction
+  parities for ``R30``, ``2*R30``, ``Psi_2(R30)``, ``Psi_3(R30)``, ``J``, and
+  slice relations.
+"""
+
+import pytest
+from sage.all import CyclotomicField, Integer
+
+from gaknot import (
+    GeneralizedAlgebraicKnot,
+    algebraic_cabling_coordinates,
+    cabled_torus_blanchfield_block,
+    cyclotomic_support,
+    laurent_involution,
+    seifert_blanchfield_primary_check,
+    uniformizer_conversion_factor,
+    yanagida_discriminant_comparison,
+    yanagida_satellite_blanchfield_blocks,
+    yanagida_torus_blanchfield,
+)
+import sys
+from pathlib import Path
+
+_tests_dir = Path(__file__).resolve().parent
+if str(_tests_dir) not in sys.path:
+    sys.path.insert(0, str(_tests_dir))
+
+try:
+    from tests.test_algebraic_concordance import (
+        B180_1_TERMS,
+        B240_TERMS,
+        PSI2_R30_TERMS,
+        R30_TERMS,
+    )
+except ImportError:
+    from test_algebraic_concordance import (
+        B180_1_TERMS,
+        B240_TERMS,
+        PSI2_R30_TERMS,
+        R30_TERMS,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Ordinary torus-knot Blanchfield properties
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "p, q",
+    [
+        (2, 3),
+        (2, 5),
+        (3, 4),
+        (3, 5),
+        (5, 6),
+        (2, 9),
+        (3, 8),
+        (3, 10),
+        (4, 9),
+    ],
+)
+def test_yanagida_ordinary_torus_blanchfield_symmetry_and_nonsingularity(p, q):
+    r"""Verify :math:`\Delta(t^{-1})=\Delta(t)`, :math:`B(t^{-1})=b(t)`, and :math:`b(t^{-1})\equiv b(t)\pmod\Delta`."""
+    bl = yanagida_torus_blanchfield(p, q)
+
+    assert bl.p == p
+    assert bl.q == q
+    assert p * bl.r + q * bl.s == 1
+    assert -q < bl.r < 0 < bl.s < p
+    assert bl.hermitian_symmetry_holds is True
+    assert bl.is_nonsingular is True
+    assert bl.involution(bl.symmetric_alexander) == bl.symmetric_alexander
+    assert bl.involution(bl.B_polynomial) == bl.numerator
+    assert (
+        bl.involution(bl.numerator) - bl.numerator
+        == bl.hermitian_defect_quotient * bl.symmetric_alexander
+    )
+
+
+# ---------------------------------------------------------------------------
+# Primary localization and nontrivial cofactor Q_d gate
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "M, p, q, expected_support",
+    [
+        (1, 2, 9, (6, 18)),
+        (1, 3, 8, (6, 12, 24)),
+        (1, 3, 10, (6, 15, 30)),
+        (1, 5, 6, (10, 15, 30)),
+        (5, 2, 3, (6, 30)),
+        (2, 5, 6, (15, 20, 30, 60)),
+    ],
+)
+def test_multi_factor_polynomials_require_nontrivial_primary_cofactor(
+    M,
+    p,
+    q,
+    expected_support,
+):
+    r"""Verify that :math:`Q_d(t) \ne 1` when multiple cyclotomic factors occur."""
+    block = cabled_torus_blanchfield_block(M, p, q)
+    assert block.supported_cyclotomic_indices == expected_support
+    assert len(expected_support) >= 2
+
+    for d in expected_support:
+        loc = block.localize_at(d)
+        assert loc.cofactor_is_nontrivial is True
+        assert loc.cofactor_at_root != 1
+        assert loc.raw_numerator_at_root != loc.localized_coefficient
+        assert loc.conversion_identity_holds is True
+        assert (
+            loc.trace_normalized_scalar
+            == loc.generator_change_norm * loc.manuscript_scalar
+        )
+        assert (
+            loc.localized_coefficient
+            == loc.uniformizer_conversion_factor
+            * loc.generator_change_norm
+            * loc.manuscript_scalar
+        )
+
+
+def test_omitting_primary_cofactor_changes_inert_valuation_parity_on_r30():
+    r"""Demonstrate that replacing :math:`b Q_d^{-1}` by raw :math:`b(z)` corrupts parities.
+
+    For ``R30`` at ``(d, ell) = (6, 5)``, the contributing generators are
+    ``(1, 2, 3)`` (where ``Q_6 = 1``) and ``(5, 2, 3)`` (where
+    ``D(t) = pi_6(t) pi_{30}(t)`` so ``Q_6(zeta_6) = pi_{30}(zeta_6) = 5``).
+    Dividing by ``Q_6(zeta_6) = 5`` shifts the 5-adic valuation by ``-1`` and
+    creates the true obstruction at ``(6, 5)``; omitting ``Q_6`` would falsely
+    give 5-adic valuation ``0`` and miss the ``(6, 5)`` obstruction.
+    """
+    loc_1_2_3 = cabled_torus_blanchfield_block(1, 2, 3).localize_at(6)
+    loc_5_2_3 = cabled_torus_blanchfield_block(5, 2, 3).localize_at(6)
+
+    assert not loc_1_2_3.cofactor_is_nontrivial
+    assert loc_5_2_3.cofactor_is_nontrivial
+    assert loc_5_2_3.cofactor_at_root in (5, -5)
+
+    F6 = CyclotomicField(6)
+    prime_5 = F6.primes_above(5)[0]
+
+    # True localized product has 5-adic valuation -1 (odd -> obstruction 1).
+    true_prod = loc_1_2_3.localized_coefficient * loc_5_2_3.localized_coefficient
+    assert F6.ideal(true_prod).valuation(prime_5) % 2 == 1
+
+    # Naive product without Q_6^-1 has 5-adic valuation 0 (even -> misses (6,5)).
+    naive_prod = (
+        loc_1_2_3.raw_numerator_at_root * loc_5_2_3.raw_numerator_at_root
+    )
+    assert F6.ideal(naive_prod).valuation(prime_5) % 2 == 0
+
+
+# ---------------------------------------------------------------------------
+# Direct Seifert-matrix to Yanagida Blanchfield comparisons
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "M, p, q",
+    [
+        (1, 2, 3),
+        (2, 2, 3),
+        (5, 2, 3),
+        (1, 2, 5),
+        (1, 3, 4),
+        (1, 3, 5),
+        (2, 3, 5),
+        (1, 2, 9),
+    ],
+)
+def test_seifert_matrix_and_yanagida_blanchfield_agree_at_all_primary_factors(
+    M,
+    p,
+    q,
+):
+    r"""Verify Seifert determinant and primary Hermitian bridge at every ``d``."""
+    for d in cyclotomic_support(M, p, q):
+        check = seifert_blanchfield_primary_check(M, p, q, d)
+        assert check.seifert_alexander_matches_denominator is True
+        assert check.seifert_to_yanagida_identity_holds is True
+
+
+# ---------------------------------------------------------------------------
+# Cross-backend discriminant norm classes and obstruction agreement
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "name, terms, expected_obstructions, expected_order",
+    [
+        ("R30", R30_TERMS, ((6, 5), (10, 3), (30, 3), (30, 5)), Integer(2)),
+        (
+            "2*R30",
+            (2 * algebraic_cabling_coordinates(R30_TERMS)).terms,
+            (),
+            Integer(1),
+        ),
+        ("PSI2_R30", PSI2_R30_TERMS, (), Integer(1)),
+        (
+            "PSI3_R30",
+            algebraic_cabling_coordinates(R30_TERMS).cable(3).terms,
+            ((10, 3), (18, 5), (90, 3), (90, 5)),
+            Integer(2),
+        ),
+        ("B180_1", B180_1_TERMS, (), Integer(1)),
+        ("B240", B240_TERMS, (), Integer(1)),
+    ],
+)
+def test_yanagida_discriminant_comparison_agrees_with_manuscript_criterion(
+    name,
+    terms,
+    expected_obstructions,
+    expected_order,
+):
+    """Verify norm witnesses and ideal-valuation parities across backends."""
+    comp = yanagida_discriminant_comparison(terms)
+
+    assert comp.all_norm_relations_hold is True, name
+    assert comp.all_parities_agree is True, name
+    assert comp.manuscript_obstruction_pairs == expected_obstructions, name
+    assert comp.yanagida_obstruction_pairs == expected_obstructions, name
+    assert comp.algebraic_order == expected_order, name
+    assert comp.is_algebraically_slice is (expected_order == 1), name
+
+
+def test_yanagida_comparison_on_actual_ga_knot_j():
+    """Verify satellite block assembly and comparison on the knot J and J+J."""
+    J = (
+        GeneralizedAlgebraicKnot.torus_knot(2, 3)
+        + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+        + GeneralizedAlgebraicKnot.torus_knot(3, 5)
+        - GeneralizedAlgebraicKnot.torus_knot(5, 6)
+        + GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (5, 31)])
+        - GeneralizedAlgebraicKnot.torus_knot(5, 31)
+    )
+    blocks = yanagida_satellite_blanchfield_blocks(J)
+    assert len(blocks) == 5
+
+    comp_j = yanagida_discriminant_comparison(J)
+    assert comp_j.all_norm_relations_hold is True
+    assert comp_j.all_parities_agree is True
+    assert comp_j.yanagida_obstruction_pairs == (
+        (6, 5),
+        (10, 3),
+        (30, 3),
+        (30, 5),
+    )
+    assert comp_j.algebraic_order == Integer(2)
+
+    comp_two_j = yanagida_discriminant_comparison(J + J)
+    assert comp_two_j.all_norm_relations_hold is True
+    assert comp_two_j.all_parities_agree is True
+    assert comp_two_j.yanagida_obstruction_pairs == ()
+    assert comp_two_j.is_algebraically_slice is True
