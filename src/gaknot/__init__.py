@@ -98,6 +98,21 @@ from .invariants.algebraic_concordance import (
     algebraic_concordance_invariants,
     signature_from_cabling_coordinates,
 )
+from .invariants.torus_blanchfield import (
+    CabledTorusBlanchfieldBlock,
+    PrimaryBlanchfieldLocalization,
+    SeifertBlanchfieldPrimaryCheck,
+    YanagidaConcordanceComparison,
+    YanagidaOrdinaryTorusBlanchfield,
+    YanagidaPrimaryDiscriminantComparison,
+    cabled_torus_blanchfield_block,
+    laurent_involution,
+    seifert_blanchfield_primary_check,
+    uniformizer_conversion_factor,
+    yanagida_discriminant_comparison,
+    yanagida_satellite_blanchfield_blocks,
+    yanagida_torus_blanchfield,
+)
 
 # Keep a lightweight public version string available even when the package is
 # imported directly from ``src/`` rather than installed through packaging
@@ -186,4 +201,17 @@ __all__ = [
     'algebraic_cabling_coordinates',
     'algebraic_concordance_invariants',
     'signature_from_cabling_coordinates',
+    'CabledTorusBlanchfieldBlock',
+    'PrimaryBlanchfieldLocalization',
+    'SeifertBlanchfieldPrimaryCheck',
+    'YanagidaConcordanceComparison',
+    'YanagidaOrdinaryTorusBlanchfield',
+    'YanagidaPrimaryDiscriminantComparison',
+    'cabled_torus_blanchfield_block',
+    'laurent_involution',
+    'seifert_blanchfield_primary_check',
+    'uniformizer_conversion_factor',
+    'yanagida_discriminant_comparison',
+    'yanagida_satellite_blanchfield_blocks',
+    'yanagida_torus_blanchfield',
 ]
