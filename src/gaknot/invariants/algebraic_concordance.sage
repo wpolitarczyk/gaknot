@@ -1033,3 +1033,247 @@ def algebraic_concordance_invariants(
 # ---------------------------------------------------------------------------
 # Divisibility-level relation lattices (Step 8)
 # ---------------------------------------------------------------------------
+
+def divisibility_level_generators(N):
+    r"""Return the sorted tuple of generators ``(M, p, q)`` with ``M*p*q | N``.
+
+    Follows Section 5 of the manuscript:
+
+    .. math::
+
+        \mathscr C_N = \bigoplus_{\substack{(M,p,q)\in\mathcal T \\ Mpq \mid N}}
+                       \mathbb Z e_{M;p,q}.
+    """
+    N = _validated_integer(N, "N")
+    if N < 1:
+        raise ValueError(f"Level N must be >= 1. Got {N}.")
+    divs = [Integer(d) for d in divisors(N)]
+    generators = []
+    for p in divs:
+        if p < 2:
+            continue
+        for q in divs:
+            if q <= p or gcd(p, q) != 1 or N % (p * q) != 0:
+                continue
+            for M in divisors(N // (p * q)):
+                generators.append((Integer(M), p, q))
+    return tuple(sorted(generators))
+
+
+@dataclass(frozen=True)
+class AlgebraicConcordanceLatticeResult:
+    r"""Exact integer signature kernel :math:`L` and slice sublattice :math:`A`.
+
+    For a finite family of generators :math:`t_1, \ldots, t_m`:
+
+    * :math:`L = \ker_{\mathbb Z}(J)` is the **saturated** integer kernel of the
+      jump matrix :math:`J`;
+    * :math:`\lambda: L \to \mathbb F_2^{\text{inert}}` is the local parity map
+      restricted to :math:`L`; and
+    * :math:`A = \ker(\lambda) \subseteq L` is the algebraically slice lattice,
+      satisfying :math:`2L \subseteq A \subseteq L`,
+      :math:`\operatorname{rank}_{\mathbb Z} A = \operatorname{rank}_{\mathbb Z} L = r`,
+      :math:`[L:A] = 2^s`, and :math:`\dim_{\mathbb F_2}(A/2L) = r - s`.
+    """
+
+    level: object
+    generators: tuple
+    jump_arguments: tuple = field(repr=False)
+    jump_matrix: object = field(repr=False)
+    signature_kernel_basis_matrix: object = field(repr=False)
+    signature_kernel_vectors: tuple = field(repr=False)
+    inert_pairs: tuple = field(repr=False)
+    parity_matrix: object = field(repr=False)
+    restricted_parity_matrix: object = field(repr=False)
+    signature_kernel_rank: Integer = Integer(0)
+    parity_rank: Integer = Integer(0)
+    slice_lattice_rank: Integer = Integer(0)
+    slice_lattice_index: Integer = Integer(1)
+    mod_2_kernel_dimension: Integer = Integer(0)
+    slice_lattice_basis_matrix: object = field(default=None, repr=False)
+    slice_lattice_vectors: tuple = field(default=(), repr=False)
+
+
+def _vector_to_coordinates(generators, column_vector):
+    """Convert an integer column vector in ``generators`` to coordinates."""
+    items = [
+        (gen, Integer(coeff))
+        for gen, coeff in zip(generators, column_vector)
+        if coeff != 0
+    ]
+    return AlgebraicCablingCoordinates(
+        coordinates=tuple(sorted(items)),
+        expanded_terms=(),
+    )
+
+
+def algebraic_concordance_lattice(generators_or_level):
+    r"""Compute the saturated signature kernel :math:`L` and slice lattice :math:`A`.
+
+    ``generators_or_level`` may be either a positive integer divisibility level
+    ``N`` (selecting :func:`divisibility_level_generators`) or an explicit
+    iterable of ``(M, p, q)`` triples.
+    """
+    if _is_integer(generators_or_level):
+        level = _validated_integer(generators_or_level, "level")
+        generators = divisibility_level_generators(level)
+    else:
+        if not isinstance(generators_or_level, (list, tuple)):
+            raise TypeError(
+                "generators_or_level must be an integer level N or a sequence "
+                "of (M, p, q) triples."
+            )
+        normalized = sorted(
+            {
+                normalize_cabling_generator(*triple)
+                for triple in generators_or_level
+            }
+        )
+        generators = tuple(normalized)
+        level = (
+            Integer(lcm([M * p * q for M, p, q in generators]))
+            if generators
+            else Integer(1)
+        )
+
+    num_gens = len(generators)
+    if num_gens == 0:
+        empty_zz = _immutable_matrix(matrix(ZZ, 0, 0))
+        empty_gf2 = _immutable_matrix(matrix(GF(2), 0, 0))
+        return AlgebraicConcordanceLatticeResult(
+            level=level,
+            generators=(),
+            jump_arguments=(),
+            jump_matrix=empty_zz,
+            signature_kernel_basis_matrix=empty_zz,
+            signature_kernel_vectors=(),
+            inert_pairs=(),
+            parity_matrix=empty_gf2,
+            restricted_parity_matrix=empty_gf2,
+            signature_kernel_rank=Integer(0),
+            parity_rank=Integer(0),
+            slice_lattice_rank=Integer(0),
+            slice_lattice_index=Integer(1),
+            mod_2_kernel_dimension=Integer(0),
+            slice_lattice_basis_matrix=empty_zz,
+            slice_lattice_vectors=(),
+        )
+
+    jump_dicts = [dict(_cached_cabled_torus_jumps(*t)) for t in generators]
+    if _is_integer(generators_or_level):
+        jump_arguments = tuple(
+            QQ(i) / level for i in range(1, (int(level) + 1) // 2)
+        )
+    else:
+        arg_set = {
+            arg
+            for jd in jump_dicts
+            for arg in jd.keys()
+            if 0 < arg < QQ(1) / 2
+        }
+        jump_arguments = tuple(sorted(arg_set))
+
+    J = _immutable_matrix(
+        matrix(
+            ZZ,
+            len(jump_arguments),
+            num_gens,
+            [
+                [jd.get(arg, Integer(0)) for jd in jump_dicts]
+                for arg in jump_arguments
+            ],
+        )
+    )
+
+    # J.right_kernel() over ZZ returns the saturated integer kernel L.
+    # Its basis_matrix() has basis vectors as rows; transpose so columns are
+    # basis vectors in the generator basis.
+    B_rows = J.right_kernel().basis_matrix()
+    B = _immutable_matrix(B_rows.transpose())
+    r = Integer(B.ncols())
+
+    # Verify saturation of the integer kernel basis when r > 0.
+    if r > 0:
+        snf_diag = [ B_rows.elementary_divisors()[i] for i in range(int(r)) ]
+        if any(div != 1 for div in snf_diag):
+            raise ArithmeticError(
+                f"Integer kernel basis is not saturated: elementary divisors {snf_diag}."
+            )
+
+    supported_ds = sorted(
+        {d for t in generators for d in cyclotomic_support(*t)}
+    )
+    primes = sorted(
+        {ell for t in generators for ell in generator_prime_divisors(*t)}
+    )
+    inert_pairs = tuple(
+        (d, ell)
+        for d in supported_ds
+        for ell in primes
+        if relative_prime_decomposition(d, ell).is_inert
+    )
+
+    P = _immutable_matrix(
+        matrix(
+            GF(2),
+            len(inert_pairs),
+            num_gens,
+            [
+                [
+                    cyclotomic_scalar_valuation(*t, d, ell)
+                    if d in cyclotomic_support(*t)
+                    else 0
+                    for t in generators
+                ]
+                for d, ell in inert_pairs
+            ],
+        )
+    )
+
+    restricted_P = _immutable_matrix(P * B.change_ring(GF(2)))
+    s = Integer(restricted_P.rank())
+
+    # Lift the binary parity kernel to a full-rank sublattice of Z^r:
+    # generate the preimage by integer lifts of ker(restricted_P) together with
+    # 2*I_r, then reduce to an r x r Hermite basis U.
+    if r == 0:
+        A_basis = _immutable_matrix(matrix(ZZ, num_gens, 0))
+    else:
+        ker_mod2 = restricted_P.right_kernel().basis_matrix().change_ring(ZZ)
+        two_identity = 2 * identity_matrix(ZZ, r)
+        generators_in_L = ker_mod2.stack(two_identity)
+        hnf = generators_in_L.echelon_form()
+        U = hnf[: int(r), :]
+        if abs(U.det()) != Integer(2) ** s:
+            raise ArithmeticError(
+                f"Expected slice sublattice index 2^{s}={2**s}, got |det(U)|={abs(U.det())}."
+            )
+        A_basis = _immutable_matrix(B * U.transpose())
+
+    L_vectors = tuple(
+        _vector_to_coordinates(generators, B.column(col))
+        for col in range(int(r))
+    )
+    A_vectors = tuple(
+        _vector_to_coordinates(generators, A_basis.column(col))
+        for col in range(int(r))
+    )
+
+    return AlgebraicConcordanceLatticeResult(
+        level=level,
+        generators=generators,
+        jump_arguments=jump_arguments,
+        jump_matrix=J,
+        signature_kernel_basis_matrix=B,
+        signature_kernel_vectors=L_vectors,
+        inert_pairs=inert_pairs,
+        parity_matrix=P,
+        restricted_parity_matrix=restricted_P,
+        signature_kernel_rank=r,
+        parity_rank=s,
+        slice_lattice_rank=r,
+        slice_lattice_index=Integer(2) ** s,
+        mod_2_kernel_dimension=r - s,
+        slice_lattice_basis_matrix=A_basis,
+        slice_lattice_vectors=A_vectors,
+    )
