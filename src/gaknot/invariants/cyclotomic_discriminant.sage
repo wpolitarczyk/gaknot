@@ -169,9 +169,16 @@ class RelativePrimeDecomposition:
         minus_one_in_decomposition: Whether :math:`-1 \in \langle \ell \bmod m_\ell \rangle`.
         behavior: One of ``"inert"``, ``"split"``, or ``"ramified"`` in the
             relative quadratic extension :math:`F_d/F_{0,d}`.
-        ramifies_over_rationals: Whether :math:`\ell \mid d`.  A prime may
-            ramify over :math:`\mathbb Q` while remaining unramified inert in
-            :math:`F_d/F_{0,d}` (for example :math:`(d,\ell)=(6,2)`).
+        ramifies_over_rationals: Whether :math:`\ell` ramifies in
+            :math:`F_d/\mathbb Q`, i.e., whether the absolute ramification
+            index :math:`\varphi(\ell^a) > 1` (equivalently :math:`a \ge 1` for
+            odd :math:`\ell`, or :math:`a \ge 2` for :math:`\ell = 2`).  A prime
+            may ramify over :math:`\mathbb Q` while remaining unramified inert
+            in :math:`F_d/F_{0,d}` (for example :math:`(d,\ell)=(12,2)` or
+            :math:`(12,3)`), whereas for :math:`d \equiv 2 \pmod 4` and
+            :math:`\ell = 2` (such as :math:`(d,\ell)=(6,2)`),
+            :math:`\varphi(2^1) = 1` so :math:`2` is unramified over
+            :math:`\mathbb Q`.
     """
 
     d: Integer
@@ -237,6 +244,7 @@ def _cached_relative_prime_decomposition(d, ell):
     """Internal cached implementation of :func:`relative_prime_decomposition`."""
     a = d.valuation(ell)
     m_ell = d // (ell ** a)
+    ramifies_over_rationals = bool(euler_phi(ell ** a) > 1)
     threshold = Integer(1) if ell == 2 else Integer(2)
 
     if m_ell <= threshold:
@@ -248,7 +256,7 @@ def _cached_relative_prime_decomposition(d, ell):
             multiplicative_order=Integer(1),
             minus_one_in_decomposition=True,
             behavior="ramified",
-            ramifies_over_rationals=(a > 0),
+            ramifies_over_rationals=ramifies_over_rationals,
         )
 
     residue = Mod(ell, m_ell)
@@ -265,7 +273,7 @@ def _cached_relative_prime_decomposition(d, ell):
         multiplicative_order=order,
         minus_one_in_decomposition=has_minus_one,
         behavior=behavior,
-        ramifies_over_rationals=(a > 0),
+        ramifies_over_rationals=ramifies_over_rationals,
     )
 
 

@@ -652,7 +652,13 @@ class YanagidaPrimaryDiscriminantComparison:
 
 @dataclass(frozen=True)
 class YanagidaConcordanceComparison:
-    r"""Complete cross-backend comparison for a signature-zero knot or vector."""
+    r"""Complete cross-backend comparison for a signature-zero knot or vector.
+
+    ``blocks`` (also accessible as :attr:`reduced_witt_blocks`) stores the
+    collected reduced Witt representative blocks
+    :func:`yanagida_reduced_witt_blocks`, where opposite cabled torus summands
+    cancel in the Witt group.
+    """
 
     coordinates: AlgebraicCablingCoordinates
     blocks: tuple = dataclass_field(repr=False)
@@ -666,16 +672,26 @@ class YanagidaConcordanceComparison:
     is_algebraically_slice: bool
     algebraic_order: Integer
 
+    @property
+    def reduced_witt_blocks(self):
+        """Return the collected reduced Witt representative blocks."""
+        return self.blocks
 
 
-def yanagida_satellite_blanchfield_blocks(knot_or_terms):
-    r"""Return the signed tuple of :class:`CabledTorusBlanchfieldBlock` summands.
+def yanagida_reduced_witt_blocks(knot_or_terms):
+    r"""Return the collected reduced Witt representative blocks.
 
-    By the ordinary satellite splitting for cables, the rational Blanchfield
-    form of a GA-knot is represented by the orthogonal direct sum of signed
-    cabled torus blocks :math:`c_t\,\operatorname{Bl}_{T(p,q)}(t^M)`.  The
-    blocks are kept separate rather than claiming that a connected sum is a
-    single cyclic Alexander module.
+    Collects like cabled torus generators :math:`(M, p, q)` in the free
+    coordinate group :math:`\mathscr C` and cancels opposite summands
+    :math:`B \oplus (-B)`, which are metabolic in the Witt group of rational
+    Blanchfield forms (and in Levine's algebraic concordance group
+    :math:`\mathcal{AC}`).
+
+    Because Witt cancellation discards metabolic pairs, this reduced
+    representative returns ``()`` for a formal inverse pair such as
+    ``K + (-K)`` even when the underlying Alexander module of ``K # -K`` is
+    nonzero.  Use :func:`yanagida_satellite_blanchfield_blocks` on a knot or
+    raw knot description to retain uncancelled satellite summands.
     """
     coords = algebraic_cabling_coordinates(knot_or_terms)
     return tuple(
@@ -684,6 +700,64 @@ def yanagida_satellite_blanchfield_blocks(knot_or_terms):
     )
 
 
+def yanagida_satellite_blanchfield_blocks(
+    knot_or_terms,
+    *,
+    reduce_witt=False,
+):
+    r"""Return the signed tuple of :class:`CabledTorusBlanchfieldBlock` summands.
+
+    For a :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` (or a raw knot
+    description or sequence of :class:`CablingExpansionTerm` records) with
+    ``reduce_witt=False`` (the default), this returns the **uncollected
+    structural satellite Blanchfield blocks**
+    :math:`(\varepsilon_j, \operatorname{Bl}_{T(p_j,q_j)}(t^{M_j}))` in
+    component and outer-to-inner cabling order, without cancelling opposite
+    summands.  In particular, for a connected sum such as ``K + (-K)``, both
+    the ``+1`` and ``-1`` blocks are preserved so that the returned direct sum
+    reflects the actual (metabolic, nonzero) rational Blanchfield form and
+    underlying Alexander module rather than collapsing to ``()``.
+
+    When ``reduce_witt=True``, or when ``knot_or_terms`` is already a collected
+    coordinate representation (:class:`AlgebraicCablingCoordinates`, a
+    coordinate ``dict``, or a sequence of ``(coeff, (M, p, q))`` pairs), this
+    returns the reduced Witt representative
+    :func:`yanagida_reduced_witt_blocks`.
+    """
+    from gaknot.core.gaknot import GeneralizedAlgebraicKnot
+    from gaknot.invariants.algebraic_concordance import (
+        CablingExpansionTerm,
+        _extract_coordinates_from_description,
+        _looks_like_coordinate_sequence,
+    )
+
+    if reduce_witt:
+        return yanagida_reduced_witt_blocks(knot_or_terms)
+
+    if isinstance(knot_or_terms, GeneralizedAlgebraicKnot):
+        coords = AlgebraicCablingCoordinates.from_knot(knot_or_terms)
+        return tuple(
+            (term.sign, cabled_torus_blanchfield_block(*term.generator))
+            for term in coords.expanded_terms
+        )
+
+    if isinstance(knot_or_terms, (list, tuple)) and len(knot_or_terms) > 0:
+        if any(isinstance(t, CablingExpansionTerm) for t in knot_or_terms):
+            coords = AlgebraicCablingCoordinates.from_expanded_terms(
+                knot_or_terms
+            )
+            return tuple(
+                (term.sign, cabled_torus_blanchfield_block(*term.generator))
+                for term in coords.expanded_terms
+            )
+        if not _looks_like_coordinate_sequence(knot_or_terms):
+            coords = _extract_coordinates_from_description(knot_or_terms)
+            return tuple(
+                (term.sign, cabled_torus_blanchfield_block(*term.generator))
+                for term in coords.expanded_terms
+            )
+
+    return yanagida_reduced_witt_blocks(knot_or_terms)
 
 
 def yanagida_discriminant_comparison(knot_or_terms):
@@ -706,7 +780,7 @@ def yanagida_discriminant_comparison(knot_or_terms):
         )
 
     coords = concordance.coordinates
-    blocks = yanagida_satellite_blanchfield_blocks(coords)
+    blocks = yanagida_reduced_witt_blocks(coords)
     if coords.is_empty:
         return YanagidaConcordanceComparison(
             coordinates=coords,

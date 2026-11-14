@@ -592,10 +592,13 @@ constructing number fields or invoking a generic norm solver. Passing
 `include_discriminants=True` constructs the exact conjugation-invariant
 discriminant representatives $\delta_d(c) \in \mathbb{Q}(\zeta_d)$. As an
 independent backend, `torus_blanchfield` implements Yanagida's cyclic ordinary
-Blanchfield pairing (Theorem 1.1 and Remark 2.1 of `[Y26]`), localizes each
-cabled block at $\pi_d(t) = t^{-\varphi(d)/2}\Phi_d(t)$ using its primary
-cofactor $Q_d(t) = D(t)/\pi_d(t)$, and verifies the explicit relative-norm
-conversion to the manuscript's primary Hermitian scalar. For a divisibility
+Blanchfield pairing (Theorem 1.1 and Remark 2.1 of `[Y26]`), distinguishing the
+uncollected structural satellite blocks of a knot
+(`yanagida_satellite_blanchfield_blocks`) from the collected reduced Witt
+representative (`yanagida_reduced_witt_blocks`), localizing each cabled block at
+$\pi_d(t) = t^{-\varphi(d)/2}\Phi_d(t)$ using its primary cofactor
+$Q_d(t) = D(t)/\pi_d(t)$, and verifying the explicit relative-norm conversion to
+the manuscript's primary Hermitian scalar. For a divisibility
 level $N$, `algebraic_concordance_lattice(N)` computes the saturated integer
 signature kernel $L_N$ and lifts its binary parity kernel to an integral basis
 of the algebraically slice sublattice $A_N$. Note that `tests/test_torsion_logic.py`

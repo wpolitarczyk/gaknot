@@ -150,10 +150,15 @@ class AlgebraicCablingCoordinates:
     :math:`\mathcal{AC}`: nontrivial coordinate vectors (such as :math:`2R_{30}`
     and :math:`\Psi_2 R_{30}`) map to zero in :math:`\mathcal{AC}`.
 
+    Equality (``==``) and hashing compare only the collected coordinate vector
+    ``coordinates`` in :math:`\mathscr C` so that group identities such as
+    ``a + 0 == a`` and ``1 * a == a`` hold regardless of whether ``a`` was
+    extracted from a knot or built from formal terms; ``expanded_terms`` is
+    retained for provenance inspection.
     """
 
     coordinates: tuple = ()
-    expanded_terms: tuple = ()
+    expanded_terms: tuple = field(default=(), compare=False)
 
     def __post_init__(self):
         if not isinstance(self.coordinates, (list, tuple)):
@@ -228,6 +233,31 @@ class AlgebraicCablingCoordinates:
             expanded_terms=(),
         )
 
+    @classmethod
+    def from_expanded_terms(cls, expanded_terms):
+        """Construct collected coordinates and retain provenance from expansion terms."""
+        if not isinstance(expanded_terms, (list, tuple)):
+            raise TypeError(
+                "expanded_terms must be a list or tuple of CablingExpansionTerm."
+            )
+        normalized_terms = tuple(expanded_terms)
+        if any(not isinstance(t, CablingExpansionTerm) for t in normalized_terms):
+            raise TypeError(
+                "Every entry of expanded_terms must be a CablingExpansionTerm."
+            )
+        collected = {}
+        for term in normalized_terms:
+            key = term.generator
+            collected[key] = collected.get(key, Integer(0)) + term.sign
+        coordinates = tuple(
+            (key, coeff)
+            for key, coeff in sorted(collected.items())
+            if coeff != 0
+        )
+        return cls(
+            coordinates=coordinates,
+            expanded_terms=normalized_terms,
+        )
 
     @classmethod
     def from_knot(cls, knot):
@@ -460,6 +490,7 @@ def algebraic_cabling_coordinates(knot_or_terms):
 
     * a :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` instance;
     * an existing :class:`AlgebraicCablingCoordinates` instance;
+    * a sequence of :class:`CablingExpansionTerm` records;
     * a raw knot description ``[(sign, [(p_1, q_1), ...]), ...]``; or
     * a coordinate dictionary ``{(M, p, q): c, ...}`` or sequence of
       ``(c, (M, p, q))`` / ``((M, p, q), c)`` pairs (including empty ``[]`` or
@@ -476,13 +507,15 @@ def algebraic_cabling_coordinates(knot_or_terms):
     if isinstance(knot_or_terms, (list, tuple)):
         if len(knot_or_terms) == 0:
             return AlgebraicCablingCoordinates(coordinates=(), expanded_terms=())
+        if any(isinstance(t, CablingExpansionTerm) for t in knot_or_terms):
+            return AlgebraicCablingCoordinates.from_expanded_terms(knot_or_terms)
         if _looks_like_coordinate_sequence(knot_or_terms):
             return AlgebraicCablingCoordinates.from_terms(knot_or_terms)
         return _extract_coordinates_from_description(knot_or_terms)
 
     raise TypeError(
         "Expected a GeneralizedAlgebraicKnot, AlgebraicCablingCoordinates, "
-        "knot description, or coordinate collection."
+        "CablingExpansionTerm sequence, knot description, or coordinate collection."
     )
 
 

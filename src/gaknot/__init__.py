@@ -113,6 +113,7 @@ from .invariants.torus_blanchfield import (
     seifert_blanchfield_primary_check,
     uniformizer_conversion_factor,
     yanagida_discriminant_comparison,
+    yanagida_reduced_witt_blocks,
     yanagida_satellite_blanchfield_blocks,
     yanagida_torus_blanchfield,
 )
@@ -218,6 +219,7 @@ __all__ = [
     'seifert_blanchfield_primary_check',
     'uniformizer_conversion_factor',
     'yanagida_discriminant_comparison',
+    'yanagida_reduced_witt_blocks',
     'yanagida_satellite_blanchfield_blocks',
     'yanagida_torus_blanchfield',
 ]

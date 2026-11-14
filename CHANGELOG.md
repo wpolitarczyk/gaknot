@@ -30,7 +30,8 @@ possible invariant for every generalized algebraic knot.
 - Add Yanagida's cyclic ordinary torus-knot Blanchfield formula (Theorem 1.1
   and Remark 2.1 of arXiv:2602.07575v2) and cabled satellite blocks
   (`YanagidaOrdinaryTorusBlanchfield`, `CabledTorusBlanchfieldBlock`,
-  `PrimaryBlanchfieldLocalization`, `yanagida_discriminant_comparison`),
+  `PrimaryBlanchfieldLocalization`, `yanagida_satellite_blanchfield_blocks`,
+  `yanagida_reduced_witt_blocks`, `yanagida_discriminant_comparison`),
   including primary cofactor localization $(b Q_d^{-1} \bmod \pi_d)$ and the
   derived conversion identity to the manuscript's trace-transfer convention.
 - Add saturated integer signature-kernel and algebraically slice sublattice

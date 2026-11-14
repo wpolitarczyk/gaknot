@@ -160,12 +160,18 @@ def test_distinct_cyclotomic_indices_with_isomorphic_fields_stay_separate():
 @pytest.mark.parametrize(
     "d, ell, expected_behavior, expected_ramifies_over_q",
     [
-        # (6, 2): ramifies over Q (2 | 6), but is unramified inert in CM.
-        (6, 2, "inert", True),
+        # For d = 2 mod 4 (such as 6, 10, 14, 18, 30) and ell = 2, v_2(d) = 1
+        # so phi(2^1) = 1 and 2 does NOT ramify in Q(zeta_d)/Q.
+        (6, 2, "inert", False),
         (6, 3, "ramified", True),
         (6, 5, "inert", False),
         (6, 7, "split", False),
-        # (12, 2) and (12, 3) are both relative unramified inert.
+        (10, 2, "inert", False),
+        (14, 2, "split", False),
+        (18, 2, "inert", False),
+        # (12, 2) and (12, 3) both ramify over Q (phi(4)=2>1, phi(3)=2>1) while
+        # remaining relative unramified inert in Q(zeta_12)/Q(zeta_12)^+; 5 has
+        # order 2 mod 12 with 5^1 != -1 mod 12, so (12, 5) splits.
         (12, 2, "inert", True),
         (12, 3, "inert", True),
         (12, 5, "split", False),
@@ -177,8 +183,8 @@ def test_distinct_cyclotomic_indices_with_isomorphic_fields_stay_separate():
         (20, 2, "inert", True),
         (20, 3, "split", False),
         (20, 5, "split", True),
-        # d=30 and d=60 behavior at 2, 3, 5.
-        (30, 2, "split", True),
+        # d=30 and d=60 behavior at 2, 3, 5 (for d=30, v_2(30)=1 so 2 is unramified over Q).
+        (30, 2, "split", False),
         (30, 3, "inert", True),
         (30, 5, "inert", True),
         (60, 2, "split", True),
@@ -208,6 +214,22 @@ def test_relative_prime_decomposition_cases(
     assert is_relative_inert_prime(d, ell) is (expected_behavior == "inert")
 
 
+def test_ramifies_over_rationals_matches_number_field_discriminant():
+    r"""Verify ``ramifies_over_rationals`` against ``CyclotomicField(d).discriminant()``.
+
+    In particular, for ``d == 2 (mod 4)`` (including ``d = 6, 10, 14, 18, 30``),
+    ``Q(zeta_d) = Q(zeta_{d/2})`` has odd discriminant and ``ell = 2`` is
+    unramified over ``Q`` because ``phi(2^1) = 1``.
+    """
+    for d in range(3, 41):
+        disc = CyclotomicField(d).discriminant()
+        for ell in (2, 3, 5, 7):
+            decomp = relative_prime_decomposition(d, ell)
+            expected = bool(disc % ell == 0)
+            assert decomp.ramifies_over_rationals is expected, (
+                f"Mismatch at (d={d}, ell={ell}): "
+                f"got {decomp.ramifies_over_rationals}, expected {expected}"
+            )
 
 
 def test_even_multiplicative_order_without_minus_one_is_not_inert():

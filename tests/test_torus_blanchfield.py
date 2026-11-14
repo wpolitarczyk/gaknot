@@ -30,6 +30,7 @@ from gaknot import (
     seifert_blanchfield_primary_check,
     uniformizer_conversion_factor,
     yanagida_discriminant_comparison,
+    yanagida_reduced_witt_blocks,
     yanagida_satellite_blanchfield_blocks,
     yanagida_torus_blanchfield,
 )
@@ -248,10 +249,19 @@ def test_yanagida_comparison_on_actual_ga_knot_j():
         + GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (5, 31)])
         - GeneralizedAlgebraicKnot.torus_knot(5, 31)
     )
-    blocks = yanagida_satellite_blanchfield_blocks(J)
-    assert len(blocks) == 5
+    # J has 7 uncollected structural satellite blocks (including +T(5,31) from
+    # the outer layer of T(2,3; 5,31) and -T(5,31)), and 5 collected reduced
+    # Witt blocks after opposite T(5,31) blocks cancel in the Witt group.
+    uncollected_blocks = yanagida_satellite_blanchfield_blocks(J)
+    assert len(uncollected_blocks) == 7
+
+    witt_blocks = yanagida_reduced_witt_blocks(J)
+    assert len(witt_blocks) == 5
+    assert yanagida_satellite_blanchfield_blocks(J, reduce_witt=True) == witt_blocks
 
     comp_j = yanagida_discriminant_comparison(J)
+    assert comp_j.blocks == witt_blocks
+    assert comp_j.reduced_witt_blocks == witt_blocks
     assert comp_j.all_norm_relations_hold is True
     assert comp_j.all_parities_agree is True
     assert comp_j.yanagida_obstruction_pairs == (
@@ -267,3 +277,117 @@ def test_yanagida_comparison_on_actual_ga_knot_j():
     assert comp_two_j.all_parities_agree is True
     assert comp_two_j.yanagida_obstruction_pairs == ()
     assert comp_two_j.is_algebraically_slice is True
+
+
+def test_trefoil_plus_inverse_distinguishes_witt_triviality_from_alexander_module():
+    r"""Distinguish Witt triviality of ``K + (-K)`` from its nonzero Alexander module.
+
+    For ``K = T(2, 3)``, ``K # -K`` is algebraically slice and its reduced Witt
+    representative is empty ``()``, but its actual rational Blanchfield pairing
+    is the nonzero metabolic direct sum of ``+Bl_{T(2,3)}`` and ``-Bl_{T(2,3)}``
+    on an Alexander module with polynomial ``(t^2 - t + 1)^2 != 1``.
+    """
+    trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    pair = trefoil + (-trefoil)
+
+    alex = pair.alexander_polynomial()
+    t_poly = alex.parent().gen()
+    assert alex == (t_poly ** 2 - t_poly + 1) ** 2
+    assert alex != 1
+
+    # Uncollected structural satellite blocks preserve both +T(2,3) and -T(2,3).
+    uncollected = yanagida_satellite_blanchfield_blocks(pair)
+    block_2_3 = cabled_torus_blanchfield_block(1, 2, 3)
+    assert uncollected == ((Integer(1), block_2_3), (Integer(-1), block_2_3))
+
+    laurent_ring = block_2_3.base_blanchfield.laurent_ring
+    t_laurent = laurent_ring.gen()
+    combined_sym_den = (
+        uncollected[0][1].symmetric_denominator
+        * uncollected[1][1].symmetric_denominator
+    )
+    assert combined_sym_den == (t_laurent ** -2) * laurent_ring(alex)
+
+    # Reduced Witt blocks cancel the opposite pair in the Witt group.
+    assert yanagida_reduced_witt_blocks(pair) == ()
+    assert yanagida_satellite_blanchfield_blocks(pair, reduce_witt=True) == ()
+
+    # Test all supported input representations across both modes:
+    # 1. CablingExpansionTerm sequence (from pair.algebraic_cabling_coordinates().expanded_terms)
+    expanded_seq = pair.algebraic_cabling_coordinates().expanded_terms
+    assert len(expanded_seq) == 2
+    assert algebraic_cabling_coordinates(expanded_seq) == pair.algebraic_cabling_coordinates()
+    assert algebraic_cabling_coordinates(expanded_seq).expanded_terms == expanded_seq
+    assert (
+        yanagida_satellite_blanchfield_blocks(expanded_seq, reduce_witt=False)
+        == ((Integer(1), block_2_3), (Integer(-1), block_2_3))
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(expanded_seq, reduce_witt=True)
+        == ()
+    )
+    assert yanagida_reduced_witt_blocks(expanded_seq) == ()
+
+    # 2. Raw knot description [(1, [(2, 3)]), (-1, [(2, 3)])]
+    raw_desc = pair.description
+    assert (
+        yanagida_satellite_blanchfield_blocks(raw_desc, reduce_witt=False)
+        == ((Integer(1), block_2_3), (Integer(-1), block_2_3))
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(raw_desc, reduce_witt=True)
+        == ()
+    )
+    assert yanagida_reduced_witt_blocks(raw_desc) == ()
+
+    # 3. Collected coordinate inputs (AlgebraicCablingCoordinates, pair list, dict)
+    collected_coords = pair.algebraic_cabling_coordinates()
+    assert (
+        yanagida_satellite_blanchfield_blocks(
+            collected_coords,
+            reduce_witt=False,
+        )
+        == ()
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(
+            collected_coords,
+            reduce_witt=True,
+        )
+        == ()
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(
+            [(1, (1, 2, 3)), (-1, (1, 2, 3))],
+            reduce_witt=False,
+        )
+        == ()
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(
+            [(1, (1, 2, 3)), (-1, (1, 2, 3))],
+            reduce_witt=True,
+        )
+        == ()
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(
+            {(1, 2, 3): 1},
+            reduce_witt=False,
+        )
+        == ((Integer(1), block_2_3),)
+    )
+    assert (
+        yanagida_satellite_blanchfield_blocks(
+            {(1, 2, 3): 1},
+            reduce_witt=True,
+        )
+        == ((Integer(1), block_2_3),)
+    )
+
+    comp = yanagida_discriminant_comparison(pair)
+    assert comp.coordinates.is_empty is True
+    assert comp.blocks == ()
+    assert comp.reduced_witt_blocks == ()
+    assert comp.is_algebraically_slice is True
+    assert comp.algebraic_order == Integer(1)

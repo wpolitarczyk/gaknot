@@ -255,6 +255,53 @@ def test_repeated_positive_and_negative_coefficients_collect_accurately():
     assert coords.coefficient_of(4, 3, 5) == 0
 
 
+def test_coordinate_equality_hash_and_group_identities_ignore_provenance(
+    r30_knot_j,
+):
+    """Verify group identities, formal-vs-knot equality, and set/dict keys."""
+    trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    a = algebraic_cabling_coordinates(trefoil)
+    zero = algebraic_cabling_coordinates([])
+    formal_a = algebraic_cabling_coordinates(a.terms)
+
+    # Provenance is retained on knot-derived coordinates and empty on formal ones.
+    assert len(a.expanded_terms) == 1
+    assert len(formal_a.expanded_terms) == 0
+    assert len((a + zero).expanded_terms) == 0
+
+    # Group identities and formal-vs-knot equality hold in C.
+    assert a + zero == a
+    assert zero + a == a
+    assert 1 * a == a
+    assert a * 1 == a
+    assert -(-a) == a
+    assert a - a == zero
+    assert a + (-a) == zero
+    assert formal_a == a
+    assert (trefoil + (-trefoil)).algebraic_cabling_coordinates() == zero
+    assert len((trefoil + (-trefoil)).algebraic_cabling_coordinates().expanded_terms) == 2
+
+    # Same checks on the six-summand knot J (7 expanded terms -> 5 collected coordinates).
+    coords_j = r30_knot_j.algebraic_cabling_coordinates()
+    formal_r30 = algebraic_cabling_coordinates(R30_TERMS)
+    assert len(coords_j.expanded_terms) == 7
+    assert len(formal_r30.expanded_terms) == 0
+    assert coords_j == formal_r30
+    assert coords_j + zero == coords_j
+    assert 1 * coords_j == coords_j
+    assert coords_j.cable(1) == coords_j
+
+    # Hashing and set/dict behavior are independent of provenance.
+    assert hash(a) == hash(formal_a) == hash(a + zero) == hash(1 * a)
+    assert hash(coords_j) == hash(formal_r30) == hash(coords_j + zero)
+    assert len({a, formal_a, a + zero, 1 * a}) == 1
+    assert len({coords_j, formal_r30, coords_j + zero, 1 * coords_j}) == 1
+
+    lookup = {a: "trefoil", coords_j: "r30"}
+    assert lookup[formal_a] == "trefoil"
+    assert lookup[a + zero] == "trefoil"
+    assert lookup[formal_r30] == "r30"
+    assert lookup[1 * coords_j] == "r30"
 
 
 # ---------------------------------------------------------------------------
