@@ -90,12 +90,61 @@ def normalize_cabling_generator(M, p, q):
     return M, p, q
 
 
+@lru_cache(maxsize=None)
+def _cached_cyclotomic_support(M, p, q):
+    """Internal cached support calculation for normalized ``(M, p, q)``."""
+    level = M * p * q
+    product_pq = p * q
+    supported = []
+    for d in divisors(level):
+        d = Integer(d)
+        if d < 3:
+            continue
+        d_prime = d // gcd(d, M)
+        if (
+            product_pq % d_prime == 0
+            and p % d_prime != 0
+            and q % d_prime != 0
+        ):
+            supported.append(d)
+    return tuple(supported)
 
 
+def cyclotomic_support(M, p, q):
+    r"""Return the sorted tuple of cyclotomic indices supported by ``(M,p,q)``.
+
+    This implements equation ``(eq:support)``:
+
+    .. math::
+
+        \mathcal S_{M,p,q}
+        = \left\{
+            d \mid Mpq :
+            d \ge 3,\ d' = \frac{d}{\gcd(d,M)} \mid pq,
+            \ d' \nmid p,\ d' \nmid q
+          \right\}.
+
+    Because :math:`d'` must have nontrivial coprime factors dividing both
+    :math:`p` and :math:`q`, neither :math:`d=1` nor :math:`d=2` can occur.
+    """
+    M, p, q = normalize_cabling_generator(M, p, q)
+    return _cached_cyclotomic_support(M, p, q)
 
 
+@lru_cache(maxsize=None)
+def _cached_generator_prime_divisors(M, p, q):
+    """Return the prime divisors of ``M*p*q`` for normalized ``(M,p,q)``."""
+    primes = set()
+    for factor in (M, p, q):
+        for ell in Integer(factor).prime_divisors():
+            primes.add(Integer(ell))
+    return tuple(sorted(primes))
 
 
+def generator_prime_divisors(M, p, q):
+    """Return the sorted prime divisors of ``M*p*q`` without forming an LCM."""
+    M, p, q = normalize_cabling_generator(M, p, q)
+    return _cached_generator_prime_divisors(M, p, q)
 
 
 

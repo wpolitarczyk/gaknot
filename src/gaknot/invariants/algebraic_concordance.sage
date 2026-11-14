@@ -64,6 +64,8 @@ from gaknot.invariants.cyclotomic_discriminant import (
     _is_integer,
     _validated_integer,
     collect_coordinate_mapping,
+    cyclotomic_support,
+    generator_prime_divisors,
     normalize_cabling_generator,
 )
 from gaknot.invariants.signature import SignatureFunction
@@ -262,7 +264,21 @@ class AlgebraicCablingCoordinates:
             return False
         return gcd([abs(coeff) for _, coeff in self.coordinates]) == 1
 
+    @property
+    def supported_cyclotomic_indices(self):
+        r"""Return the sorted union :math:`\bigcup_{c_t\ne 0} \mathcal S_t`."""
+        indices = set()
+        for (M, p, q), _ in self.coordinates:
+            indices.update(cyclotomic_support(M, p, q))
+        return tuple(sorted(indices))
 
+    @property
+    def candidate_primes(self):
+        r"""Return the sorted prime divisors of :math:`N(c)` without forming the LCM."""
+        primes = set()
+        for (M, p, q), _ in self.coordinates:
+            primes.update(generator_prime_divisors(M, p, q))
+        return tuple(sorted(primes))
 
     def as_dict(self):
         """Return a fresh dictionary ``{(M, p, q): coefficient}``."""

@@ -69,6 +69,8 @@ from .invariants.ckp import (
     zero_surgery_twisted_alexander_torus_knot,
 )
 from .invariants.cyclotomic_discriminant import (
+    cyclotomic_support,
+    generator_prime_divisors,
     normalize_cabling_generator,
 )
 from .invariants.algebraic_concordance import (
@@ -141,6 +143,8 @@ __all__ = [
     'ckp_cable_levels',
     'ckp_torus_knot_data',
     'zero_surgery_twisted_alexander_torus_knot',
+    'cyclotomic_support',
+    'generator_prime_divisors',
     'normalize_cabling_generator',
     'ALGEBRAIC_CONCORDANCE_CRITERION_VERSION',
     'AlgebraicCablingCoordinates',
