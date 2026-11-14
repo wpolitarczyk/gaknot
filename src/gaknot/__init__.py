@@ -69,9 +69,16 @@ from .invariants.ckp import (
     zero_surgery_twisted_alexander_torus_knot,
 )
 from .invariants.cyclotomic_discriminant import (
+    RelativePrimeDecomposition,
+    cyclotomic_prime_power_valuation_term,
+    cyclotomic_scalar_valuation,
     cyclotomic_support,
+    cyclotomic_valuation_parity,
+    cyclotomic_valuation_sum,
     generator_prime_divisors,
+    is_relative_inert_prime,
     normalize_cabling_generator,
+    relative_prime_decomposition,
 )
 from .invariants.algebraic_concordance import (
     ALGEBRAIC_CONCORDANCE_CRITERION_VERSION,
@@ -143,9 +150,16 @@ __all__ = [
     'ckp_cable_levels',
     'ckp_torus_knot_data',
     'zero_surgery_twisted_alexander_torus_knot',
+    'RelativePrimeDecomposition',
+    'cyclotomic_prime_power_valuation_term',
+    'cyclotomic_scalar_valuation',
     'cyclotomic_support',
+    'cyclotomic_valuation_parity',
+    'cyclotomic_valuation_sum',
     'generator_prime_divisors',
+    'is_relative_inert_prime',
     'normalize_cabling_generator',
+    'relative_prime_decomposition',
     'ALGEBRAIC_CONCORDANCE_CRITERION_VERSION',
     'AlgebraicCablingCoordinates',
     'CablingExpansionTerm',

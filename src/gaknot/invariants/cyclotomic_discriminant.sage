@@ -147,18 +147,218 @@ def generator_prime_divisors(M, p, q):
     return _cached_generator_prime_divisors(M, p, q)
 
 
+@dataclass(frozen=True)
+class RelativePrimeDecomposition:
+    r"""Decomposition data for a rational prime in :math:`F_d/F_{0,d}`.
+
+    Attributes:
+        d: Cyclotomic index :math:`d \ge 3`.
+        ell: Rational prime :math:`\ell`.
+        a: Exact valuation :math:`v_\ell(d)`.
+        m_ell: Prime-to-:math:`\ell` part :math:`d/\ell^a`.
+        multiplicative_order: Order of :math:`\ell \bmod m_\ell` when
+            :math:`m_\ell > 1`, else ``1``.
+        minus_one_in_decomposition: Whether :math:`-1 \in \langle \ell \bmod m_\ell \rangle`.
+        behavior: One of ``"inert"``, ``"split"``, or ``"ramified"`` in the
+            relative quadratic extension :math:`F_d/F_{0,d}`.
+        ramifies_over_rationals: Whether :math:`\ell \mid d`.  A prime may
+            ramify over :math:`\mathbb Q` while remaining unramified inert in
+            :math:`F_d/F_{0,d}` (for example :math:`(d,\ell)=(6,2)`).
+    """
+
+    d: Integer
+    ell: Integer
+    a: Integer
+    m_ell: Integer
+    multiplicative_order: Integer
+    minus_one_in_decomposition: bool
+    behavior: str
+    ramifies_over_rationals: bool
+
+    def __post_init__(self):
+        d = _validated_integer(self.d, "d")
+        ell = _validated_integer(self.ell, "ell")
+        a = _validated_integer(self.a, "a")
+        m_ell = _validated_integer(self.m_ell, "m_ell")
+        multiplicative_order = _validated_integer(
+            self.multiplicative_order,
+            "multiplicative_order",
+        )
+        if d < 3:
+            raise ValueError("Cyclotomic index d must be at least 3.")
+        if not is_prime(ell):
+            raise ValueError(f"ell must be a prime number. Got {ell}.")
+        if self.behavior not in ("inert", "split", "ramified"):
+            raise ValueError(
+                "behavior must be 'inert', 'split', or 'ramified'."
+            )
+        object.__setattr__(self, "d", d)
+        object.__setattr__(self, "ell", ell)
+        object.__setattr__(self, "a", a)
+        object.__setattr__(self, "m_ell", m_ell)
+        object.__setattr__(self, "multiplicative_order", multiplicative_order)
+        object.__setattr__(
+            self,
+            "minus_one_in_decomposition",
+            bool(self.minus_one_in_decomposition),
+        )
+        object.__setattr__(
+            self,
+            "ramifies_over_rationals",
+            bool(self.ramifies_over_rationals),
+        )
+
+    @property
+    def is_inert(self):
+        """Return whether primes above ``ell`` are unramified inert in ``F_d/F_{0,d}``."""
+        return self.behavior == "inert"
+
+    @property
+    def is_split(self):
+        """Return whether primes above ``ell`` split in ``F_d/F_{0,d}``."""
+        return self.behavior == "split"
+
+    @property
+    def is_ramified_in_cm(self):
+        """Return whether primes above ``ell`` ramify in ``F_d/F_{0,d}``."""
+        return self.behavior == "ramified"
 
 
+@lru_cache(maxsize=None)
+def _cached_relative_prime_decomposition(d, ell):
+    """Internal cached implementation of :func:`relative_prime_decomposition`."""
+    a = d.valuation(ell)
+    m_ell = d // (ell ** a)
+    threshold = Integer(1) if ell == 2 else Integer(2)
+
+    if m_ell <= threshold:
+        return RelativePrimeDecomposition(
+            d=d,
+            ell=ell,
+            a=a,
+            m_ell=m_ell,
+            multiplicative_order=Integer(1),
+            minus_one_in_decomposition=True,
+            behavior="ramified",
+            ramifies_over_rationals=(a > 0),
+        )
+
+    residue = Mod(ell, m_ell)
+    order = Integer(residue.multiplicative_order())
+    has_minus_one = bool(
+        order % 2 == 0 and (residue ** (order // 2)) == Mod(-1, m_ell)
+    )
+    behavior = "inert" if has_minus_one else "split"
+    return RelativePrimeDecomposition(
+        d=d,
+        ell=ell,
+        a=a,
+        m_ell=m_ell,
+        multiplicative_order=order,
+        minus_one_in_decomposition=has_minus_one,
+        behavior=behavior,
+        ramifies_over_rationals=(a > 0),
+    )
 
 
+def relative_prime_decomposition(d, ell):
+    r"""Classify the relative behavior of ``ell`` in :math:`F_d/F_{0,d}`.
+
+    Putting :math:`a=v_\ell(d)` and :math:`m_\ell=d/\ell^a`, the primes of
+    :math:`F_{0,d}` above :math:`\ell` are unramified in :math:`F_d/F_{0,d}`
+    if and only if :math:`m_\ell > 1` (for :math:`\ell=2`) or :math:`m_\ell > 2`
+    (for odd :math:`\ell`).  In the unramified case, they are inert exactly
+    when :math:`-1 \in \langle \ell \bmod m_\ell \rangle`, which requires both
+    even multiplicative order :math:`h` and :math:`\ell^{h/2} \equiv -1 \pmod{m_\ell}`.
+    """
+    d = _validated_integer(d, "d")
+    ell = _validated_integer(ell, "ell")
+    if d < 3:
+        raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
+    if not is_prime(ell):
+        raise ValueError(f"ell must be a rational prime. Got {ell}.")
+    return _cached_relative_prime_decomposition(d, ell)
 
 
+def is_relative_inert_prime(d, ell):
+    r"""Return whether ``(d, ell)`` is an unramified inert pair in :math:`F_d/F_{0,d}`."""
+    return relative_prime_decomposition(d, ell).is_inert
 
 
+def cyclotomic_prime_power_valuation_term(d, ell, r):
+    r"""Return :math:`E_\ell(r)=\varphi(\ell^a)/\varphi(r)` when :math:`r=\ell^b>1`.
+
+    For :math:`r>1`, :math:`1-\zeta_r` is a unit away from :math:`\ell` and is a
+    global unit whenever :math:`r` is not a prime power.  When :math:`r=\ell^b`
+    with :math:`b\ge 1` and :math:`r\mid d`, its valuation at every prime of
+    :math:`F_d` above :math:`\ell` is :math:`\varphi(\ell^a)/\varphi(\ell^b)`.
+    """
+    d = _validated_integer(d, "d")
+    ell = _validated_integer(ell, "ell")
+    r = _validated_integer(r, "r")
+    if d < 3:
+        raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
+    if not is_prime(ell):
+        raise ValueError(f"ell must be a rational prime. Got {ell}.")
+    if r <= 1:
+        return Integer(0)
+
+    b = r.valuation(ell)
+    if b == 0 or r != ell ** b:
+        return Integer(0)
+
+    a = d.valuation(ell)
+    e = euler_phi(ell ** a)
+    phi_r = euler_phi(r)
+    quotient, remainder = divmod(e, phi_r)
+    if remainder != 0:
+        raise ArithmeticError(
+            f"Expected phi(ell^a)={e} to be divisible by phi(r)={phi_r} "
+            f"for d={d}, ell={ell}, r={r}."
+        )
+    return Integer(quotient)
 
 
+@lru_cache(maxsize=None)
+def _cached_cyclotomic_scalar_valuation(M, p, q, d, ell):
+    """Internal cached implementation of :func:`cyclotomic_scalar_valuation`."""
+    a = d.valuation(ell)
+    e = euler_phi(ell ** a)
+    d_prime = d // gcd(d, M)
+    u = gcd(d_prime, p)
+    v = gcd(d_prime, q)
+    d_two = d // gcd(d, 2)
+
+    # Retain the d' term explicitly to match equation (eq:valuation) of the
+    # specification; for supported d, d'=u*v has two coprime factors > 1 so
+    # E_ell(d') is zero.
+    return Integer(
+        (M * p * q).valuation(ell) * e
+        + cyclotomic_prime_power_valuation_term(d, ell, d_prime)
+        + cyclotomic_prime_power_valuation_term(d, ell, u)
+        + cyclotomic_prime_power_valuation_term(d, ell, v)
+        - cyclotomic_prime_power_valuation_term(d, ell, d_two)
+    )
 
 
+def cyclotomic_scalar_valuation(M, p, q, d, ell):
+    r"""Return :math:`\nu_{d,\ell}(M,p,q)` from equation ``(eq:valuation)``.
+
+    For :math:`d \in \mathcal S_{M,p,q}` and any rational prime :math:`\ell`,
+    every prime ideal :math:`\mathfrak P` of :math:`F_d` above :math:`\ell`
+    assigns the same valuation :math:`\nu_{d,\ell}(M,p,q)` to the primary
+    rank-one coefficient :math:`h_{M;p,q}(\zeta_d)`.
+    """
+    M, p, q = normalize_cabling_generator(M, p, q)
+    d = _validated_integer(d, "d")
+    ell = _validated_integer(ell, "ell")
+    if not is_prime(ell):
+        raise ValueError(f"ell must be a rational prime. Got {ell}.")
+    if d not in _cached_cyclotomic_support(M, p, q):
+        raise ValueError(
+            f"Cyclotomic index d={d} is not in the support of ({M}, {p}, {q})."
+        )
+    return _cached_cyclotomic_scalar_valuation(M, p, q, d, ell)
 
 
 def _iter_normalized_coordinate_items(terms_or_coordinates):
@@ -220,3 +420,29 @@ def collect_coordinate_mapping(terms_or_coordinates):
         for triple, coeff in sorted(collected.items())
         if coeff != 0
     }
+
+
+def cyclotomic_valuation_sum(terms_or_coordinates, d, ell):
+    r"""Return the unreduced integer valuation sum :math:`\sum c_t \nu_{d,\ell}(t)`."""
+    d = _validated_integer(d, "d")
+    ell = _validated_integer(ell, "ell")
+    if d < 3:
+        raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
+    if not is_prime(ell):
+        raise ValueError(f"ell must be a rational prime. Got {ell}.")
+
+    collected = collect_coordinate_mapping(terms_or_coordinates)
+    total = Integer(0)
+    for (M, p, q), coeff in collected.items():
+        if d in _cached_cyclotomic_support(M, p, q):
+            total += coeff * _cached_cyclotomic_scalar_valuation(M, p, q, d, ell)
+    return total
+
+
+def cyclotomic_valuation_parity(terms_or_coordinates, d, ell):
+    r"""Return :math:`\lambda_{d,\ell}(c) \in \{0,1\}` for an inert pair ``(d, ell)``."""
+    if not is_relative_inert_prime(d, ell):
+        raise ValueError(
+            f"Pair (d={d}, ell={ell}) is not an unramified inert pair in F_d/F_{{0,d}}."
+        )
+    return Integer(cyclotomic_valuation_sum(terms_or_coordinates, d, ell) % 2)

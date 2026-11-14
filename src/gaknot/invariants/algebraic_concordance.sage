@@ -64,9 +64,11 @@ from gaknot.invariants.cyclotomic_discriminant import (
     _is_integer,
     _validated_integer,
     collect_coordinate_mapping,
+    cyclotomic_scalar_valuation,
     cyclotomic_support,
     generator_prime_divisors,
     normalize_cabling_generator,
+    relative_prime_decomposition,
 )
 from gaknot.invariants.signature import SignatureFunction
 
