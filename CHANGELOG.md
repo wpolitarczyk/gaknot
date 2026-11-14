@@ -7,6 +7,8 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+## 1.1.0 - 2026-11-14
+
 ### Mathematical functionality
 
 - Add collected formal cabling coordinates (`AlgebraicCablingCoordinates`,

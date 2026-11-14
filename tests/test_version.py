@@ -43,6 +43,6 @@ def test_public_version_matches_packaging_metadata():
     assert __version__ == _pyproject_version()
 
 
-def test_current_release_is_version_one():
-    """Pin the intentional first stable release until the next version bump."""
-    assert __version__ == "1.0.0"
+def test_current_release_is_version_one_one():
+    """Pin the algebraic-sliceness release until the next version bump."""
+    assert __version__ == "1.1.0"

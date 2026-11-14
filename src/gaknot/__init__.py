@@ -122,7 +122,7 @@ from .invariants.torus_blanchfield import (
 # imported directly from ``src/`` rather than installed through packaging
 # metadata.  ``tests/test_version.py`` verifies that this value stays aligned
 # with the version declared in ``pyproject.toml``.
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 __all__ = [
     '__version__',
