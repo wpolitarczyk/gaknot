@@ -14,6 +14,7 @@ objects introduced earlier.
 | [`05_nondivisible_satellite_signatures.ipynb`](05_nondivisible_satellite_signatures.ipynb) | Induced companion characters, exact phase orbits, nondivisible Theorem 4.19 assembly, dimensional checks, and current pattern-profile limitations |
 | [`06_marchwicka_politarczyk_computation.ipynb`](06_marchwicka_politarczyk_computation.ipynb) | Theorem 1.1 of Marchwicka--Politarczyk, its eight-summand knot, primary linking forms, metabolizer interpretation, exhaustive isotropic-line searches, and optional text logging |
 | [`07_conway_kim_politarczyk_computation.ipynb`](07_conway_kim_politarczyk_computation.ipynb) | CKP `s`-levels, branched-cover character orbits, Proposition 3.2 representation matrices, Fox determinants, exterior and zero-surgery twisted Alexander representatives, cyclotomic root supports, and optional audit logging |
+| [`08_algebraic_sliceness_and_discriminants.ipynb`](08_algebraic_sliceness_and_discriminants.ipynb) | Collected cabling coordinates, the three algebraic-concordance orders (`1`, `2`, `Infinity`), local unramified inert-prime valuation parities, the level-30 relation `R_30` and its cabling dichotomy, optional exact cyclotomic discriminants, Yanagida's ordinary Blanchfield backend, and saturated relation lattices |
 
 ## Starting Jupyter with SageMath
 

@@ -5,6 +5,52 @@ This file records user-visible changes to `gaknot`. The project follows
 documented public API that users may rely on, not the completion of every
 possible invariant for every generalized algebraic knot.
 
+## Unreleased
+
+### Mathematical functionality
+
+- Add collected formal cabling coordinates (`AlgebraicCablingCoordinates`,
+  `CablingExpansionTerm`, `algebraic_cabling_coordinates`) and convenience
+  methods `knot.algebraic_cabling_coordinates()`,
+  `knot.algebraic_concordance_invariants()`, and
+  `knot.is_algebraically_slice()`.
+- Decide Levine algebraic concordance for arbitrary GA-knots and formal
+  coordinate vectors (`algebraic_concordance_invariants`,
+  `AlgebraicConcordanceResult`), returning order `1`, `2`, or `Infinity` with
+  an inspectable certificate of signature jump witnesses, supported cyclotomic
+  indices, candidate rational primes, and relative unramified inert-prime
+  valuation parities.
+- Add cyclotomic support enumeration, relative CM prime decomposition
+  (`RelativePrimeDecomposition`, `relative_prime_decomposition`,
+  `is_relative_inert_prime`), exact integer scalar valuations
+  (`cyclotomic_scalar_valuation`), optional exact cyclotomic Hermitian scalars
+  and discriminant representatives (`CyclotomicDiscriminantRepresentative`,
+  `cyclotomic_discriminant_representative`), and direct Seifert-matrix
+  eigencomponent checks (`seifert_matrix_primary_check`).
+- Add Yanagida's cyclic ordinary torus-knot Blanchfield formula (Theorem 1.1
+  and Remark 2.1 of arXiv:2602.07575v2) and cabled satellite blocks
+  (`YanagidaOrdinaryTorusBlanchfield`, `CabledTorusBlanchfieldBlock`,
+  `PrimaryBlanchfieldLocalization`, `yanagida_discriminant_comparison`),
+  including primary cofactor localization $(b Q_d^{-1} \bmod \pi_d)$ and the
+  derived conversion identity to the manuscript's trace-transfer convention.
+- Add saturated integer signature-kernel and algebraically slice sublattice
+  computations (`algebraic_concordance_lattice`,
+  `AlgebraicConcordanceLatticeResult`, `divisibility_level_generators`).
+
+### Documentation and verification
+
+- Add `tests/test_algebraic_concordance.py`,
+  `tests/test_cyclotomic_discriminant.py`, and
+  `tests/test_torus_blanchfield.py`, covering the level-30 relation `R30`, its
+  double `2*R30`, the cabling dichotomy `psi_k(R30)` for `1 <= k <= 30`, the
+  six-summand realization `J`, the five higher-level slice relations, 66 direct
+  prime-ideal valuation checks, 8 direct Seifert-matrix eigencomponent checks,
+  and cross-backend Blanchfield comparisons.
+- Add the executable tutorial
+  `notebooks/08_algebraic_sliceness_and_discriminants.ipynb`.
+- Clarify that `tests/test_torsion_logic.py` tests torsion in cyclic
+  branched-cover homology rather than Levine algebraic-concordance torsion.
+
 ## 1.0.0 - 2026-09-01
 
 Version 1.0.0 is the first stable release of the substantially rebuilt
