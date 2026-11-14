@@ -61,9 +61,12 @@ from gaknot.invariants.LT_signature import (
     reparametrize,
 )
 from gaknot.invariants.cyclotomic_discriminant import (
+    CyclotomicDiscriminantRepresentative,
+    _immutable_matrix,
     _is_integer,
     _validated_integer,
     collect_coordinate_mapping,
+    cyclotomic_discriminant_representative,
     cyclotomic_scalar_valuation,
     cyclotomic_support,
     generator_prime_divisors,
@@ -544,10 +547,487 @@ class SignatureJumpWitness:
         object.__setattr__(self, "midpoint_value", mid)
 
 
+@dataclass(frozen=True)
+class PrimaryConcordanceComponent:
+    r"""Diagnostic and certificate data for one supported cyclotomic index ``d``."""
+
+    d: Integer
+    contributing_coordinates: tuple
+    signed_rank_sum: Integer
+    reduced_rank: Integer
+    candidate_primes: tuple
+    inert_primes: tuple
+    split_primes: tuple
+    ramified_primes: tuple
+    valuations_by_prime: tuple
+    term_valuations: tuple = field(repr=False)
+    inert_parities: tuple = ()
+    obstruction_primes: tuple = ()
+    discriminant: object = None
+
+    def __post_init__(self):
+        d = _validated_integer(self.d, "d")
+        signed_rank_sum = _validated_integer(
+            self.signed_rank_sum,
+            "signed_rank_sum",
+        )
+        reduced_rank = _validated_integer(self.reduced_rank, "reduced_rank")
+        if d < 3:
+            raise ValueError("d must be >= 3.")
+        if signed_rank_sum % 2 != 0 or reduced_rank % 2 != 0:
+            raise ValueError(
+                f"Primary component at d={d} must have even rank on the signature kernel."
+            )
+        if self.discriminant is not None and not isinstance(
+            self.discriminant,
+            CyclotomicDiscriminantRepresentative,
+        ):
+            raise TypeError(
+                "discriminant must be a CyclotomicDiscriminantRepresentative or None."
+            )
+        object.__setattr__(self, "d", d)
+        object.__setattr__(self, "signed_rank_sum", signed_rank_sum)
+        object.__setattr__(self, "reduced_rank", reduced_rank)
+        object.__setattr__(
+            self,
+            "contributing_coordinates",
+            tuple(self.contributing_coordinates),
+        )
+        object.__setattr__(
+            self,
+            "candidate_primes",
+            tuple(Integer(p) for p in self.candidate_primes),
+        )
+        object.__setattr__(
+            self,
+            "inert_primes",
+            tuple(Integer(p) for p in self.inert_primes),
+        )
+        object.__setattr__(
+            self,
+            "split_primes",
+            tuple(Integer(p) for p in self.split_primes),
+        )
+        object.__setattr__(
+            self,
+            "ramified_primes",
+            tuple(Integer(p) for p in self.ramified_primes),
+        )
+        object.__setattr__(
+            self,
+            "valuations_by_prime",
+            tuple(
+                (Integer(ell), Integer(val))
+                for ell, val in self.valuations_by_prime
+            ),
+        )
+        object.__setattr__(self, "term_valuations", tuple(self.term_valuations))
+        object.__setattr__(
+            self,
+            "inert_parities",
+            tuple(
+                (Integer(ell), Integer(par))
+                for ell, par in self.inert_parities
+            ),
+        )
+        object.__setattr__(
+            self,
+            "obstruction_primes",
+            tuple(Integer(ell) for ell in self.obstruction_primes),
+        )
 
 
+@dataclass(frozen=True)
+class AlgebraicConcordanceResult:
+    r"""Complete decision and certificate for algebraic sliceness in :math:`\mathcal{AC}`.
+
+    Attributes:
+        is_algebraically_slice: ``True`` iff ``algebraic_order == 1``.
+        algebraic_order: ``Integer(1)``, ``Integer(2)``, or Sage ``Infinity``.
+        reason: One of ``"formal_cancellation"``, ``"nonzero_signature"``,
+            ``"discriminant_norm_obstruction"``, or
+            ``"signature_and_discriminants_vanish"``.
+        coordinates: Collected :class:`AlgebraicCablingCoordinates`.
+        signature_function: Exact :class:`SignatureFunction` of ``coordinates``.
+        signature_is_zero: Whether ``signature_function`` vanishes identically.
+        signature_witness: :class:`SignatureJumpWitness` when
+            ``not signature_is_zero``, else ``None``.
+        tested_cyclotomic_indices: Tuple of supported cyclotomic indices ``d``
+            tested in the parity stage (``()`` when skipped due to nonzero
+            signature or when ``coordinates`` is empty).
+        candidate_primes: Sorted prime divisors of :math:`N(c)`.
+        parity_stage_completed: ``True`` only when the finite parity stage
+            completed (or was trivially empty after formal cancellation);
+            ``False`` when halted at a nonzero signature jump.
+        tested_parities: Tuple of ``((d, ell), parity)`` for all tested inert
+            pairs.
+        obstruction_pairs: Tuple of ``(d, ell)`` with ``parity == 1``.
+        primary_components: Tuple of :class:`PrimaryConcordanceComponent`.
+        discriminants: Tuple of ``(d, CyclotomicDiscriminantRepresentative)``
+            when ``include_discriminants=True`` and ``signature_is_zero``,
+            else ``None``.
+        criterion_version: Reproducibility identifier for the criterion and
+            sign conventions.
+    """
+
+    is_algebraically_slice: bool
+    algebraic_order: object
+    reason: str
+    coordinates: AlgebraicCablingCoordinates
+    signature_function: SignatureFunction = field(repr=False)
+    signature_is_zero: bool = False
+    signature_witness: object = None
+    tested_cyclotomic_indices: tuple = ()
+    candidate_primes: tuple = ()
+    parity_stage_completed: bool = False
+    tested_parities: tuple = ()
+    obstruction_pairs: tuple = ()
+    primary_components: tuple = field(default=(), repr=False)
+    discriminants: object = field(default=None, repr=False)
+    criterion_version: str = ALGEBRAIC_CONCORDANCE_CRITERION_VERSION
+
+    def __post_init__(self):
+        if not isinstance(self.coordinates, AlgebraicCablingCoordinates):
+            raise TypeError(
+                "coordinates must be an AlgebraicCablingCoordinates object."
+            )
+        if not isinstance(self.signature_function, SignatureFunction):
+            raise TypeError(
+                "signature_function must be a SignatureFunction object."
+            )
+        valid_reasons = {
+            "formal_cancellation",
+            "nonzero_signature",
+            "discriminant_norm_obstruction",
+            "signature_and_discriminants_vanish",
+        }
+        if self.reason not in valid_reasons:
+            raise ValueError(f"Invalid reason {self.reason!r}.")
+
+        sig_zero = bool(self.signature_is_zero)
+        if sig_zero != self.signature_function.is_zero_everywhere():
+            raise ValueError(
+                "signature_is_zero disagrees with signature_function.is_zero_everywhere()."
+            )
+
+        parity_done = bool(self.parity_stage_completed)
+        obstructions = tuple(
+            (Integer(d), Integer(ell)) for d, ell in self.obstruction_pairs
+        )
+        parities = tuple(
+            ((Integer(d), Integer(ell)), Integer(p))
+            for (d, ell), p in self.tested_parities
+        )
+        expected_obstructions = tuple(
+            pair for pair, parity in parities if parity != 0
+        )
+        if obstructions != expected_obstructions:
+            raise ValueError(
+                "obstruction_pairs must match the nonzero entries of tested_parities."
+            )
+
+        if not sig_zero:
+            if not isinstance(self.signature_witness, SignatureJumpWitness):
+                raise ValueError(
+                    "A nonzero-signature result must supply a SignatureJumpWitness."
+                )
+            if parity_done:
+                raise ValueError(
+                    "parity_stage_completed must be False when signature is nonzero."
+                )
+            if self.algebraic_order != Infinity or self.is_algebraically_slice:
+                raise ValueError(
+                    "Nonzero signature requires algebraic_order=Infinity and "
+                    "is_algebraically_slice=False."
+                )
+            if self.reason != "nonzero_signature":
+                raise ValueError(
+                    "Nonzero signature requires reason='nonzero_signature'."
+                )
+        else:
+            if self.signature_witness is not None:
+                raise ValueError(
+                    "signature_witness must be None when signature_is_zero is True."
+                )
+            if not parity_done:
+                raise ValueError(
+                    "A finite-order certificate requires parity_stage_completed=True."
+                )
+            if obstructions:
+                if (
+                    self.algebraic_order != Integer(2)
+                    or self.is_algebraically_slice
+                    or self.reason != "discriminant_norm_obstruction"
+                ):
+                    raise ValueError(
+                        "Nonempty obstruction_pairs requires algebraic_order=2, "
+                        "is_algebraically_slice=False, and "
+                        "reason='discriminant_norm_obstruction'."
+                    )
+            else:
+                expected_reason = (
+                    "formal_cancellation"
+                    if self.coordinates.is_empty
+                    else "signature_and_discriminants_vanish"
+                )
+                if (
+                    self.algebraic_order != Integer(1)
+                    or not self.is_algebraically_slice
+                    or self.reason != expected_reason
+                ):
+                    raise ValueError(
+                        "Zero signature and zero obstructions require "
+                        f"algebraic_order=1, is_algebraically_slice=True, and "
+                        f"reason={expected_reason!r}."
+                    )
+
+        object.__setattr__(
+            self,
+            "is_algebraically_slice",
+            bool(self.is_algebraically_slice),
+        )
+        if self.algebraic_order != Infinity:
+            object.__setattr__(
+                self,
+                "algebraic_order",
+                _validated_integer(self.algebraic_order, "algebraic_order"),
+            )
+        object.__setattr__(self, "signature_is_zero", sig_zero)
+        object.__setattr__(
+            self,
+            "tested_cyclotomic_indices",
+            tuple(Integer(d) for d in self.tested_cyclotomic_indices),
+        )
+        object.__setattr__(
+            self,
+            "candidate_primes",
+            tuple(Integer(p) for p in self.candidate_primes),
+        )
+        object.__setattr__(self, "parity_stage_completed", parity_done)
+        object.__setattr__(self, "tested_parities", parities)
+        object.__setattr__(self, "obstruction_pairs", obstructions)
+        object.__setattr__(
+            self,
+            "primary_components",
+            tuple(self.primary_components),
+        )
+        if self.discriminants is not None:
+            object.__setattr__(
+                self,
+                "discriminants",
+                tuple(
+                    (Integer(d), rep) for d, rep in self.discriminants
+                ),
+            )
+
+    @property
+    def supported_cyclotomic_indices(self):
+        """Alias for :attr:`tested_cyclotomic_indices`."""
+        return self.tested_cyclotomic_indices
+
+    def discriminant_at(self, d):
+        """Return the :class:`CyclotomicDiscriminantRepresentative` at ``d``."""
+        if self.discriminants is None:
+            raise ValueError(
+                "Exact discriminants were not computed; pass include_discriminants=True."
+            )
+        d = _validated_integer(d, "d")
+        for index, rep in self.discriminants:
+            if index == d:
+                return rep
+        raise KeyError(f"No discriminant representative stored for d={d}.")
 
 
+def algebraic_concordance_invariants(
+    knot_or_terms,
+    *,
+    include_discriminants=False,
+):
+    r"""Decide algebraic sliceness and return an :class:`AlgebraicConcordanceResult`.
+
+    Control flow:
+
+    1. Collect cabling coordinates.  If empty, return order ``1`` with
+       ``reason="formal_cancellation"``.
+    2. Compute the sparse exact signature jump function from the collected
+       coordinates.  If any jump is nonzero, return order ``Infinity`` with an
+       exact :class:`SignatureJumpWitness` and ``parity_stage_completed=False``.
+    3. Verify even primary Hermitian rank at every supported cyclotomic index
+       ``d``, enumerate all candidate primes dividing :math:`N(c)`, and compute
+       the valuation parity :math:`\lambda_{d,\ell}(c)` at every relative
+       unramified inert pair :math:`(d,\ell)`.
+    4. Optionally compute the exact cyclotomic discriminant representatives
+       :math:`\delta_d(c)` when ``include_discriminants=True``.
+    5. Return order ``2`` with ``obstruction_pairs`` if any parity is ``1``,
+       or order ``1`` with ``reason="signature_and_discriminants_vanish"`` if
+       all vanish.
+    """
+    coords = algebraic_cabling_coordinates(knot_or_terms)
+
+    if coords.is_empty:
+        zero_sig = SignatureFunction()
+        return AlgebraicConcordanceResult(
+            is_algebraically_slice=True,
+            algebraic_order=Integer(1),
+            reason="formal_cancellation",
+            coordinates=coords,
+            signature_function=zero_sig,
+            signature_is_zero=True,
+            signature_witness=None,
+            tested_cyclotomic_indices=(),
+            candidate_primes=(),
+            parity_stage_completed=True,
+            tested_parities=(),
+            obstruction_pairs=(),
+            primary_components=(),
+            discriminants=() if include_discriminants else None,
+        )
+
+    sig_func = signature_from_cabling_coordinates(coords)
+    jumps = sig_func.jumps_counter
+    if jumps:
+        first_arg = min(jumps.keys())
+        half_jump = Integer(jumps[first_arg])
+        witness = SignatureJumpWitness(
+            argument=first_arg,
+            half_jump=half_jump,
+            signature_jump=2 * half_jump,
+            midpoint_value=Integer(sig_func(first_arg)),
+        )
+        return AlgebraicConcordanceResult(
+            is_algebraically_slice=False,
+            algebraic_order=Infinity,
+            reason="nonzero_signature",
+            coordinates=coords,
+            signature_function=sig_func,
+            signature_is_zero=False,
+            signature_witness=witness,
+            tested_cyclotomic_indices=(),
+            candidate_primes=coords.candidate_primes,
+            parity_stage_completed=False,
+            tested_parities=(),
+            obstruction_pairs=(),
+            primary_components=(),
+            discriminants=None,
+        )
+
+    # Reverse index from supported cyclotomic index d to contributing terms.
+    by_d = {}
+    for triple, coeff in coords.coordinates:
+        for d in cyclotomic_support(*triple):
+            by_d.setdefault(d, []).append((triple, coeff))
+
+    supported_ds = tuple(sorted(by_d.keys()))
+    candidate_primes = coords.candidate_primes
+
+    tested_parities = []
+    obstruction_pairs = []
+    primary_components = []
+    discriminants_list = [] if include_discriminants else None
+
+    for d in supported_ds:
+        contributing = tuple(by_d[d])
+        signed_rank_sum = sum((coeff for _, coeff in contributing), Integer(0))
+        reduced_rank = sum(
+            (abs(coeff) for _, coeff in contributing),
+            Integer(0),
+        )
+        # Internal consistency check required by Lemma 3.2: vanishing of all
+        # real signatures forces every primary Hermitian form to have even rank.
+        if signed_rank_sum % 2 != 0 or reduced_rank % 2 != 0:
+            raise ArithmeticError(
+                f"Internal consistency error: signature vanishes but primary "
+                f"component d={d} has odd rank (signed_rank_sum={signed_rank_sum}, "
+                f"reduced_rank={reduced_rank})."
+            )
+
+        inert_primes = []
+        split_primes = []
+        ramified_primes = []
+        for ell in candidate_primes:
+            decomp = relative_prime_decomposition(d, ell)
+            if decomp.is_inert:
+                inert_primes.append(ell)
+            elif decomp.is_split:
+                split_primes.append(ell)
+            else:
+                ramified_primes.append(ell)
+
+        term_vals = []
+        totals_by_prime = {ell: Integer(0) for ell in candidate_primes}
+        for (M, p, q), coeff in contributing:
+            per_prime = []
+            for ell in candidate_primes:
+                nu = cyclotomic_scalar_valuation(M, p, q, d, ell)
+                per_prime.append((ell, nu))
+                totals_by_prime[ell] += coeff * nu
+            term_vals.append(((M, p, q), coeff, tuple(per_prime)))
+
+        valuations_by_prime = tuple(
+            (ell, totals_by_prime[ell]) for ell in candidate_primes
+        )
+        comp_inert_parities = []
+        comp_obstruction_primes = []
+        for ell in inert_primes:
+            parity = Integer(totals_by_prime[ell] % 2)
+            comp_inert_parities.append((ell, parity))
+            tested_parities.append(((d, ell), parity))
+            if parity != 0:
+                comp_obstruction_primes.append(ell)
+                obstruction_pairs.append((d, ell))
+
+        disc_rep = (
+            cyclotomic_discriminant_representative(coords, d)
+            if include_discriminants
+            else None
+        )
+        if include_discriminants:
+            discriminants_list.append((d, disc_rep))
+
+        primary_components.append(
+            PrimaryConcordanceComponent(
+                d=d,
+                contributing_coordinates=contributing,
+                signed_rank_sum=signed_rank_sum,
+                reduced_rank=reduced_rank,
+                candidate_primes=candidate_primes,
+                inert_primes=tuple(inert_primes),
+                split_primes=tuple(split_primes),
+                ramified_primes=tuple(ramified_primes),
+                valuations_by_prime=valuations_by_prime,
+                term_valuations=tuple(term_vals),
+                inert_parities=tuple(comp_inert_parities),
+                obstruction_primes=tuple(comp_obstruction_primes),
+                discriminant=disc_rep,
+            )
+        )
+
+    is_slice = len(obstruction_pairs) == 0
+    order = Integer(1) if is_slice else Integer(2)
+    reason = (
+        "signature_and_discriminants_vanish"
+        if is_slice
+        else "discriminant_norm_obstruction"
+    )
+
+    return AlgebraicConcordanceResult(
+        is_algebraically_slice=is_slice,
+        algebraic_order=order,
+        reason=reason,
+        coordinates=coords,
+        signature_function=sig_func,
+        signature_is_zero=True,
+        signature_witness=None,
+        tested_cyclotomic_indices=supported_ds,
+        candidate_primes=candidate_primes,
+        parity_stage_completed=True,
+        tested_parities=tuple(tested_parities),
+        obstruction_pairs=tuple(obstruction_pairs),
+        primary_components=tuple(primary_components),
+        discriminants=(
+            tuple(discriminants_list) if include_discriminants else None
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------

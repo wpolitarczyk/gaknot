@@ -59,8 +59,16 @@ def _validated_integer(value, name):
     return Integer(value)
 
 
+def _immutable_matrix(matrix_value):
+    """Mark a Sage matrix immutable and return it."""
+    matrix_value.set_immutable()
+    return matrix_value
 
 
+def _immutable_vector(vector_value):
+    """Mark a Sage vector immutable and return it."""
+    vector_value.set_immutable()
+    return vector_value
 
 
 def normalize_cabling_generator(M, p, q):
@@ -446,3 +454,351 @@ def cyclotomic_valuation_parity(terms_or_coordinates, d, ell):
             f"Pair (d={d}, ell={ell}) is not an unramified inert pair in F_d/F_{{0,d}}."
         )
     return Integer(cyclotomic_valuation_sum(terms_or_coordinates, d, ell) % 2)
+
+
+@lru_cache(maxsize=None)
+def cyclotomic_field_cached(d):
+    """Return ``CyclotomicField(d)`` cached by integer index ``d``."""
+    d = _validated_integer(d, "d")
+    if d < 3:
+        raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
+    return CyclotomicField(d)
+
+
+@lru_cache(maxsize=None)
+def _cached_cyclotomic_hermitian_scalar(M, p, q, d):
+    """Internal cached computation of :func:`cyclotomic_hermitian_scalar`."""
+    F = cyclotomic_field_cached(d)
+    z = F.gen()
+    w = z ** M
+    xi_p = w ** (q * inverse_mod(q, p))
+    xi_q = w / xi_p
+
+    if xi_p ** p != 1 or xi_q ** q != 1 or xi_p * xi_q != w:
+        raise ArithmeticError(
+            f"Failed to factor w=z^M into p-th and q-th roots for ({M},{p},{q}) at d={d}."
+        )
+
+    value = (
+        -M
+        * p
+        * q
+        * (w - 1)
+        * (1 - xi_p ** (-1))
+        * (1 - xi_q ** (-1))
+        / (z - z ** (-1))
+    )
+    if value.is_zero():
+        raise ArithmeticError(
+            f"Primary Hermitian scalar vanished unexpectedly for ({M},{p},{q}) at d={d}."
+        )
+    if value != value.conjugate():
+        raise ArithmeticError(
+            f"Primary Hermitian scalar is not conjugation-invariant for ({M},{p},{q}) at d={d}."
+        )
+    return value
+
+
+def cyclotomic_hermitian_scalar(M, p, q, d):
+    r"""Return the primary Hermitian coefficient :math:`h_{M;p,q}(\zeta_d) \in F_{0,d}^\times`.
+
+    Implements equation ``(eq:scalar)``:
+
+    .. math::
+
+        h_{M;p,q}(\zeta_d)
+        = -Mpq\,\frac{(\zeta_d^M - 1)(1 - \xi_p^{-1})(1 - \xi_q^{-1})}{\zeta_d - \zeta_d^{-1}},
+
+    where :math:`\xi_p = w^{q(q^{-1}\bmod p)}` and :math:`\xi_q = w/\xi_p` for
+    :math:`w = \zeta_d^M`.
+    """
+    M, p, q = normalize_cabling_generator(M, p, q)
+    d = _validated_integer(d, "d")
+    if d not in _cached_cyclotomic_support(M, p, q):
+        raise ValueError(
+            f"Cyclotomic index d={d} is not in the support of ({M}, {p}, {q})."
+        )
+    return _cached_cyclotomic_hermitian_scalar(M, p, q, d)
+
+
+def is_totally_positive_in_real_subfield(element):
+    r"""Return whether a conjugation-invariant cyclotomic element is totally positive.
+
+    Each complex embedding of :math:`F_d` maps a conjugation-fixed element into
+    the real algebraic numbers :math:`\mathbb R \cap \overline{\mathbb Q}`.
+    Coercing those images into Sage's exact Algebraic Real Field ``AA`` decides
+    positivity without floating-point approximation.
+    """
+    if element.is_zero() or element != element.conjugate():
+        return False
+    parent = element.parent()
+    if parent is Integer or hasattr(element, "is_rational"):
+        pass
+    embeddings = parent.embeddings(QQbar)
+    if not embeddings:
+        return AA(element) > 0
+    for phi in embeddings:
+        real_val = AA(phi(element))
+        if not (real_val > 0):
+            return False
+    return True
+
+
+@dataclass(frozen=True)
+class CyclotomicDiscriminantRepresentative:
+    r"""Exact signed discriminant representative :math:`\delta_d(c)` in :math:`F_d`.
+
+    For a signature-zero coordinate vector :math:`c`, the signed sum
+    :math:`s_d(c) = \sum_{t: d\in\mathcal S_t} c_t` is even and
+
+    .. math::
+
+        \delta_d(c)
+        = (-1)^{s_d(c)/2} \prod_{t: d\in\mathcal S_t} h_t(\zeta_d)^{c_t}.
+
+    The class of :math:`\delta_d(c)` is well-defined in
+    :math:`F_{0,d}^\times / \operatorname{N}_{F_d/F_{0,d}}(F_d^\times)`.
+    """
+
+    d: Integer
+    field: object = dataclass_field(repr=False)
+    signed_rank_sum: Integer
+    reduced_rank: Integer
+    sign_prefactor: Integer
+    representative: object
+    term_scalars: tuple = dataclass_field(repr=False)
+    defined_modulo: str = "N_{Q(zeta_d)/Q(zeta_d+zeta_d^-1)}(Q(zeta_d)^*)"
+
+    def __post_init__(self):
+        d = _validated_integer(self.d, "d")
+        signed_rank_sum = _validated_integer(
+            self.signed_rank_sum,
+            "signed_rank_sum",
+        )
+        reduced_rank = _validated_integer(self.reduced_rank, "reduced_rank")
+        sign_prefactor = _validated_integer(
+            self.sign_prefactor,
+            "sign_prefactor",
+        )
+        if d < 3:
+            raise ValueError("d must be at least 3.")
+        if signed_rank_sum % 2 != 0:
+            raise ValueError(
+                "Signed discriminant representative requires an even signed_rank_sum."
+            )
+        if reduced_rank < 0 or reduced_rank % 2 != 0:
+            raise ValueError(
+                "reduced_rank must be a nonnegative even integer."
+            )
+        expected_sign = (
+            Integer(1) if (signed_rank_sum // 2) % 2 == 0 else Integer(-1)
+        )
+        if sign_prefactor != expected_sign:
+            raise ValueError(
+                f"sign_prefactor must equal (-1)^(signed_rank_sum/2)={expected_sign}."
+            )
+        if self.representative.is_zero():
+            raise ValueError("Discriminant representative must be nonzero.")
+        if self.representative != self.representative.conjugate():
+            raise ValueError(
+                "Discriminant representative must be fixed by complex conjugation."
+            )
+        object.__setattr__(self, "d", d)
+        object.__setattr__(self, "signed_rank_sum", signed_rank_sum)
+        object.__setattr__(self, "reduced_rank", reduced_rank)
+        object.__setattr__(self, "sign_prefactor", sign_prefactor)
+        object.__setattr__(self, "term_scalars", tuple(self.term_scalars))
+
+    @property
+    def is_conjugation_invariant(self):
+        """Return whether the representative is fixed by the cyclotomic involution."""
+        return bool(self.representative == self.representative.conjugate())
+
+    def involution(self, element=None):
+        """Apply complex conjugation in ``field`` (defaults to ``representative``)."""
+        target = self.representative if element is None else self.field(element)
+        return target.conjugate()
+
+    def is_totally_positive(self):
+        """Check total positivity at all real embeddings using exact ``AA`` arithmetic."""
+        return is_totally_positive_in_real_subfield(self.representative)
+
+    def ideal_valuations_above(self, ell):
+        """Return the tuple of prime-ideal valuations above ``ell`` in ``Q(zeta_d)``."""
+        ell = _validated_integer(ell, "ell")
+        if not is_prime(ell):
+            raise ValueError(f"ell must be a rational prime. Got {ell}.")
+        fractional_ideal = self.field.ideal(self.representative)
+        return tuple(
+            Integer(fractional_ideal.valuation(prime_ideal))
+            for prime_ideal in self.field.primes_above(ell)
+        )
+
+
+def cyclotomic_discriminant_representative(terms_or_coordinates, d):
+    r"""Compute :class:`CyclotomicDiscriminantRepresentative` at index ``d``."""
+    d = _validated_integer(d, "d")
+    if d < 3:
+        raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
+
+    collected = collect_coordinate_mapping(terms_or_coordinates)
+    contributing = [
+        (triple, coeff)
+        for triple, coeff in collected.items()
+        if d in _cached_cyclotomic_support(*triple)
+    ]
+    if not contributing:
+        raise ValueError(
+            f"Cyclotomic index d={d} is not supported by the supplied coordinates."
+        )
+
+    signed_rank_sum = sum((coeff for _, coeff in contributing), Integer(0))
+    reduced_rank = sum((abs(coeff) for _, coeff in contributing), Integer(0))
+    if signed_rank_sum % 2 != 0:
+        raise ValueError(
+            f"Primary rank sum s_{d}(c)={signed_rank_sum} is odd; signed "
+            "discriminant requires signature-zero (even-rank) coordinates."
+        )
+
+    # Use exact integer parity for (-1)^(s_d/2) so negative half-sums never
+    # produce Python floats.
+    half_sum = signed_rank_sum // 2
+    sign_prefactor = Integer(1) if (half_sum % 2 == 0) else Integer(-1)
+
+    F = cyclotomic_field_cached(d)
+    term_scalars = []
+    product_value = F(sign_prefactor)
+    for (M, p, q), coeff in contributing:
+        h_val = _cached_cyclotomic_hermitian_scalar(M, p, q, d)
+        term_scalars.append(((M, p, q), coeff, h_val))
+        product_value *= h_val ** coeff
+
+    return CyclotomicDiscriminantRepresentative(
+        d=d,
+        field=F,
+        signed_rank_sum=signed_rank_sum,
+        reduced_rank=reduced_rank,
+        sign_prefactor=sign_prefactor,
+        representative=product_value,
+        term_scalars=tuple(term_scalars),
+    )
+
+
+def _gamma_matrix(m):
+    """Return the ``(m-1) x (m-1)`` upper-bidiagonal matrix ``Gamma_m``."""
+    m = _validated_integer(m, "m")
+    return _immutable_matrix(
+        matrix(
+            ZZ,
+            m - 1,
+            m - 1,
+            lambda i, j: 1 if i == j else (-1 if j == i + 1 else 0),
+        )
+    )
+
+
+def cabled_torus_seifert_matrix(M, p, q):
+    r"""Return the block Seifert matrix :math:`A=V^{(M)}` for :math:`V=-\Gamma_p\otimes\Gamma_q`."""
+    M, p, q = normalize_cabling_generator(M, p, q)
+    V_mut = -_gamma_matrix(p).tensor_product(_gamma_matrix(q))
+    if M == 1:
+        A = copy(V_mut)
+    else:
+        blocks = [
+            [copy(V_mut) if row >= col else copy(V_mut.transpose()) for col in range(M)]
+            for row in range(M)
+        ]
+        A = block_matrix(blocks)
+    return _immutable_matrix(V_mut), _immutable_matrix(A)
+
+
+@dataclass(frozen=True)
+class SeifertMatrixPrimaryCheck:
+    r"""Independent Seifert-matrix verification record for ``(M, p, q)`` at ``d``."""
+
+    M: Integer
+    p: Integer
+    q: Integer
+    d: Integer
+    field: object = dataclass_field(repr=False)
+    V: object = dataclass_field(repr=False)
+    A: object = dataclass_field(repr=False)
+    eigenvector: object = dataclass_field(repr=False)
+    gamma_p_identity_holds: bool
+    gamma_q_identity_holds: bool
+    eigenvalue_equation_holds: bool
+    hermitian_pairing_value: object
+    norm_factor: object
+    scalar_value: object
+    scalar_identity_holds: bool
+
+
+def seifert_matrix_primary_check(M, p, q, d):
+    r"""Verify Proposition 3.1 directly against the cabled Seifert matrix :math:`V^{(M)}`.
+
+    Checks the corrected bidiagonal eigenvector identity
+
+    .. math::
+
+        \Gamma_m^T u_m(\xi) = -\xi\,\Gamma_m u_m(\xi),
+
+    the lifted eigenvalue equation :math:`(zA - A^T)\widetilde v = 0`, and the
+    Hermitian trace-transfer identity
+
+    .. math::
+
+        \widetilde v^*(A + A^T)\widetilde v
+        = h_{M;p,q}(z)\,(1+z)(1+z^{-1}).
+    """
+    M, p, q = normalize_cabling_generator(M, p, q)
+    d = _validated_integer(d, "d")
+    if d not in _cached_cyclotomic_support(M, p, q):
+        raise ValueError(
+            f"Cyclotomic index d={d} is not in the support of ({M}, {p}, {q})."
+        )
+
+    V, A = cabled_torus_seifert_matrix(M, p, q)
+    F = cyclotomic_field_cached(d)
+    z = F.gen()
+    w = z ** M
+    xi_p = w ** (q * inverse_mod(q, p))
+    xi_q = w / xi_p
+
+    gamma_p = _gamma_matrix(p)
+    gamma_q = _gamma_matrix(q)
+    u_p = vector(F, [1 - xi_p ** (-j) for j in range(1, p)])
+    u_q = vector(F, [1 - xi_q ** (-j) for j in range(1, q)])
+
+    gamma_p_ok = bool(gamma_p.transpose() * u_p == -xi_p * (gamma_p * u_p))
+    gamma_q_ok = bool(gamma_q.transpose() * u_q == -xi_q * (gamma_q * u_q))
+
+    base_vec = vector(F, [a * b for a in u_p for b in u_q])
+    lifted_vec = _immutable_vector(
+        vector(F, [z ** (-i) * entry for i in range(M) for entry in base_vec])
+    )
+
+    eigen_ok = bool((z * A - A.transpose()) * lifted_vec == 0)
+    pairing_val = lifted_vec.conjugate().dot_product(
+        (A + A.transpose()) * lifted_vec
+    )
+    norm_factor = (1 + z) * (1 + z.conjugate())
+    scalar_val = _cached_cyclotomic_hermitian_scalar(M, p, q, d)
+    scalar_ok = bool(pairing_val == scalar_val * norm_factor)
+
+    return SeifertMatrixPrimaryCheck(
+        M=M,
+        p=p,
+        q=q,
+        d=d,
+        field=F,
+        V=V,
+        A=A,
+        eigenvector=lifted_vec,
+        gamma_p_identity_holds=gamma_p_ok,
+        gamma_q_identity_holds=gamma_q_ok,
+        eigenvalue_equation_holds=eigen_ok,
+        hermitian_pairing_value=pairing_val,
+        norm_factor=norm_factor,
+        scalar_value=scalar_val,
+        scalar_identity_holds=scalar_ok,
+    )

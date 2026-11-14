@@ -316,7 +316,33 @@ class GeneralizedAlgebraicKnot:
         )
         return algebraic_cabling_coordinates(self)
 
+    def algebraic_concordance_invariants(self, *, include_discriminants=False):
+        r"""Decide the Levine algebraic concordance class and return its certificate.
 
+        The returned :class:`~gaknot.invariants.algebraic_concordance.AlgebraicConcordanceResult`
+        records whether the knot is algebraically slice, its order in
+        :math:`\mathcal{AC}` (``1``, ``2``, or ``Infinity``), the collected
+        cabling coordinates, the exact signature jump check, all tested
+        relative inert-prime valuation parities, any nonzero obstruction pairs
+        ``(d, ell)``, and (when ``include_discriminants=True``) the exact
+        cyclotomic discriminant representatives :math:`\delta_d`.
+        """
+        from gaknot.invariants.algebraic_concordance import (
+            algebraic_concordance_invariants,
+        )
+        return algebraic_concordance_invariants(
+            self,
+            include_discriminants=include_discriminants,
+        )
+
+    def is_algebraically_slice(self):
+        r"""Return whether this knot vanishes in Levine's algebraic concordance group.
+
+        Delegates to :meth:`algebraic_concordance_invariants` and propagates any
+        arithmetic or validation failure rather than silently returning a
+        Boolean fallback.
+        """
+        return self.algebraic_concordance_invariants().is_algebraically_slice
 
 
     # ------------------------------------------------------------------
