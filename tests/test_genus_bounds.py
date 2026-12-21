@@ -534,7 +534,7 @@ def test_published_genus_two_knot_satisfies_primary_gilmer_search():
         assert witness.left_hand_side == abs(
             witness.sigma + witness.classical_signature
         )
-        assert witness.bound == witness.eta + 4 * witness.tested_genus + 1
+        assert witness.bound == witness.eta + 4 * result.tested_genus + 1
         assert witness.left_hand_side > witness.bound
 
     # The bound is genuinely genus-dependent.  For g=2 each four-generator
