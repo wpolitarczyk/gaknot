@@ -465,7 +465,7 @@ def test_cyclotomic_discriminant_helpers_and_validation():
     assert cyclotomic_valuation_sum([(1, (1, 2, 3))], 5, 2) == 0
     with pytest.raises(ValueError, match="not an unramified inert pair"):
         cyclotomic_valuation_parity([(1, (1, 2, 3))], 7, 2)
-    with pytest.raises(ValueError, match="not in the support"):
+    with pytest.raises(ValueError, match="not supported"):
         cyclotomic_discriminant_representative(R30_TERMS, 7)
     with pytest.raises(ValueError, match="even signed_rank_sum"):
         cyclotomic_discriminant_representative([(1, (1, 2, 3))], 6)
