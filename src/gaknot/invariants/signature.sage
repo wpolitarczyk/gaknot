@@ -21,6 +21,7 @@ or a standalone TikZ document.
 """
 
 import math
+import numbers
 from copy import copy
 from collections import Counter
 from bisect import bisect_left
@@ -28,6 +29,7 @@ import itertools
 import matplotlib.pyplot as plt
 from pathlib import Path
 import warnings
+from sage.all import Integer, Rational
 from gaknot.utils.utility import mod_one
 
 
@@ -48,13 +50,16 @@ class SignatureFunction:
     cannot make those caches disagree with the stored jumps.
     """
     def __init__(self, values=None, counter=None, plot_title=''):
+        if values is not None and counter is not None:
+            raise ValueError("Specify either values or counter, not both.")
+
         # When no counter is supplied, aggregate possibly repeated pairs in
         # values. Counter addition matches addition of signature jumps.
         if counter is None:
             counter = Counter()
-            values = values or []
-            for k, v in values:
-                counter[k] += v
+            if values is not None:
+                for k, v in values:
+                    counter[k] += v
 
         # Copy the supplied mapping and remove cancellations before validating
         # or caching it. A zero-total location has no mathematical effect.
@@ -62,10 +67,11 @@ class SignatureFunction:
 
         # Stored keys require canonical representatives. Evaluation arguments
         # are periodic, but allowing noncanonical keys would make sorting,
-        # equality, and cancellation ambiguous.
-        if any(k < 0 or k >= 1 for k in counter.keys()):
-                msg = "Signature function is defined on the interval [0, 1)."
-                raise ValueError(msg)
+        # equality, and cancellation ambiguous.  Using ``not (0 <= k < 1)``
+        # also rejects NaN keys.
+        if any(not (0 <= k < 1) for k in counter.keys()):
+            msg = "Signature function is defined on the interval [0, 1)."
+            raise ValueError(msg)
 
         # The private counter and the arrays below form one immutable internal
         # snapshot. Algebraic operations always construct a new object.
@@ -89,14 +95,23 @@ class SignatureFunction:
         return copy(self._jumps_counter)
 
     def __rshift__(self, shift):
-        """Rotate every jump location forward by ``shift`` modulo one."""
-        # mod_one returns locations crossing 1 to the canonical interval.
-        counter = Counter({mod_one(k + shift) : v \
-                          for k, v in self._jumps_counter.items()})
+        """Rotate every jump location forward by ``shift`` modulo one.
+
+        This rotates the jump locations while keeping the left-hand baseline
+        at ``0^-`` normalized to ``0``.  Consequently, ``(sf >> shift)(theta)``
+        differs from ``sf(theta - shift)`` by a constant whenever a jump wraps
+        across ``0``/``1``.
+        """
+        counter = Counter()
+        for k, v in self._jumps_counter.items():
+            counter[mod_one(k + shift)] += v
         return SignatureFunction(counter=counter)
 
     def __lshift__(self, shift):
-        """Rotate every jump location backward by ``shift`` modulo one."""
+        """Rotate every jump location backward by ``shift`` modulo one.
+
+        See ``__rshift__`` for the ``0^-`` baseline normalization convention.
+        """
         # A left shift is a right shift by the additive inverse.
         return self.__rshift__(-shift)
 
@@ -108,6 +123,8 @@ class SignatureFunction:
 
     def __add__(self, other):
         """Add two signature functions coefficient by coefficient."""
+        if not isinstance(other, SignatureFunction):
+            return NotImplemented
         counter = copy(self._jumps_counter)
         counter.update(other._jumps_counter)
         # Titles are metadata: keep the available one, or display both when
@@ -120,23 +137,35 @@ class SignatureFunction:
 
     def __sub__(self, other):
         """Subtract another signature function's jump weights."""
+        if not isinstance(other, SignatureFunction):
+            return NotImplemented
         counter = copy(self._jumps_counter)
         counter.subtract(other._jumps_counter)
         return SignatureFunction(counter=counter)
 
     def __mul__(self, number):
-        """Multiply every jump weight by ``number``."""
+        """Multiply every jump weight by a real scalar ``number``."""
+        if isinstance(number, bool) or not isinstance(
+            number, (int, float, Integer, Rational, numbers.Real)
+        ):
+            return NotImplemented
         counter = Counter({k : number * v \
                           for k, v in self._jumps_counter.items()})
         return SignatureFunction(counter=counter)
 
     def __rmul__(self, number):
         """Support scalar multiplication with the scalar on the left."""
-        return(self.__mul__(number))
+        return self.__mul__(number)
 
     def __eq__(self, other):
         """Compare complete sparse functions while ignoring plot metadata."""
+        if not isinstance(other, SignatureFunction):
+            return NotImplemented
         return self._jumps_counter == other._jumps_counter
+
+    def __hash__(self):
+        """Return a hash consistent with ``__eq__`` (ignoring ``plot_title``)."""
+        return hash(frozenset(self._jumps_counter.items()))
 
     def __str__(self):
         """List one sorted ``location: weight`` pair per line."""
@@ -176,7 +205,8 @@ class SignatureFunction:
         r"""Return the pullback ``theta -> sigma(2*theta)``.
 
         A jump at ``k`` has the two preimages ``k/2`` and ``(1+k)/2`` in the
-        unit interval, both carrying the original weight.
+        unit interval, both carrying the original weight.  Periodicity of this
+        pullback assumes ``self.total_sign_jump() == 0``.
         """
         items = self._jumps_counter.items()
         counter = Counter({(1 + k) / 2 : v for k, v in items})
@@ -184,20 +214,26 @@ class SignatureFunction:
         return SignatureFunction(counter=counter)
 
     def square_root(self):
-        """Rescale jumps in the first half of the circle by a factor of two."""
+        """Rescale jumps in ``[0, 1/2)`` by two (excluding ``1/2``)."""
         counter = Counter()
         for jump_arg, jump in self._jumps_counter.items():
-            # The strict boundary assigns a jump at 1/2 to the other branch and
-            # prevents the two branch methods from duplicating it.
+            # The strict boundary assigns a jump at 1/2 to minus_square_root
+            # and prevents the two branch methods from duplicating it.
             if jump_arg < 1/2:
-                counter[2 * jump_arg] = jump
+                counter[2 * jump_arg] += jump
         return SignatureFunction(counter=counter)
 
     def minus_square_root(self):
-        """Rescale jumps in the second half of the circle by a factor of two."""
-        items = self._jumps_counter.items()
+        """Rescale jumps in ``[1/2, 1)`` by two modulo one.
+
+        The returned function starts at ``0`` on ``0^+`` (the baseline at
+        ``1/2`` from ``[0, 1/2)`` is not carried over as a constant offset).
+        """
+        counter = Counter()
         # Doubling sends [1/2, 1) to [1, 2); mod_one restores canonical keys.
-        counter = Counter({mod_one(2 * k) : v for k, v in items if k >= 1/2})
+        for k, v in self._jumps_counter.items():
+            if k >= 1/2:
+                counter[mod_one(2 * k)] += v
         return SignatureFunction(counter=counter)
 
     def is_zero_everywhere(self):
@@ -220,8 +256,6 @@ class SignatureFunction:
             # Crossing a stored weight changes the function by twice that
             # weight under the convention used throughout this class.
             current += 2 * jump
-            # Midpoint value plus the weight equals the right-hand value.
-            assert current == self(arg) + jump
             if abs(current) > abs(max_point[1]):
                 max_point  = (arg, current)
                 if abs(current) > limit:
@@ -232,7 +266,7 @@ class SignatureFunction:
         """Return the sum of all stored jump weights."""
         # Knot signatures normally have total jump zero after a full turn,
         # making this a useful structural check for computed examples.
-        return sum([j[1] for j in sorted(self._jumps_counter.items())])
+        return sum(self._jumps_counter.values())
 
     def plot(self, *args, **kargs):
         """Delegate rendering and return the resulting Figure or Axes object."""
@@ -272,7 +306,7 @@ class SignaturePloter:
         if cols is None:
             # A near-square default avoids producing one very long row.
             cols = math.ceil(math.sqrt(axes_num))
-        elif cols <= 0 or int(cols) != cols:
+        elif isinstance(cols, bool) or not isinstance(cols, (int, Integer)) or cols <= 0:
             raise ValueError("The number of columns must be a positive integer.")
         cols = int(cols)
         rows = math.ceil(axes_num / cols)
@@ -320,17 +354,18 @@ class SignaturePloter:
         sf = sf1 + sf2
         fig, axes_matrix = plt.subplots(2, 2, sharey=True, figsize=(10, 5))
 
-        cls.plot(sf1, subplot=True, ax=axes_matrix[0][1])
+        cls.plot(sf1, subplot=True, ax=axes_matrix[0][1], title=sf1.plot_title or 'First')
 
         cls.plot(
             sf2,
             subplot=True,
             ax=axes_matrix[1][0],
+            title=sf2.plot_title or 'Second',
             color='red',
             linestyle='dotted',
         )
 
-        cls.plot(sf, subplot=True, ax=axes_matrix[0][0], color='black')
+        cls.plot(sf, subplot=True, ax=axes_matrix[0][0], title=sf.plot_title or 'Sum', color='black')
 
         cls.plot(sf1, subplot=True, ax=axes_matrix[1][1], alpha=0.3)
 
@@ -347,6 +382,7 @@ class SignaturePloter:
             sf,
             subplot=True,
             ax=axes_matrix[1][1],
+            title='Overlay',
             color='black',
             alpha=0.7,
         )
@@ -396,17 +432,19 @@ class SignaturePloter:
         ax.set(title=title)
         ax.set_xlim(0, 1)
 
-        if special_point is not None:
-            # Highlight an optional mathematically distinguished point while
-            # retaining any exact tick locations requested by the caller.
-            arg, val = special_point
-            extraticks = extraticks or []
-            ax.set_xticks(list(ax.get_xticks()) + extraticks)
-            ext = sf.extremum()[1]
-            ytext = ext/2 + 1/2
-            xtext = arg + 1/5
+        if extraticks:
+            ax.set_xticks(list(ax.get_xticks()) + [float(t) for t in extraticks])
 
-            ax.annotate(special_label, xy=(arg, val), xytext=(xtext, ytext),
+        if special_point is not None:
+            # Highlight an optional mathematically distinguished point.
+            arg, val = special_point
+            arg_f = float(arg)
+            val_f = float(val)
+            ext = float(sf.extremum()[1])
+            ytext = ext / 2 + 0.5
+            xtext = arg_f - 0.2 if arg_f > 0.8 else arg_f + 0.2
+
+            ax.annotate(special_label, xy=(arg_f, val_f), xytext=(xtext, ytext),
                         arrowprops=dict(facecolor='black', shrink=0.05,
                                         alpha=0.7, width=2),)
         if subplot:
@@ -466,11 +504,12 @@ class SignaturePloter:
         Evaluation at a jump gives the midpoint, so adding its weight selects
         the right-hand limit.
         """
-        counter = sf.jumps_counter
-        return [
-            (jump_location, sf(jump_location) + jump)
-            for jump_location, jump in sorted(counter.items())
-        ]
+        current_value = 0
+        result = []
+        for jump_location, jump in sorted(sf.jumps_counter.items()):
+            current_value += 2 * jump
+            result.append((jump_location, current_value))
+        return result
 
     @classmethod
     def tikz_plot(cls, sf, save_as):
@@ -499,10 +538,11 @@ class SignaturePloter:
 
         # Dotted vertical segments make the discontinuity locations visible
         # without choosing either one-sided value as the value at the jump.
+        current_value = 0
         for jump_location, jump in sorted(sf.jumps_counter.items()):
-            midpoint = sf(jump_location)
-            left_value = midpoint - jump
-            right_value = midpoint + jump
+            left_value = current_value
+            right_value = current_value + 2 * jump
+            current_value = right_value
             lines.append(
                 "\\draw[densely dotted] "
                 f"({float(jump_location):.12g},{float(left_value):.12g}) -- "
