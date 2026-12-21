@@ -81,23 +81,32 @@ def test_gaknot_basic_functionality(desc, expected_str):
 @pytest.mark.parametrize("desc, error_type, match", [
     # The outer connected-sum description must be an explicit list or tuple.
     ("not a list", TypeError, "must be a list or tuple"),
+    ([], ValueError, "at least one summand"),
     # Every component separates its sign from its cable sequence.
-    ([(1, [(2, 3)]), (1,)], ValueError, "must be a pair"),
-    # Only a summand and its concordance inverse are representable.
+    ([(1, [(2, 3)]), (1,)], ValueError, "Element at index 1 must be a pair"),
+    # Only integer signs 1 and -1 are representable.
     ([(2, [(2, 3)])], ValueError, "Sign at index 0 must be 1 or -1"),
+    ([(True, [(2, 3)])], TypeError, "Sign at index 0 must be an integer"),
+    ([(1.0, [(2, 3)])], TypeError, "Sign at index 0 must be an integer"),
     # The per-summand cable sequence has the same list/tuple contract.
-    ([(1, "not a list")], TypeError, "must be a list or tuple"),
+    ([(1, "not a list")], TypeError, "Knot description at index 0 must be a list or tuple"),
+    ([(1, None)], TypeError, "Knot description at index 0 must be a list or tuple"),
+    ([(1, "")], TypeError, "Knot description at index 0 must be a list or tuple"),
     # Each cabling stage requires exactly the two parameters p and q.
     ([(1, [(2, 3, 4)])], ValueError, r"must be a pair \(p, q\)"),
-    # Fractional cable parameters do not define the supported torus knots.
+    # Fractional and boolean cable parameters do not define torus knots.
     ([(1, [(2.5, 3)])], TypeError, "must be integers"),
+    ([(1, [(True, 3)])], TypeError, "must be integers"),
     # Both entries must be strictly greater than one in the positive model.
     ([(1, [(1, 3)])], ValueError, "must be > 1"),
     ([(1, [(3, 0)])], ValueError, "must be > 1"),
+    ([(1, [(-2, 3)])], ValueError, "must be > 1"),
     # Coprime parameters produce a torus knot rather than a torus link.
     ([(1, [(2, 4)])], ValueError, "relatively prime"),
     # Validation applies to later outer cable patterns as well as the base.
-    ([(1, [(2, 3), (6, 9)])], ValueError, "relatively prime")
+    ([(1, [(2, 3), (6, 9)])], ValueError, "relatively prime at index 0, 1"),
+    # Second-summand errors report index 1.
+    ([(1, [(2, 3)]), (0, [(2, 5)])], ValueError, "Sign at index 1 must be 1 or -1"),
 ])
 def test_gaknot_validation_parametric(desc, error_type, match):
     """Malformed descriptions fail at the relevant structural invariant."""
@@ -146,7 +155,29 @@ def test_description_is_defensively_copied():
     # make this equally harmless to the stored description.
     exported_description = knot.description
     exported_description[0][1][0] = (2, 7)
+    exported_description.clear()
     assert knot.description == [(1, [(2, 3)])]
+
+    # Mutable cable-pair lists passed at construction time are normalized too.
+    mutable_pair = [2, 5]
+    knot_from_lists = GeneralizedAlgebraicKnot([[1, [mutable_pair]]])
+    mutable_pair[0] = 99
+    assert knot_from_lists.description == [(1, [(2, 5)])]
+
+
+def test_sage_integer_parameters_and_equality():
+    """Sage Integer inputs are supported and structural equality preserves order."""
+    k_py = GeneralizedAlgebraicKnot([(1, [(2, 3)]), (-1, [(3, 4)])])
+    k_sage = GeneralizedAlgebraicKnot(
+        [(Integer(1), [(Integer(2), Integer(3))]), (Integer(-1), [(Integer(3), Integer(4))])]
+    )
+    assert k_py == k_sage
+    assert hash(k_py) == hash(k_sage)
+    assert eval(repr(k_py), {"GeneralizedAlgebraicKnot": GeneralizedAlgebraicKnot}) == k_py
+    # Non-cancellation and order sensitivity in structural equality:
+    assert k_py != k_py[1] + k_py[0]
+    assert -(-k_py) == k_py
+    assert len(k_py + (-k_py)) == 2 * len(k_py)
 
 
 # ---------------------------------------------------------------------------
@@ -212,14 +243,16 @@ def test_gaknot_algebraic_operations_parametric(desc1, desc2, expected_sum, expe
 
 
 @pytest.mark.parametrize("other", [None, "T(2,3)", [(1, [(2, 3)])]])
-def test_addition_rejects_non_knots(other):
-    """Connected sum requires another validated knot object."""
+def test_addition_and_subtraction_reject_non_knots(other):
+    """Connected sum and subtraction require another validated knot object."""
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 3)
 
     # Text and raw description data are not implicitly converted, since doing
     # so would bypass the explicit constructor boundary.
     with pytest.raises(TypeError, match="Can only add"):
         knot + other
+    with pytest.raises(TypeError, match="Can only subtract"):
+        knot - other
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +295,11 @@ t_alex = R_alex.gen()
 def test_gaknot_alexander_polynomial_parametric(desc, expected_poly):
     """Alexander polynomials obey cabling and connected-sum formulas exactly."""
     knot = GeneralizedAlgebraicKnot(desc)
-    assert knot.alexander_polynomial() == expected_poly
+    poly = knot.alexander_polynomial()
+    assert poly.base_ring() is ZZ
+    assert poly == expected_poly
+    assert poly(0) == 1
+    assert poly(1) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -273,30 +310,35 @@ def test_gaknot_alexander_polynomial_parametric(desc, expected_poly):
 # indexing returns a new one-component knot, while slicing returns a new knot
 # containing the selected components.  Lambdas keep the fixture table compact
 # while allowing each row to state a different public-container property.
-@pytest.mark.parametrize("desc, test_fn", [
-    # Component count is independent of the depth of any individual summand.
-    ([(1, [(2, 3)])], lambda k: len(k) == 1),
-    ([(1, [(2, 3)]), (1, [(3, 4)])], lambda k: len(k) == 2),
-    ([(1, [(2, 3)]), (1, [(3, 4)]), (1, [(4, 5)])], lambda k: len(k) == 3),
-    # Positive, negative, and standard negative-Python indices retain signs.
-    ([(1, [(2, 3)]), (-1, [(3, 4)])], lambda k: str(k[0]) == "T(2,3)"),
-    ([(1, [(2, 3)]), (-1, [(3, 4)])], lambda k: str(k[1]) == "-T(3,4)"),
-    ([(1, [(2, 3)]), (-1, [(3, 4)])], lambda k: str(k[-1]) == "-T(3,4)"),
-    # Slices preserve order and return full knot objects rather than raw lists.
-    ([(1, [(2, 3)]), (1, [(3, 4)]), (1, [(4, 5)])], lambda k: str(k[0:2]) == "T(2,3) # T(3,4)"),
-    ([(1, [(2, 3)]), (1, [(3, 4)]), (1, [(4, 5)])], lambda k: len(k[1:]) == 2),
-    ([(1, [(2, 3)]), (1, [(3, 4)]), (1, [(4, 5)])], lambda k: str(k[:1]) == "T(2,3)"),
-    # Out-of-range access translates the underlying list error to knot context.
-    ([(1, [(2, 3)])], lambda k: pytest.raises(IndexError, k.__getitem__, 10))
-])
-def test_gaknot_container_behavior_parametric(desc, test_fn):
+def test_gaknot_container_behavior():
     """The object behaves as a container of connected-sum components."""
-    knot = GeneralizedAlgebraicKnot(desc)
-    result = test_fn(knot)
-    # Boolean lambdas are asserted directly.  The exception lambda returns the
-    # truthy context object produced by ``pytest.raises`` after checking the call.
-    if result is not None:
-        assert result
+    k1 = GeneralizedAlgebraicKnot([(1, [(2, 3)])])
+    k2 = GeneralizedAlgebraicKnot([(1, [(2, 3)]), (-1, [(3, 4)])])
+    k3 = GeneralizedAlgebraicKnot([(1, [(2, 3)]), (1, [(3, 4)]), (1, [(4, 5)])])
+
+    assert len(k1) == 1
+    assert len(k2) == 2
+    assert len(k3) == 3
+
+    assert str(k2[0]) == "T(2,3)"
+    assert str(k2[1]) == "-T(3,4)"
+    assert str(k2[-1]) == "-T(3,4)"
+    assert str(k2[-2]) == "T(2,3)"
+    assert str(k2[Integer(0)]) == "T(2,3)"
+
+    assert str(k3[0:2]) == "T(2,3) # T(3,4)"
+    assert len(k3[1:]) == 2
+    assert str(k3[:1]) == "T(2,3)"
+    assert str(k3[::-1]) == "T(4,5) # T(3,4) # T(2,3)"
+    assert str(k3[::2]) == "T(2,3) # T(4,5)"
+
+    with pytest.raises(IndexError, match="Knot index out of range"):
+        _ = k1[10]
+    with pytest.raises(IndexError, match="Knot index out of range"):
+        _ = k1[-2]
+    for bad_index in (True, False, "0", 1.5, None):
+        with pytest.raises(TypeError, match="Invalid argument type"):
+            _ = k2[bad_index]
 
 
 def test_empty_slice_is_rejected():
@@ -383,14 +425,15 @@ def test_iterated_torus_knot_classmethod(sequence, sign, expected_str):
 # Cabling appends one new outermost pair.  Rows include positive and negative
 # base knots and cable sequences of several initial depths to verify that no
 # existing pair or sign is disturbed.
-@pytest.mark.parametrize("base_knot, p, q, expected_str", [
-    (GeneralizedAlgebraicKnot.torus_knot(2, 3), 2, 5, "T(2,3; 2,5)"),
-    (GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)]), 2, 7, "T(2,3; 2,5; 2,7)"),
-    (GeneralizedAlgebraicKnot.torus_knot(2, 5, sign=-1), 2, 3, "-T(2,5; 2,3)"),
-    (GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5), (2, 7)], sign=-1), 3, 2, "-T(2,3; 2,5; 2,7; 3,2)"),
+@pytest.mark.parametrize("base_desc, sign, p, q, expected_str", [
+    ([(2, 3)], 1, 2, 5, "T(2,3; 2,5)"),
+    ([(2, 3), (2, 5)], 1, 2, 7, "T(2,3; 2,5; 2,7)"),
+    ([(2, 5)], -1, 2, 3, "-T(2,5; 2,3)"),
+    ([(2, 3), (2, 5), (2, 7)], -1, 3, 2, "-T(2,3; 2,5; 2,7; 3,2)"),
 ])
-def test_cable_operation(base_knot, p, q, expected_str):
+def test_cable_operation(base_desc, sign, p, q, expected_str):
     """Cabling appends an outer pattern and preserves the original sign."""
+    base_knot = GeneralizedAlgebraicKnot.iterated_torus_knot(base_desc, sign=sign)
     cabled = base_knot.cable(p, q)
     # Check both readable formatting and the exact structural transformation.
     assert str(cabled) == expected_str
