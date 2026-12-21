@@ -26,7 +26,7 @@ These tests cover four related contracts:
 """
 
 import pytest
-from sage.all import PolynomialRing, ZZ
+from sage.all import Integer, PolynomialRing, ZZ
 from gaknot import GeneralizedAlgebraicKnot
 
 
@@ -104,7 +104,7 @@ def test_gaknot_basic_functionality(desc, expected_str):
     # Coprime parameters produce a torus knot rather than a torus link.
     ([(1, [(2, 4)])], ValueError, "relatively prime"),
     # Validation applies to later outer cable patterns as well as the base.
-    ([(1, [(2, 3), (6, 9)])], ValueError, "relatively prime at index 0, 1"),
+    ([(1, [(2, 3), (6, 9)])], ValueError, "relatively prime.*at index 0, 1"),
     # Second-summand errors report index 1.
     ([(1, [(2, 3)]), (0, [(2, 5)])], ValueError, "Sign at index 1 must be 1 or -1"),
 ])
