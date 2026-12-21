@@ -63,7 +63,7 @@ class GeneralizedAlgebraicKnot:
                 Cable sequences and cable pairs may also be lists or tuples.
 
         Raises:
-            TypeError: If a required container or cable parameter has the
+            TypeError: If a required container, sign, or cable parameter has the
                 wrong type.
             ValueError: If the structure, sign, positivity, or coprimality
                 requirements are violated.
@@ -99,8 +99,8 @@ class GeneralizedAlgebraicKnot:
             ``True`` after the complete description has been validated.
 
         Raises:
-            TypeError: If the outer description, a cable sequence, or a cable
-                parameter has the wrong type.
+            TypeError: If the outer description, a sign, a cable sequence, or a
+                cable parameter has the wrong type.
             ValueError: If the description is empty, a structural pair has the
                 wrong length, a sign is not ``+1`` or ``-1``, or cable
                 parameters fail positivity or coprimality.
