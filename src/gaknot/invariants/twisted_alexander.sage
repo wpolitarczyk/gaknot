@@ -4,7 +4,7 @@ from sage.all import CyclotomicField, Integer, PolynomialRing, QQ, gcd, lcm, pro
 
 from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 from gaknot.invariants.character import Character
-from gaknot.invariants.ckp import ckp_torus_knot_data
+from gaknot.invariants.ckp import _validate_positive_torus_character, ckp_torus_knot_data
 from gaknot.utils.utility import alexander_polynomial_iterated_knot, mod_one
 
 
@@ -20,26 +20,18 @@ def twisted_alexander_torus_knot(knot, character):
         \frac{(1-t^{mq})^r}
              {(1-t^q)\prod_{j=0}^{r-1}(t^m\zeta_q^{a_j}-1)}.
 
-    For r=p this gives the original representative with the same sign.
-    For a nontrivial character the quotient is the order of twisted H_1
-    up to units. For the trivial character it retains the pole at t=1
-    from twisted H_0, as in the original torsion convention.
-
-    Args:
-        knot: A positive torus knot T(p,q).
-        character: A Character on the same knot's r-fold branched cover,
-            with r >= 2 dividing p. No prime-power assumption is needed.
-
-    Returns:
-        The fixed rational function over the q-th cyclotomic field.
-
-    Raises:
-        TypeError: If ``knot`` or ``character`` has the wrong type.
-        ValueError: If ``knot`` is not a positive torus knot or ``character``
-            is defined on the wrong cover.
-        NotImplementedError: If ``knot`` is a negative torus knot.
+    For other degrees the general cycle formula uses the Smith basis of
+    the original knot. The CKP matrix records remain divisor-specific.
     """
-    return ckp_torus_knot_data(knot, character).exterior_twisted_alexander
+    p, _ = _validate_positive_torus_character(knot, character)
+    if p % character.homology.cover_degree == 0:
+        return ckp_torus_knot_data(knot, character).exterior_twisted_alexander
+    return _cycle_torsion(character)
+
+
+def _meridian_det(character, t):
+    """The shift closes after n sheets with weight t."""
+    return (-1) ** (character.homology.cover_degree - 1) * (t - 1)
 
 
 def _cycle_phases(phases, cycles):
@@ -143,7 +135,7 @@ def twisted_alexander_iterated_torus_knot(knot, character):
     The coefficient field contains all phases of the original character.
     Free Smith coordinates use the zero extension specified by Character.
 
-    An ordinary torus knot delegates to the existing divisor-cover API.
+    Divisor covers of ordinary torus knots retain the CKP coefficient field.
     For a cable, companion covers have degree n/gcd(n,p) at each step,
     so the internal torus computation allows arbitrary cover degrees.
     """
@@ -158,6 +150,10 @@ def twisted_alexander_iterated_torus_knot(knot, character):
     if knot.is_positive_torus_knot():
         return twisted_alexander_torus_knot(knot, character)
 
+    return _cycle_torsion(character)
+
+
+def _cycle_torsion(character):
     order = lcm([value.denominator() for value in character.values] or [1])
     field = CyclotomicField(order)
     t = PolynomialRing(field, "t").fraction_field().gen()
@@ -168,5 +164,4 @@ def zero_surgery_twisted_alexander_iterated_torus_knot(knot, character):
     """Apply the meridian filling factor in the same sign convention as CKP."""
     exterior = twisted_alexander_iterated_torus_knot(knot, character)
     t = exterior.parent().gen()
-    n = character.homology.cover_degree
-    return (-1) ** (n - 1) * exterior / (t - 1)
+    return exterior / _meridian_det(character, t)

@@ -96,12 +96,17 @@ def _validate_positive_torus_character(knot, character):
             "Character must be defined on the homology of the supplied knot."
         )
 
+    return p, q
+
+
+def _divisor_orbit(knot, character):
+    p, q = _validate_positive_torus_character(knot, character)
     restricted = character.restrict_to_layer(0, 0)
     if len(restricted) != 1:
         raise ValueError("Expected a single-copy torus-knot layer.")
     generator_values = restricted[0]
     return torus_character_orbit(
-        p, q, generator_values, cover_degree=homology.cover_degree
+        p, q, generator_values, cover_degree=character.homology.cover_degree
     )
 
 
@@ -369,13 +374,16 @@ class CKPTorusKnotData:
 
 def ckp_torus_knot_data(knot, character):
     r"""Build all CKP Section 3 data from a public knot and character."""
-    orbit = _validate_positive_torus_character(knot, character)
+    orbit = _divisor_orbit(knot, character)
     return CKPTorusKnotData(orbit)
 
 
 def zero_surgery_twisted_alexander_torus_knot(knot, character):
     r"""Return the zero-surgery torsion representative for ``M_T(p,q)``."""
-    return ckp_torus_knot_data(knot, character).zero_surgery_twisted_alexander
+    from gaknot.invariants.twisted_alexander import twisted_alexander_torus_knot, _meridian_det
+
+    exterior = twisted_alexander_torus_knot(knot, character)
+    return exterior / _meridian_det(character, exterior.parent().gen())
 
 
 @dataclass(frozen=True)

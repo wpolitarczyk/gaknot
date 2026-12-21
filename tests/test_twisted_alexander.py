@@ -351,20 +351,22 @@ def test_twisted_alexander_rejects_negative_torus_knot():
 
 
 @pytest.mark.parametrize("cover_degree", [3, 10], ids=["degree-three", "degree-ten"])
-def test_twisted_alexander_rejects_wrong_cover_degree(
+def test_trefoil_nondivisor_trivial_character(
     positive_trefoil, cover_degree
 ):
-    # For T(2,3), the formula requires a character on the p=2 cover regardless
-    # of whether another cover happens to have a compatible-looking homology.
-    h1 = BranchedCoverHomology(positive_trefoil, cover_degree)
-    zero_values = [0] * len(h1.all_invariant_factors)
-    character = Character(h1, [[zero_values]])
+    from gaknot import ckp_torus_knot_data, zero_surgery_twisted_alexander_torus_knot
 
-    with pytest.raises(
-        ValueError,
-        match="Formula requires character on the 2-fold cover",
-    ):
-        twisted_alexander_torus_knot(positive_trefoil, character)
+    h1 = BranchedCoverHomology(positive_trefoil, cover_degree)
+    character = Character(h1, [[[0] * len(h1.all_invariant_factors)]])
+    exterior = twisted_alexander_torus_knot(positive_trefoil, character)
+    t = exterior.parent().gen()
+    # Raise both primitive sixth roots to the cover degree.
+    norm = (t + 1)**2 if cover_degree == 3 else t**2 + t + 1
+    det = (-1)**(cover_degree - 1) * (t - 1)
+    assert exterior == norm / det
+    assert zero_surgery_twisted_alexander_torus_knot(positive_trefoil, character) == norm / det**2
+    with pytest.raises(ValueError, match="Formula requires"):
+        ckp_torus_knot_data(positive_trefoil, character)
 
 
 @pytest.mark.parametrize(
@@ -509,14 +511,9 @@ def test_twisted_alexander_parent_proper_divisor_order_and_type_errors():
         twisted_alexander_torus_knot(knot_2_5, None)
 
 
-def test_character_method_rejects_wrong_cover_degree():
-    # The method delegates to the same Proposition 3.3 implementation, so the
-    # character must still live on the p-fold cover of T(p,q).
+def test_character_method_nondivisor_nontrivial():
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 3)
-    character = Character(BranchedCoverHomology(knot, 4), [[[0]]])
-
-    with pytest.raises(
-        ValueError,
-        match="Formula requires character on the 2-fold cover",
-    ):
-        character.twisted_alexander_polynomial()
+    character = Character(BranchedCoverHomology(knot, 3), [[[QQ(1)/2, 0]]])
+    exterior = character.twisted_alexander_polynomial()
+    t = exterior.parent().gen()
+    assert exterior == t - 1

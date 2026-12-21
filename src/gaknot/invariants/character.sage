@@ -296,8 +296,7 @@ class Character:
     def twisted_alexander_polynomial(self):
         """Compute the metabelian twisted Alexander polynomial for ``self``.
 
-        A single positive torus knot requires cover degree dividing its
-        first parameter. A positive iterated cable uses the Litherland
+        Positive torus knots support every cyclic degree at least two. A positive iterated cable uses the Litherland
         decomposition recursively. For the trivial character the result
         is the twisted first homology order divided by t-1, up to units.
         """
