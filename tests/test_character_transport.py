@@ -458,6 +458,7 @@ def test_transport_record_and_exposed_values_are_immutable_or_defensive():
 def test_torus_character_orbit_and_mixed_phase_orbit():
     """Cover torus_character_orbit, T(3,4) at N=6 mixed factors, and RR rejection."""
     from sage.all import RR
+    from gaknot.invariants.character_transport import outer_torus_pattern_phase_orbit
     from gaknot.invariants.torus_character import torus_character_orbit
 
     orbit = torus_character_orbit(2, 5, [QQ(1) / 5])
