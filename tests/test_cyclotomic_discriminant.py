@@ -467,7 +467,7 @@ def test_cyclotomic_discriminant_helpers_and_validation():
         cyclotomic_valuation_parity([(1, (1, 2, 3))], 7, 2)
     with pytest.raises(ValueError, match="not supported"):
         cyclotomic_discriminant_representative(R30_TERMS, 7)
-    with pytest.raises(ValueError, match="even signed_rank_sum"):
+    with pytest.raises(ValueError, match="is odd"):
         cyclotomic_discriminant_representative([(1, (1, 2, 3))], 6)
 
     # Dataclass invariant checks:
