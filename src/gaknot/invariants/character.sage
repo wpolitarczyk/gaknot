@@ -149,7 +149,7 @@ class Character:
                         except TypeError as error:
                             raise TypeError(
                                 f"Invalid character value in Comp {c_idx}, Layer {l_idx}. "
-                                f"Value must be an exact rational. Got {raw_val!r}."
+                                f"Value must be rational (exact). Got {raw_val!r}."
                             ) from error
 
                         # The relation m*g = 0 in Z/mZ must remain true after

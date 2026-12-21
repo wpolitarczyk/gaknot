@@ -472,9 +472,9 @@ def test_torus_character_orbit_and_mixed_phase_orbit():
     with pytest.raises(TypeError, match="exact rational"):
         torus_pattern_phase_orbit(2, 3, 2, [RR(0.5)])
 
-    # Trivial outer layer on a 2-layer knot:
+    # Trivial outer layer on a 2-layer knot (at N=4, H_1(Sigma_4(T(2,3))) = Z/3Z):
     knot_triv_outer = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (3, 5)])
-    chi_triv_outer = Character(BranchedCoverHomology(knot_triv_outer, 4), [[[], [QQ(1) / 3, QQ(2) / 3]]])
+    chi_triv_outer = Character(BranchedCoverHomology(knot_triv_outer, 4), [[[], [QQ(1) / 3]]])
     outer_orbit = outer_torus_pattern_phase_orbit(chi_triv_outer)
     assert outer_orbit.smith_factors == ()
     assert outer_orbit.phase_arguments == (QQ(0), QQ(0), QQ(0), QQ(0))
