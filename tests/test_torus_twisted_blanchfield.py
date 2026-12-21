@@ -517,11 +517,11 @@ def test_bezout_m_gt_n_even_m4_and_exact_guards():
     assert canonical_bezout_coefficients(5, 4) == (-3, 4)
     assert canonical_bezout_coefficients(7, 5) == (-2, 3)
 
-    # Even m = 4 and composite n = 9:
-    for m, n, b in ((4, 5, (1, 2, 3, 4)), (2, 9, (1, 8))):
+    # Even m = 4 and composite n = 9 (using generic root a=2):
+    for m, n, b in ((4, 5, (1, 1, 1, 2)), (2, 9, (1, 8))):
         data = YanagidaTorusData(m, n, b)
         assert yanagida_adjoint(data.t ** n * data.psi) == data.psi
-        local = data.local_model(1)
+        local = data.local_model(2)
         pairing = local.pairing
         assert yanagida_involution(pairing.symmetric_order) == pairing.symmetric_order
         well_defined = (pairing.matrix * local.theta) / pairing.symmetric_order

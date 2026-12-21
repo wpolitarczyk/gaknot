@@ -576,7 +576,7 @@ def test_signature_jump_and_profile_validation():
     with pytest.raises(ValueError, match="0 < a < data.n"):
         YanagidaSignatureJump(data, 0, data.zeta ** 0, QQ(0), j1.quotient_basis, j1.residue_form, j1.inertia)
     with pytest.raises(ValueError, match="nondegenerate"):
-        YanagidaSignatureJump(data, 1, j1.root, j1.argument, j1.quotient_basis, j1.residue_form, HermitianInertia(0, 0, 1))
+        YanagidaSignatureJump(data, j1.a, j1.root, j1.argument, j1.quotient_basis, j1.residue_form, HermitianInertia(0, 0, 1))
 
     # Placing a YanagidaSignatureJump at an exceptional root in generic_jumps is rejected:
     d_exc = YanagidaTorusData(2, 5, (1, 4))
