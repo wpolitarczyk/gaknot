@@ -453,3 +453,28 @@ def test_transport_record_and_exposed_values_are_immutable_or_defensive():
     exposed = transport[0].values
     exposed[0] = QQ(0)
     assert transport[0].values == [QQ(1) / 3]
+
+
+def test_torus_character_orbit_and_mixed_phase_orbit():
+    """Cover torus_character_orbit, T(3,4) at N=6 mixed factors, and RR rejection."""
+    from sage.all import RR
+    from gaknot.invariants.torus_character import torus_character_orbit
+
+    orbit = torus_character_orbit(2, 5, [QQ(1) / 5])
+    assert sum(orbit.a_values) % 5 == 0
+    assert len(orbit.phase_arguments) == 2
+
+    # Mixed free+torsion single layer T(3,4) at N=6:
+    mixed_orbit = torus_pattern_phase_orbit(3, 4, 6, [0, 0, QQ(1) / 2, QQ(1) / 2])
+    assert mixed_orbit.smith_factors == (0, 0, 2, 2)
+    assert len(mixed_orbit.phase_arguments) == 6
+
+    with pytest.raises(TypeError, match="exact rational"):
+        torus_pattern_phase_orbit(2, 3, 2, [RR(0.5)])
+
+    # Trivial outer layer on a 2-layer knot:
+    knot_triv_outer = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (3, 5)])
+    chi_triv_outer = Character(BranchedCoverHomology(knot_triv_outer, 4), [[[], [QQ(1) / 3, QQ(2) / 3]]])
+    outer_orbit = outer_torus_pattern_phase_orbit(chi_triv_outer)
+    assert outer_orbit.smith_factors == ()
+    assert outer_orbit.phase_arguments == (QQ(0), QQ(0), QQ(0), QQ(0))

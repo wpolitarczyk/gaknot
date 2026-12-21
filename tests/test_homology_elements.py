@@ -237,6 +237,30 @@ def test_iterated_knot_structure(cable_desc, N, expected_factors, nested_values,
     assert el.values == [Integer(v) for v in expected_flat]
 
 
+def test_homology_element_validation_equality_and_trivial_group():
+    """Validate parent/type/container checks, __eq__/__hash__, and trivial groups."""
+    h1 = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+    h1_other = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+
+    el = h1.element(4)
+    assert el.values == [Integer(1)]
+    assert el == h1.element([1])
+    assert hash(el) == hash(h1.element([1]))
+    assert (el == 1) is False
+    assert el != h1_other.element([1])
+
+    for bad in (True, [True], ["1"], [[["1"]]]):
+        with pytest.raises(TypeError):
+            h1.element(bad)
+    with pytest.raises(TypeError):
+        _ = True * el
+
+    trivial = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 5), 2)
+    assert trivial.element([]).values == []
+    with pytest.raises(ValueError, match="0 generators"):
+        trivial.element(1)
+
+
 # ---------------------------------------------------------------------------
 # Nested input across connected-sum components
 # ---------------------------------------------------------------------------
@@ -283,3 +307,27 @@ def test_connected_sum_structure(sum_desc, N, expected_factors, nested_values, e
     assert h1.all_invariant_factors == [Integer(f) for f in expected_factors]
     el = h1.element(nested_values)
     assert el.values == [Integer(v) for v in expected_flat]
+
+
+def test_homology_element_validation_equality_and_trivial_group():
+    """Validate parent/type/container checks, __eq__/__hash__, and trivial groups."""
+    h1 = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+    h1_other = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+
+    el = h1.element(4)
+    assert el.values == [Integer(1)]
+    assert el == h1.element([1])
+    assert hash(el) == hash(h1.element([1]))
+    assert (el == 1) is False
+    assert el != h1_other.element([1])
+
+    for bad in (True, [True], ["1"], [[["1"]]]):
+        with pytest.raises(TypeError):
+            h1.element(bad)
+    with pytest.raises(TypeError):
+        _ = True * el
+
+    trivial = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 5), 2)
+    assert trivial.element([]).values == []
+    with pytest.raises(ValueError, match="0 generators"):
+        trivial.element(1)

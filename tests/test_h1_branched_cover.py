@@ -590,3 +590,24 @@ def test_h1_canonical_invariant_factors(
     assert h1.all_invariant_factors == expected_structural
     assert h1.invariant_factors == sorted(expected_structural)
     assert h1.canonical_invariant_factors == expected_canonical
+
+
+def test_h1_zero_mixed_free_torsion_and_str_omits_trivial():
+    """Cover zero(), Integer cover_degree, mixed free+torsion, N>pq, and __str__."""
+    knot_mixed = GeneralizedAlgebraicKnot.torus_knot(3, 4)
+    h1_mixed = BranchedCoverHomology(knot_mixed, 6)
+    assert isinstance(h1_mixed.cover_degree, Integer)
+    assert h1_mixed.all_invariant_factors == [Integer(0), Integer(0), Integer(2), Integer(2)]
+    assert h1_mixed.canonical_invariant_factors == [Integer(2), Integer(2), Integer(0), Integer(0)]
+    assert h1_mixed.zero().values == [Integer(0), Integer(0), Integer(0), Integer(0)]
+
+    # N > p*q reduces modulo p*q cleanly:
+    h1_large = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 8)
+    assert h1_large.all_invariant_factors == [Integer(3)]
+
+    # Connected sum with a trivial summand omits the trivial summand in str():
+    h1_sum = BranchedCoverHomology(
+        GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(3, 5),
+        2,
+    )
+    assert str(h1_sum) == "(Z/3Z)[T(2,3)]"

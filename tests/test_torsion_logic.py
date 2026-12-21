@@ -186,3 +186,15 @@ def test_addition_can_cancel_the_free_part():
     assert not right.is_torsion
     assert result.values == [Integer(2), Integer(0), Integer(0)]
     assert result.is_torsion
+
+
+def test_trivial_homology_and_mixed_single_layer_torsion():
+    """Trivial homology is torsion and mixed single-layer T(3,4) at N=6 checks free/torsion."""
+    h1_triv = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 5), 2)
+    assert h1_triv.zero().is_torsion
+    chi_triv = Character(h1_triv, [[[]]])
+    assert chi_triv(h1_triv.zero()) == 0
+
+    h1_mixed = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 6)
+    assert h1_mixed.element([0, 0, 1, 1]).is_torsion
+    assert not h1_mixed.element([1, 0, 1, 1]).is_torsion

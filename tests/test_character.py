@@ -35,17 +35,15 @@ tested separately in ``test_torsion_logic.py``.
 
 import pytest
 import warnings
-from sage.all import QQ, ZZ
+from sage.all import QQ, RR
 from gaknot import GeneralizedAlgebraicKnot, BranchedCoverHomology, Character
+from gaknot.invariants.H1_branched_cover import BranchedCoverHomologyElement
 
 
-# Character construction performs several Sage coercions.  Supported Sage
-# versions may emit deprecation warnings from compatibility modules during
-# those operations; no test in this module treats DeprecationWarning as part of
-# the Character API, so keep that third-party noise out of the test output.
-warnings.filterwarnings('ignore', category=DeprecationWarning)
-warnings.filterwarnings('ignore', message=".*superseded by LazyCombinatorialSpecies.*")
-warnings.filterwarnings('ignore', message=".*Importing .* from here is deprecated.*")
+pytestmark = [
+    pytest.mark.filterwarnings("ignore:.*superseded by LazyCombinatorialSpecies.*:DeprecationWarning"),
+    pytest.mark.filterwarnings("ignore:.*Importing .* from here is deprecated.*:DeprecationWarning"),
+]
 
 
 # ---------------------------------------------------------------------------
@@ -59,23 +57,23 @@ warnings.filterwarnings('ignore', message=".*Importing .* from here is deprecate
 # trivial homology, several cover degrees, and exchanged torus parameters.
 @pytest.mark.parametrize("p, q, N, expected_factors, char_values", [
     # Double covers of T(2,q) supply the standard cyclic examples Z/qZ.
-    (2, 3, 2, [3],       [1/3]),          # 1. Trefoil (Z/3)
-    (2, 5, 2, [5],       [1/5]),          # 2. T(2,5) (Z/5)
-    (2, 7, 2, [7],       [1/7]),          # 3. T(2,7) (Z/7)
+    (2, 3, 2, [3],       [QQ(1)/3]),          # 1. Trefoil (Z/3)
+    (2, 5, 2, [5],       [QQ(1)/5]),          # 2. T(2,5) (Z/5)
+    (2, 7, 2, [7],       [QQ(1)/7]),          # 3. T(2,7) (Z/7)
     # The trefoil's triple cover has two independent order-two generators.
-    (2, 3, 3, [2, 2],    [1/2, 1/2]),     # 4. T(2,3) at N=3 (Z/2 + Z/2)
+    (2, 3, 3, [2, 2],    [QQ(1)/2, QQ(1)/2]), # 4. T(2,3) at N=3 (Z/2 + Z/2)
     # The construction is not restricted to winding parameter p=2.
-    (3, 4, 2, [3],       [1/3]),          # 5. T(3,4) (Z/3)
+    (3, 4, 2, [3],       [QQ(1)/3]),          # 5. T(3,4) (Z/3)
     # A trivial group still has a component and layer, but zero coordinates.
-    (3, 5, 2, [],        []),             # 6. T(3,5) (Trivial H1)
+    (3, 5, 2, [],        []),                 # 6. T(3,5) (Trivial H1)
     # Higher-degree covers need not produce more generators.
-    (2, 5, 4, [5],       [1/5]),          # 7. T(2,5) at N=4 (Z/5)
+    (2, 5, 4, [5],       [QQ(1)/5]),          # 7. T(2,5) at N=4 (Z/5)
     # Larger moduli ensure compatibility is not accidentally hard-coded for
     # only the small examples used elsewhere in the suite.
-    (2, 11, 2, [11],     [1/11]),         # 8. T(2,11) (Z/11)
-    (2, 31, 2, [31],     [1/31]),         # 9. T(2,31) (Z/31)
+    (2, 11, 2, [11],     [QQ(1)/11]),         # 8. T(2,11) (Z/11)
+    (2, 31, 2, [31],     [QQ(1)/31]),         # 9. T(2,31) (Z/31)
     # Exchanging p and q preserves the knot type but exercises input ordering.
-    (3, 2, 4, [3],       [1/3])           # 10. T(3,2) at N=4 (Z/3)
+    (3, 2, 4, [3],       [QQ(1)/3])           # 10. T(3,2) at N=4 (Z/3)
 ])
 def test_case_1_simple_torus_parametric(p, q, N, expected_factors, char_values):
     """One-component, one-layer characters preserve their generator values."""
@@ -109,12 +107,12 @@ def test_case_1_simple_torus_parametric(p, q, N, expected_factors, char_values):
 # layer from the Character input structure.
 @pytest.mark.parametrize("cable, N, outer_factors, inner_factors, inner_values", [
     # Outer T(2,5) is trivial at N=3; inner trefoil contributes (Z/2)^2.
-    ([(2, 3), (2, 5)], 3, [], [2, 2], [1/2, 1/2]),
+    ([(2, 3), (2, 5)], 3, [], [2, 2], [QQ(1)/2, QQ(1)/2]),
     # The following three rows have a trivial outer layer and one cyclic inner
     # contribution, with different torus-knot parameters.
-    ([(2, 5), (3, 5)], 2, [], [5], [1/5]),
-    ([(3, 4), (3, 5)], 2, [], [3], [1/3]),
-    ([(2, 3), (3, 7)], 2, [], [3], [1/3]),
+    ([(2, 5), (3, 5)], 2, [], [5], [QQ(1)/5]),
+    ([(3, 4), (3, 5)], 2, [], [3], [QQ(1)/3]),
+    ([(2, 3), (3, 7)], 2, [], [3], [QQ(1)/3]),
     # Here the roles reverse: the outer layer contributes and the inner cover
     # is trivial.  The empty ``inner_values`` list remains mandatory.
     ([(2, 11), (2, 3)], 3, [2, 2], [], []),
@@ -195,8 +193,8 @@ def test_case_3_nontrivial_cable_full(cable, N, outer_factors, inner_factors):
     # Sending a generator of Z/fZ to 1/f gives a valid character of exact
     # order f.  Building values from the expected factors makes each layer
     # visibly distinguishable whenever its modulus differs from the other.
-    o_vals = [1/f for f in outer_factors]
-    i_vals = [1/f for f in inner_factors]
+    o_vals = [QQ(1)/f for f in outer_factors]
+    i_vals = [QQ(1)/f for f in inner_factors]
     
     # There is one component, with outer values followed by inner values.
     values = [ [ o_vals, i_vals ] ]
@@ -246,8 +244,8 @@ def test_case_4_connected_sum_geometric_order(p1, q1, p2, q2, N):
     
     # As above, 1/f is compatible with a generator of order f and makes the
     # modulus recoverable from the character value.
-    v1 = [1/f for f in f1]
-    v2 = [1/f for f in f2]
+    v1 = [QQ(1)/f for f in f1]
+    v2 = [QQ(1)/f for f in f2]
     
     # Each connected-sum component has one layer, producing shape
     # [component][single layer][coordinates].
@@ -269,17 +267,17 @@ def test_case_4_connected_sum_geometric_order(p1, q1, p2, q2, N):
 # incompatible with the finite factors of the specified torus-knot cover.
 @pytest.mark.parametrize("p, q, N, bad_val", [
     # The triple trefoil cover has modulus two, so values of orders 3 or 7 fail.
-    (2, 3, 3, 1/3),
+    (2, 3, 3, QQ(1)/3),
     # Odd cyclic factors reject values of unrelated prime or even order.
-    (2, 5, 2, 1/3),
-    (2, 3, 2, 1/2),
-    (3, 4, 2, 1/2),
-    (2, 7, 2, 1/5),
-    (2, 5, 4, 1/2),
-    (2, 11, 2, 1/3),
-    (2, 3, 3, 1/7),
-    (3, 2, 4, 1/2),
-    (2, 31, 2, 1/2)
+    (2, 5, 2, QQ(1)/3),
+    (2, 3, 2, QQ(1)/2),
+    (3, 4, 2, QQ(1)/2),
+    (2, 7, 2, QQ(1)/5),
+    (2, 5, 4, QQ(1)/2),
+    (2, 11, 2, QQ(1)/3),
+    (2, 3, 3, QQ(1)/7),
+    (3, 2, 4, QQ(1)/2),
+    (2, 31, 2, QQ(1)/2)
 ])
 def test_validation_modulus_compatibility(p, q, N, bad_val):
     """Construction rejects generator images whose order does not divide m."""
@@ -342,7 +340,7 @@ def test_heterogeneous_connected_sum(simple_pq, satellite_cable, N):
     h2 = BranchedCoverHomology(k2, N)
     
     # Component zero has one layer and one value 1/f for each finite factor.
-    v1 = [1/f for f in h1.invariant_factors if f > 1]
+    v1 = [QQ(1)/f for f in h1.invariant_factors if f > 1]
     
     # Component one may have different multiplicities in its two layers.
     # Constructor input expects all copies of a layer concatenated, hence the
@@ -351,7 +349,7 @@ def test_heterogeneous_connected_sum(simple_pq, satellite_cable, N):
     for layer in h2.decomposition[0]['layers']:
         m = layer['multiplicity']
         f = layer['base_factors']
-        v_sat.append([1/x for x in f] * m)
+        v_sat.append([QQ(1)/x for x in f] * m)
         
     # The outer list has two differently shaped component entries.
     values = [ [v1], v_sat ]
@@ -360,12 +358,12 @@ def test_heterogeneous_connected_sum(simple_pq, satellite_cable, N):
     # Every current simple component is nontrivial and has exactly one copy.
     # The fallback records the empty restriction shape for a possible future
     # table row with trivial homology.
-    assert chi.restrict_to_layer(0, 0) == [v1] if v1 else [[]]
+    assert chi.restrict_to_layer(0, 0) == ([v1] if v1 else [[]])
     # Restriction splits each satellite layer's flat constructor input back
     # into one list per copy, each containing one entry per base factor.
     for i, _ in enumerate(v_sat):
         layer_vals = chi.restrict_to_layer(1, i)
-        expected = [ [1/x for x in h2.decomposition[0]['layers'][i]['base_factors']] ] * h2.decomposition[0]['layers'][i]['multiplicity']
+        expected = [ [QQ(1)/x for x in h2.decomposition[0]['layers'][i]['base_factors']] ] * h2.decomposition[0]['layers'][i]['multiplicity']
         assert layer_vals == expected
 
 
@@ -377,13 +375,13 @@ def test_validation_mixed_validity_satellite():
     homology = BranchedCoverHomology(knot, 2)
     
     # Mapping both generators to 1/3 satisfies 3*x = 0 in Q/Z.
-    valid_values = [ [ [1/3], [1/3] ] ]
+    valid_values = [ [ [QQ(1)/3], [QQ(1)/3] ] ]
     Character(homology, valid_values)
     
     # Only the inner coordinate changes.  Its value 1/2 fails compatibility
     # with Z/3Z, demonstrating that validation is applied layer-by-layer rather
     # than inferred from the first valid layer.
-    invalid_values = [ [ [1/3], [1/2] ] ]
+    invalid_values = [ [ [QQ(1)/3], [QQ(1)/2] ] ]
     with pytest.raises(ValueError, match="not compatible with Z/3Z"):
         Character(homology, invalid_values)
 
@@ -401,15 +399,15 @@ def test_heterogeneous_connected_sum_nontrivial_inner():
     # Shape: component 0 / its only layer, followed by component 1 / outer and
     # inner layers.  The distinct denominators expose any ordering mistake.
     values = [
-        [[1/3]],
-        [[1/3], [1/5]]
+        [[QQ(1)/3]],
+        [[QQ(1)/3], [QQ(1)/5]]
     ]
     chi = Character(homology, values)
     
     # Each restriction returns the additional one-copy wrapper.
-    assert chi.restrict_to_layer(0, 0) == [[1/3]]
-    assert chi.restrict_to_layer(1, 0) == [[1/3]]
-    assert chi.restrict_to_layer(1, 1) == [[1/5]]
+    assert chi.restrict_to_layer(0, 0) == [[QQ(1)/3]]
+    assert chi.restrict_to_layer(1, 0) == [[QQ(1)/3]]
+    assert chi.restrict_to_layer(1, 1) == [[QQ(1)/5]]
 
 
 def test_complex_k3_case():
@@ -588,3 +586,40 @@ def test_character_rejects_invalid_restriction_index(
     # as separate parametrized cases.
     with pytest.raises(IndexError, match=error_message):
         trefoil_character.restrict_to_layer(component_index, layer_index)
+
+
+def test_character_trivial_homology_and_strict_types():
+    """Trivial homology evaluation returns QQ(0), and inexact/impostor inputs fail."""
+    trivial_h1 = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 5), 2)
+    trivial_chi = Character(trivial_h1, [[[]]])
+    val = trivial_chi(trivial_h1.zero())
+    assert val == QQ(0) and isinstance(val, type(QQ(0)))
+
+    h1 = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+    for bad_val in (1 / 3, True, "1/3", RR(0.5)):
+        with pytest.raises(TypeError):
+            Character(h1, [[[bad_val]]])
+    with pytest.raises(TypeError):
+        Character(h1, [[["1"]]])
+
+    class SubHomology(BranchedCoverHomology):
+        pass
+
+    class SubElement(BranchedCoverHomologyElement):
+        pass
+
+    sub_h1 = SubHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+    sub_chi = Character(sub_h1, [[[QQ(1) / 3]]])
+    sub_el = SubElement(sub_h1, [1])
+    assert sub_chi(sub_el) == QQ(1) / 3
+    assert sub_chi == Character(sub_h1, [[[-QQ(2) / 3]]])
+    assert hash(sub_chi) == hash(Character(sub_h1, [[[QQ(1) / 3]]]))
+
+    restricted = sub_chi.restrict_to_layer(0, 0)
+    restricted[0][0] = QQ(0)
+    assert sub_chi.values == [QQ(1) / 3]
+    for bad_idx in (True, 0.0):
+        with pytest.raises(TypeError):
+            sub_chi.restrict_to_layer(bad_idx, 0)
+        with pytest.raises(TypeError):
+            sub_chi.restrict_to_layer(0, bad_idx)
