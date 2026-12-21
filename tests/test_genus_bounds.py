@@ -592,3 +592,6 @@ def test_linking_form_rank4_cross_pairings_and_eager_prime_errors():
         form4.primary_indices(4)
     with pytest.raises(ValueError, match="does not occur"):
         form4.projective_isotropic_elements(7)
+    with pytest.raises(ValueError, match="log_mode"):
+        form4_knot = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+        form4_knot.gilmer_genus_obstruction(0, log_mode=[])

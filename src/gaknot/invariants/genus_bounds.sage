@@ -183,8 +183,7 @@ class PrimeDiagonalLinkingForm:
         taking the concordance inverse reverses that sign.  Calling the public
         Casson--Gordon function with the zero character validates every
         component and supplies its prime ``q`` without duplicating
-        ``casson_gordon``'s
-        cabling-domain rules.
+        ``casson_gordon``'s cabling-domain rules.
         """
         if not isinstance(knot, GeneralizedAlgebraicKnot):
             raise TypeError(
@@ -225,7 +224,7 @@ class PrimeDiagonalLinkingForm:
         )
 
     def __eq__(self, other):
-        """Compare primary orders and diagonal coefficients."""
+        """Compare stored primary orders and diagonal coefficients."""
         if not isinstance(other, PrimeDiagonalLinkingForm):
             return NotImplemented
         return (
@@ -238,7 +237,12 @@ class PrimeDiagonalLinkingForm:
         return hash((self._orders, self._coefficients))
 
     def primary_indices(self, prime):
-        """Return the coordinate indices belonging to one primary part."""
+        """Return the coordinate indices belonging to one prime order.
+
+        Raises:
+            TypeError: If ``prime`` is not an integer.
+            ValueError: If ``prime`` is not prime.
+        """
         if not _is_integer(prime):
             raise TypeError("The primary order must be an integer.")
         prime = Integer(prime)
@@ -461,10 +465,11 @@ def _scaled_component_signature_tables(
     from gaknot.invariants.signature import SignatureFunction
 
     prime_as_int = int(prime)
+    knot_desc = knot.description
 
     computation_log.write("SIGNATURE_LOOKUP_TABLES_BEGIN")
     for component_index in component_indices:
-        sign, cable_desc = knot.description[component_index]
+        sign, cable_desc = knot_desc[component_index]
         companion_lt = (
             LT_signature_iterated_torus_knot(cable_desc[:-1])
             if len(cable_desc) > 1
@@ -805,7 +810,6 @@ def gilmer_genus_obstruction(
     classical_signature = Integer(knot.signature()(QQ(1) / 2))
 
     with computation_log:
-
         computation_log.write(
             "GAKNOT GILMER GENUS-OBSTRUCTION COMPUTATION LOG"
         )
