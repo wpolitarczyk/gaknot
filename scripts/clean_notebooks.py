@@ -14,6 +14,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
+import tempfile
 from pathlib import Path
 
 
@@ -69,29 +72,41 @@ def clean_notebook(path: Path) -> bool:
         if cell.get("outputs") != []:
             cell["outputs"] = []
             changed = True
-        if cell.get("execution_count") is not None:
+        if cell.get("execution_count") is not None or "execution_count" not in cell:
             cell["execution_count"] = None
             changed = True
 
-        metadata = cell.setdefault("metadata", {})
-        for key in TRANSIENT_CELL_METADATA:
-            if key in metadata:
-                del metadata[key]
-                changed = True
+        metadata = cell.get("metadata")
+        if isinstance(metadata, dict):
+            for key in TRANSIENT_CELL_METADATA:
+                if key in metadata:
+                    del metadata[key]
+                    changed = True
 
     # Jupyter stores widget output state at notebook level rather than in one
     # cell. It is generated display data and must disappear with the outputs
     # that refer to it.
-    notebook_metadata = notebook.setdefault("metadata", {})
-    if "widgets" in notebook_metadata:
+    notebook_metadata = notebook.get("metadata")
+    if isinstance(notebook_metadata, dict) and "widgets" in notebook_metadata:
         del notebook_metadata["widgets"]
         changed = True
 
     if changed:
         serialized = json.dumps(notebook, ensure_ascii=False, indent=1) + "\n"
-        temporary_path = path.with_name(f".{path.name}.cleaning")
-        temporary_path.write_text(serialized, encoding="utf-8")
-        temporary_path.replace(path)
+        fd, tmp_name = tempfile.mkstemp(
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".cleaning",
+        )
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
+                tmp_file.write(serialized)
+            shutil.copymode(path, tmp_path)
+            tmp_path.replace(path)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
 
     return changed
 

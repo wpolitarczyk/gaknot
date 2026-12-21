@@ -10,9 +10,6 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import nbformat
-from nbclient import NotebookClient
-
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_NOTEBOOK_DIRECTORY = REPOSITORY_ROOT / "notebooks"
@@ -34,9 +31,16 @@ def notebook_paths(targets: list[str]) -> list[Path]:
             else REPOSITORY_ROOT / requested_path
         )
         if path.is_dir():
-            notebooks.extend(sorted(path.glob("*.ipynb")))
+            candidates = sorted(path.rglob("*.ipynb"))
+            notebooks.extend(
+                candidate
+                for candidate in candidates
+                if ".ipynb_checkpoints" not in candidate.parts
+                and ".git" not in candidate.parts
+            )
         elif path.suffix == ".ipynb" and path.is_file():
-            notebooks.append(path)
+            if ".ipynb_checkpoints" not in path.parts:
+                notebooks.append(path)
         else:
             raise FileNotFoundError(f"notebook target does not exist: {path}")
 
@@ -52,6 +56,8 @@ def notebook_paths(targets: list[str]) -> list[Path]:
 
 def execute_notebook(path: Path, timeout: int) -> None:
     """Execute one notebook from the repository root without saving outputs."""
+    import nbformat
+    from nbclient import NotebookClient
 
     with path.open(encoding="utf-8") as notebook_file:
         notebook = nbformat.read(notebook_file, as_version=4)
@@ -82,6 +88,8 @@ def main() -> None:
         help="Per-cell timeout in seconds (default: 600).",
     )
     arguments = parser.parse_args()
+    if arguments.timeout <= 0:
+        parser.error("--timeout must be a positive integer.")
 
     paths = notebook_paths(arguments.targets)
     for index, path in enumerate(paths, start=1):
