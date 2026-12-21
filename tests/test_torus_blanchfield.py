@@ -19,7 +19,7 @@ Covers:
 """
 
 import pytest
-from sage.all import CyclotomicField, Integer
+from sage.all import CyclotomicField, Integer, LaurentPolynomialRing, PolynomialRing, QQ, RR, ZZ
 
 from gaknot import (
     GeneralizedAlgebraicKnot,
@@ -33,6 +33,10 @@ from gaknot import (
     yanagida_reduced_witt_blocks,
     yanagida_satellite_blanchfield_blocks,
     yanagida_torus_blanchfield,
+)
+from gaknot.invariants.torus_blanchfield import (
+    _laurent_exact_quotient,
+    _laurent_is_divisible_by,
 )
 import sys
 from pathlib import Path
@@ -391,3 +395,57 @@ def test_trefoil_plus_inverse_distinguishes_witt_triviality_from_alexander_modul
     assert comp.reduced_witt_blocks == ()
     assert comp.is_algebraically_slice is True
     assert comp.algebraic_order == Integer(1)
+
+
+def test_torus_blanchfield_validation_and_edge_cases():
+    """Cover laurent_involution, quotient guards, warm-cache validation, and p > q."""
+    L_zz = LaurentPolynomialRing(ZZ, "t")
+    t = L_zz.gen()
+    assert laurent_involution(t ** 2 - 3 * t ** (-1)) == t ** (-2) - 3 * t
+
+    F5 = CyclotomicField(5)
+    z5 = F5.gen()
+    L_f5 = LaurentPolynomialRing(F5, "t")
+    t5 = L_f5.gen()
+    assert laurent_involution(z5 * t5) == (z5 ** (-1)) * (t5 ** (-1))
+
+    # Reject non-Laurent, inexact, and scalar inputs:
+    P_zz = PolynomialRing(ZZ, "t")
+    L_rr = LaurentPolynomialRing(RR, "t")
+    for bad_elem in (P_zz.gen(), L_rr.gen(), 1):
+        with pytest.raises(TypeError, match="LaurentPolynomialRing"):
+            laurent_involution(bad_elem)
+
+    # Zero-divisor and mismatched-ring guards:
+    assert _laurent_is_divisible_by(L_zz.zero(), L_zz.zero()) is True
+    assert _laurent_is_divisible_by(t - 1, L_zz.zero()) is False
+    with pytest.raises(ZeroDivisionError):
+        _laurent_exact_quotient(t - 1, L_zz.zero())
+    L_qq = LaurentPolynomialRing(QQ, "t")
+    with pytest.raises(TypeError, match="same Laurent ring"):
+        _laurent_is_divisible_by(t - 1, L_qq.gen() - 1)
+
+    # uniformizer_conversion_factor & warm-cache validation:
+    kappa_6 = uniformizer_conversion_factor(6)
+    assert kappa_6 == kappa_6.conjugate()
+    with pytest.raises(ValueError, match=">= 3"):
+        uniformizer_conversion_factor(2)
+
+    tb_23 = yanagida_torus_blanchfield(2, 3)
+    assert tb_23.genus == 1
+    with pytest.raises(TypeError, match="integer"):
+        yanagida_torus_blanchfield(2.0, 3)
+
+    # p > q ordering and invalid parameter guards:
+    tb_32 = yanagida_torus_blanchfield(3, 2)
+    assert tb_32.hermitian_symmetry_holds is True
+    assert tb_32.is_nonsingular is True
+    block_32 = cabled_torus_blanchfield_block(2, 3, 2)
+    assert (block_32.p, block_32.q) == (2, 3)
+
+    with pytest.raises(ValueError, match="> 1"):
+        yanagida_torus_blanchfield(1, 3)
+    with pytest.raises(ValueError, match=">= 1"):
+        cabled_torus_blanchfield_block(0, 2, 3)
+    with pytest.raises(ValueError, match="not in the support"):
+        seifert_blanchfield_primary_check(1, 2, 3, 5)

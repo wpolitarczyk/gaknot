@@ -17,7 +17,7 @@ Covers:
 """
 
 import pytest
-from sage.all import Infinity, Integer, QQ
+from sage.all import Infinity, Integer, QQ, RR
 
 from gaknot import (
     AlgebraicCablingCoordinates,
@@ -30,6 +30,10 @@ from gaknot import (
     algebraic_concordance_lattice,
     divisibility_level_generators,
     signature_from_cabling_coordinates,
+)
+from gaknot.invariants.algebraic_concordance import (
+    AlgebraicConcordanceLatticeResult,
+    PrimaryConcordanceComponent,
 )
 
 
@@ -638,3 +642,97 @@ def test_divisibility_level_table_matches_manuscript_computation_5_2(
         res = algebraic_concordance_invariants(vec)
         assert res.is_algebraically_slice is True
         assert res.algebraic_order == Integer(1)
+
+
+def test_algebraic_concordance_validation_and_edge_cases():
+    """Cover negative validation, coordinate algebra, and explicit-list lattices."""
+    r30 = algebraic_cabling_coordinates(R30_TERMS)
+
+    # Coordinate arithmetic, sum(), and error guards:
+    assert sum([r30, r30]) == 2 * r30
+    assert (r30 * 0).is_empty
+    with pytest.raises(TypeError, match="integer"):
+        _ = r30 * True
+    with pytest.raises(TypeError, match="integer"):
+        algebraic_cabling_coordinates([(1.5, (1, 2, 3))])
+    with pytest.raises(ValueError, match=">= 1"):
+        r30.psi(0)
+
+    # SignatureJumpWitness exactness and domain:
+    for bad_arg in (RR(0.25), 0.25, False):
+        with pytest.raises(TypeError, match="exact rational"):
+            SignatureJumpWitness(bad_arg, 1, 2, 0)
+    with pytest.raises(ValueError, match=r"\(0, 1\)"):
+        SignatureJumpWitness(0, 1, 2, 0)
+    with pytest.raises(ValueError, match="nonzero half_jump"):
+        SignatureJumpWitness(QQ(1) / 6, 0, 0, 0)
+
+    # PrimaryConcordanceComponent & AlgebraicConcordanceResult validation:
+    with pytest.raises(ValueError, match="prime"):
+        PrimaryConcordanceComponent(
+            d=Integer(6),
+            contributing_coordinates=(),
+            signed_rank_sum=Integer(0),
+            reduced_rank=Integer(0),
+            candidate_primes=(Integer(4),),
+            inert_primes=(),
+            split_primes=(),
+            ramified_primes=(),
+            valuations_by_prime=(),
+            term_valuations=(),
+        )
+    trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    trefoil_res = algebraic_concordance_invariants(trefoil)
+    with pytest.raises(ValueError, match="parity or discriminant"):
+        AlgebraicConcordanceResult(
+            is_algebraically_slice=False,
+            algebraic_order=Infinity,
+            reason="nonzero_signature",
+            coordinates=trefoil_res.coordinates,
+            signature_function=trefoil_res.signature_function,
+            signature_is_zero=False,
+            signature_witness=trefoil_res.signature_witness,
+            parity_stage_completed=False,
+            tested_cyclotomic_indices=(Integer(6),),
+        )
+    with pytest.raises(TypeError, match="integer"):
+        AlgebraicConcordanceResult(
+            is_algebraically_slice=False,
+            algebraic_order=float("inf"),
+            reason="nonzero_signature",
+            coordinates=trefoil_res.coordinates,
+            signature_function=trefoil_res.signature_function,
+            signature_is_zero=False,
+            signature_witness=trefoil_res.signature_witness,
+            parity_stage_completed=False,
+        )
+
+    # include_discriminants=False / empty coordinates:
+    r30_no_disc = algebraic_concordance_invariants(r30, include_discriminants=False)
+    assert r30_no_disc.discriminants is None
+    with pytest.raises(ValueError, match="include_discriminants"):
+        r30_no_disc.discriminant_at(6)
+    empty_with_disc = algebraic_concordance_invariants([], include_discriminants=True)
+    assert empty_with_disc.discriminants == ()
+
+    # Explicit generator-list lattice, empty lattice, and validation:
+    empty_lat = algebraic_concordance_lattice([])
+    assert empty_lat.generators == ()
+    assert empty_lat.slice_lattice_index == 1
+    explicit_lat = algebraic_concordance_lattice([(1, 2, 3), (1, 3, 2), (1, 2, 5)])
+    assert explicit_lat.generators == ((1, 2, 3), (1, 2, 5))
+    assert explicit_lat.signature_kernel_rank == 0
+    with pytest.raises(ValueError, match="triple"):
+        algebraic_concordance_lattice([(1, 2)])
+    with pytest.raises(ValueError, match="level must be >= 1"):
+        AlgebraicConcordanceLatticeResult(
+            level=Integer(0),
+            generators=(),
+            jump_arguments=(),
+            jump_matrix=empty_lat.jump_matrix,
+            signature_kernel_basis_matrix=empty_lat.signature_kernel_basis_matrix,
+            signature_kernel_vectors=(),
+            inert_pairs=(),
+            parity_matrix=empty_lat.parity_matrix,
+            restricted_parity_matrix=empty_lat.restricted_parity_matrix,
+        )

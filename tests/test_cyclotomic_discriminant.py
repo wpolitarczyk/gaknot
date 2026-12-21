@@ -14,6 +14,7 @@ from sage.all import (
     Integer,
     PolynomialRing,
     QQ,
+    RR,
     ZZ,
     cyclotomic_polynomial,
     prod,
@@ -30,6 +31,16 @@ from gaknot import (
     is_relative_inert_prime,
     relative_prime_decomposition,
     seifert_matrix_primary_check,
+)
+from gaknot.invariants.cyclotomic_discriminant import (
+    CyclotomicDiscriminantRepresentative,
+    RelativePrimeDecomposition,
+    cabled_torus_seifert_matrix,
+    collect_coordinate_mapping,
+    cyclotomic_field_cached,
+    generator_prime_divisors,
+    is_totally_positive_in_real_subfield,
+    normalize_cabling_generator,
 )
 from gaknot.utils.utility import alexander_polynomial_torus_knot
 
@@ -398,3 +409,85 @@ def test_seifert_matrix_primary_checks_match_all_8_audit_cases():
             assert check.scalar_identity_holds
             checked += 1
     assert checked == 8
+
+
+def test_cyclotomic_discriminant_helpers_and_validation():
+    """Cover helper functions, warm-cache validation, and error paths."""
+    assert normalize_cabling_generator(2, 5, 3) == (2, 3, 5)
+    assert generator_prime_divisors(6, 2, 5) == (2, 3, 5)
+    assert collect_coordinate_mapping([(1, (2, 5, 3)), (-1, (2, 3, 5))]) == {}
+
+    V, A = cabled_torus_seifert_matrix(1, 3, 2)
+    assert V.is_immutable()
+    assert A.is_immutable()
+    check = seifert_matrix_primary_check(1, 3, 2, 6)
+    assert check.reduced_rank == 1
+
+    # Warm-cache validation must still reject float/bool:
+    F6 = cyclotomic_field_cached(6)
+    assert F6.degree() == 2
+    for bad_d in (6.0, True):
+        with pytest.raises(TypeError, match="integer"):
+            cyclotomic_field_cached(bad_d)
+
+    # normalize_cabling_generator validation:
+    with pytest.raises(ValueError, match="M must be >= 1"):
+        normalize_cabling_generator(0, 2, 3)
+    with pytest.raises(ValueError, match="must be > 1"):
+        normalize_cabling_generator(1, 1, 3)
+    with pytest.raises(ValueError, match="coprime"):
+        normalize_cabling_generator(1, 2, 4)
+    with pytest.raises(TypeError, match="integer"):
+        normalize_cabling_generator(True, 2, 3)
+
+    # cyclotomic_prime_power_valuation_term r >= 1 and r | d:
+    with pytest.raises(ValueError, match="r must be >= 1"):
+        cyclotomic_prime_power_valuation_term(6, 2, 0)
+    with pytest.raises(ValueError, match="does not divide"):
+        cyclotomic_prime_power_valuation_term(5, 2, 2)
+    with pytest.raises(ValueError, match="does not divide"):
+        cyclotomic_prime_power_valuation_term(6, 2, 4)
+
+    # is_totally_positive_in_real_subfield on exact rationals, mixed-sign, and inexact:
+    assert is_totally_positive_in_real_subfield(Integer(2)) is True
+    assert is_totally_positive_in_real_subfield(Integer(0)) is False
+    assert is_totally_positive_in_real_subfield(Integer(-2)) is False
+    assert is_totally_positive_in_real_subfield(QQ(3) / 4) is True
+    F5 = cyclotomic_field_cached(5)
+    z5 = F5.gen()
+    assert is_totally_positive_in_real_subfield(z5 + z5 ** (-1)) is False
+    for bad_elem in (RR(1.0), 1.0, True):
+        with pytest.raises(TypeError):
+            is_totally_positive_in_real_subfield(bad_elem)
+
+    # Unsupported d, non-inert parity, and odd signed_rank_sum:
+    assert cyclotomic_valuation_sum([(1, (1, 2, 3))], 5, 2) == 0
+    with pytest.raises(ValueError, match="not an unramified inert pair"):
+        cyclotomic_valuation_parity([(1, (1, 2, 3))], 6, 2)
+    with pytest.raises(ValueError, match="not in the support"):
+        cyclotomic_discriminant_representative(R30_TERMS, 7)
+    with pytest.raises(ValueError, match="even signed_rank_sum"):
+        cyclotomic_discriminant_representative([(1, (1, 2, 3))], 6)
+
+    # Dataclass invariant checks:
+    with pytest.raises(ValueError, match="ell^a"):
+        RelativePrimeDecomposition(
+            d=Integer(6),
+            ell=Integer(2),
+            a=Integer(0),
+            m_ell=Integer(6),
+            multiplicative_order=Integer(1),
+            minus_one_in_decomposition=True,
+            behavior="ramified",
+            ramifies_over_rationals=False,
+        )
+    with pytest.raises(ValueError, match="signed_rank_sum"):
+        CyclotomicDiscriminantRepresentative(
+            d=Integer(6),
+            field=F6,
+            signed_rank_sum=Integer(4),
+            reduced_rank=Integer(2),
+            sign_prefactor=Integer(1),
+            representative=F6.one(),
+            term_scalars=(),
+        )
