@@ -471,7 +471,7 @@ def test_cyclotomic_discriminant_helpers_and_validation():
         cyclotomic_discriminant_representative([(1, (1, 2, 3))], 6)
 
     # Dataclass invariant checks:
-    with pytest.raises(ValueError, match="ell^a"):
+    with pytest.raises(ValueError, match=r"ell\^a"):
         RelativePrimeDecomposition(
             d=Integer(6),
             ell=Integer(2),
