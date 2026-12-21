@@ -778,7 +778,7 @@ def test_exact_sage_float_rejection_gap_types_and_result_consistency():
         Theorem419SignatureResult(
             cover_degree=2,
             winding=0,
-            h=1,
+            h=2,
             case="winding_zero",
             phase_arguments=(),
             pattern_profile=prof,

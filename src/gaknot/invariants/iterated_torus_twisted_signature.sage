@@ -63,6 +63,7 @@ from gaknot.invariants.metabelian_satellite import (
     TwistedSignatureJumpProfile,
     averaged_signature_from_representable_profile,
     theorem_4_19_signature_jumps,
+    yanagida_twisted_signature_jump_profile,
 )
 from gaknot.invariants.signature import SignatureFunction
 from gaknot.invariants.torus_character import (
