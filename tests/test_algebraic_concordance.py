@@ -16,6 +16,8 @@ Covers:
   levels ``N < 30`` and ``N in {30, 60, 180, 210, 240, 420}``.
 """
 
+from dataclasses import replace
+
 import pytest
 from sage.all import Infinity, Integer, QQ, RR
 
@@ -739,3 +741,44 @@ def test_algebraic_concordance_validation_and_edge_cases():
             parity_matrix=empty_lat.parity_matrix,
             restricted_parity_matrix=empty_lat.restricted_parity_matrix,
         )
+
+
+def test_primary_evidence_cannot_be_dropped_to_certify_sliceness():
+    result = algebraic_concordance_invariants(R30_TERMS)
+    assert len(result.obstruction_pairs) == 4
+    forged = dict(
+        tested_parities=(), obstruction_pairs=(), algebraic_order=1,
+        is_algebraically_slice=True, reason="signature_and_discriminants_vanish",
+    )
+    with pytest.raises(ValueError, match="tested_parities"):
+        replace(result, **forged)
+    with pytest.raises(ValueError, match="supported index"):
+        replace(result, primary_components=(), tested_cyclotomic_indices=(), **forged)
+    with pytest.raises(ValueError, match="supported index"):
+        replace(result, primary_components=result.primary_components[::-1])
+    with pytest.raises(ValueError, match="candidate_primes"):
+        replace(result, candidate_primes=())
+
+
+def test_primary_parities_follow_the_weighted_valuations():
+    result = algebraic_concordance_invariants(R30_TERMS, include_discriminants=True)
+    comp = result.primary_components[0]
+    assert comp.obstruction_primes == (5,)
+    with pytest.raises(ValueError, match="inert_parities"):
+        replace(comp, inert_parities=tuple((p, 0) for p in comp.inert_primes),
+                obstruction_primes=())
+    with pytest.raises(ValueError, match="valuations_by_prime"):
+        replace(comp, valuations_by_prime=tuple(
+            (p, value + 2) for p, value in comp.valuations_by_prime
+        ))
+    with pytest.raises(ValueError, match="discriminants"):
+        replace(result, discriminants=())
+
+
+def test_signature_certificate_is_bound_to_the_coordinates_and_witness():
+    result = algebraic_concordance_invariants(GeneralizedAlgebraicKnot.torus_knot(2, 3))
+    with pytest.raises(ValueError, match="signature_function disagrees"):
+        replace(result, coordinates=algebraic_cabling_coordinates([]))
+    witness = result.signature_witness
+    with pytest.raises(ValueError, match="witness disagrees"):
+        replace(result, signature_witness=replace(witness, midpoint_value=witness.midpoint_value + 1))

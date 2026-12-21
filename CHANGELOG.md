@@ -7,6 +7,12 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+- Check sliceness verdicts against the complete primary evidence and verify
+  local signature jumps against exact Hermitian inertia.
+- Reject inconsistent homology decompositions, character orbits and ordered
+  companion restrictions.
+- Preparse Sage modules when building a wheel from a clean checkout.
+
 ## 1.1.1 - 2026-12-21
 
 ### Bug fixes and validation hardening

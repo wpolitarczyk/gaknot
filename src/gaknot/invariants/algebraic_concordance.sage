@@ -584,6 +584,50 @@ class SignatureJumpWitness:
         object.__setattr__(self, "midpoint_value", mid)
 
 
+def _coordinates_by_index(coords):
+    """Group each nonzero cabling coordinate under every index it supports."""
+    by_d = {}
+    for triple, coeff in coords.coordinates:
+        for d in cyclotomic_support(*triple):
+            by_d.setdefault(d, []).append((triple, coeff))
+    return by_d
+
+
+def _primary_evidence(d, contributing, primes):
+    """Compute the local certificate fields from the cached scalar valuations."""
+    inert, split, ramified = [], [], []
+    for ell in primes:
+        decomp = relative_prime_decomposition(d, ell)
+        if decomp.is_inert:
+            inert.append(ell)
+        elif decomp.is_split:
+            split.append(ell)
+        else:
+            ramified.append(ell)
+
+    terms = []
+    totals = dict.fromkeys(primes, Integer(0))
+    for triple, coeff in contributing:
+        row = []
+        for ell in primes:
+            nu = cyclotomic_scalar_valuation(*triple, d, ell)
+            row.append((ell, nu))
+            totals[ell] += coeff * nu
+        terms.append((triple, coeff, tuple(row)))
+    parities = tuple((ell, totals[ell] % 2) for ell in inert)
+    return dict(
+        signed_rank_sum=sum((c for _, c in contributing), Integer(0)),
+        reduced_rank=sum((abs(c) for _, c in contributing), Integer(0)),
+        inert_primes=tuple(inert),
+        split_primes=tuple(split),
+        ramified_primes=tuple(ramified),
+        valuations_by_prime=tuple(totals.items()),
+        term_valuations=tuple(terms),
+        inert_parities=parities,
+        obstruction_primes=tuple(ell for ell, parity in parities if parity),
+    )
+
+
 @dataclass(frozen=True)
 class PrimaryConcordanceComponent:
     r"""Diagnostic and certificate data for one supported cyclotomic index ``d``."""
@@ -688,22 +732,29 @@ class PrimaryConcordanceComponent:
                 "obstruction_primes must match nonzero entries of inert_parities."
             )
 
-        object.__setattr__(self, "d", d)
-        object.__setattr__(self, "signed_rank_sum", signed_rank_sum)
-        object.__setattr__(self, "reduced_rank", reduced_rank)
-        object.__setattr__(
-            self,
-            "contributing_coordinates",
-            tuple(self.contributing_coordinates),
+        contributing = tuple(
+            (tuple(triple), _validated_integer(coeff, "coefficient"))
+            for triple, coeff in self.contributing_coordinates
         )
+        expected = _primary_evidence(d, contributing, candidate_primes)
+        for name, value in expected.items():
+            supplied = getattr(self, name)
+            if isinstance(value, tuple):
+                supplied = tuple(supplied)
+            if supplied != value:
+                raise ValueError(f"{name} disagrees with primary evidence at d={d}.")
+            object.__setattr__(self, name, value)
+        object.__setattr__(self, "d", d)
+        object.__setattr__(self, "contributing_coordinates", contributing)
         object.__setattr__(self, "candidate_primes", candidate_primes)
-        object.__setattr__(self, "inert_primes", inert_primes)
-        object.__setattr__(self, "split_primes", split_primes)
-        object.__setattr__(self, "ramified_primes", ramified_primes)
-        object.__setattr__(self, "valuations_by_prime", valuations_by_prime)
-        object.__setattr__(self, "term_valuations", tuple(self.term_valuations))
-        object.__setattr__(self, "inert_parities", inert_parities)
-        object.__setattr__(self, "obstruction_primes", obstruction_primes)
+
+
+def _component_parities(components):
+    return tuple(
+        ((comp.d, ell), parity)
+        for comp in components
+        for ell, parity in comp.inert_parities
+    )
 
 
 @dataclass(frozen=True)
@@ -868,6 +919,26 @@ class AlgebraicConcordanceResult:
                 raise ValueError(
                     "A finite-order certificate requires parity_stage_completed=True."
                 )
+            by_d = _coordinates_by_index(self.coordinates)
+            if tested_indices != tuple(sorted(by_d)) or tested_indices != tuple(
+                comp.d for comp in primary_components
+            ):
+                raise ValueError("Primary components must cover every supported index in order.")
+            if candidate_primes != self.coordinates.candidate_primes:
+                raise ValueError("candidate_primes must match the cabling coordinates.")
+            for comp in primary_components:
+                if (
+                    comp.candidate_primes != candidate_primes
+                    or comp.contributing_coordinates != tuple(by_d[comp.d])
+                ):
+                    raise ValueError("Primary evidence must match the contributing coordinates and primes.")
+            if parities != _component_parities(primary_components):
+                raise ValueError("tested_parities must match the primary components.")
+            if discriminants is None:
+                if any(comp.discriminant is not None for comp in primary_components):
+                    raise ValueError("Missing summary of primary discriminants.")
+            elif discriminants != tuple((c.d, c.discriminant) for c in primary_components):
+                raise ValueError("discriminants must match the primary components.")
             if obstructions:
                 if (
                     self.algebraic_order != Integer(2)
@@ -895,6 +966,16 @@ class AlgebraicConcordanceResult:
                         f"algebraic_order=1, is_algebraically_slice=True, and "
                         f"reason={expected_reason!r}."
                     )
+
+        if self.signature_function != signature_from_cabling_coordinates(self.coordinates):
+            raise ValueError("signature_function disagrees with the cabling coordinates.")
+        if not sig_zero:
+            witness = self.signature_witness
+            if (
+                self.signature_function.jumps_counter[witness.argument] != witness.half_jump
+                or self.signature_function(witness.argument) != witness.midpoint_value
+            ):
+                raise ValueError("Signature witness disagrees with the signature function.")
 
         object.__setattr__(
             self,
@@ -1008,97 +1089,31 @@ def algebraic_concordance_invariants(
             discriminants=None,
         )
 
-    # Reverse index from supported cyclotomic index d to contributing terms.
-    by_d = {}
-    for triple, coeff in coords.coordinates:
-        for d in cyclotomic_support(*triple):
-            by_d.setdefault(d, []).append((triple, coeff))
-
-    supported_ds = tuple(sorted(by_d.keys()))
+    by_d = _coordinates_by_index(coords)
+    supported_ds = tuple(sorted(by_d))
     candidate_primes = coords.candidate_primes
-
-    tested_parities = []
-    obstruction_pairs = []
     primary_components = []
-    discriminants_list = [] if include_discriminants else None
-
     for d in supported_ds:
         contributing = tuple(by_d[d])
-        signed_rank_sum = sum((coeff for _, coeff in contributing), Integer(0))
-        reduced_rank = sum(
-            (abs(coeff) for _, coeff in contributing),
-            Integer(0),
-        )
-        # Internal consistency check required by Lemma 3.2: vanishing of all
-        # real signatures forces every primary Hermitian form to have even rank.
-        if signed_rank_sum % 2 != 0 or reduced_rank % 2 != 0:
+        evidence = _primary_evidence(d, contributing, candidate_primes)
+        if evidence["reduced_rank"] % 2:
             raise ArithmeticError(
                 f"Internal consistency error: signature vanishes but primary "
-                f"component d={d} has odd rank (signed_rank_sum={signed_rank_sum}, "
-                f"reduced_rank={reduced_rank})."
+                f"component d={d} has odd rank."
             )
+        primary_components.append(PrimaryConcordanceComponent(
+            d=d,
+            contributing_coordinates=contributing,
+            candidate_primes=candidate_primes,
+            discriminant=(
+                cyclotomic_discriminant_representative(coords, d)
+                if include_discriminants else None
+            ),
+            **evidence,
+        ))
 
-        inert_primes = []
-        split_primes = []
-        ramified_primes = []
-        for ell in candidate_primes:
-            decomp = relative_prime_decomposition(d, ell)
-            if decomp.is_inert:
-                inert_primes.append(ell)
-            elif decomp.is_split:
-                split_primes.append(ell)
-            else:
-                ramified_primes.append(ell)
-
-        term_vals = []
-        totals_by_prime = {ell: Integer(0) for ell in candidate_primes}
-        for (M, p, q), coeff in contributing:
-            per_prime = []
-            for ell in candidate_primes:
-                nu = cyclotomic_scalar_valuation(M, p, q, d, ell)
-                per_prime.append((ell, nu))
-                totals_by_prime[ell] += coeff * nu
-            term_vals.append(((M, p, q), coeff, tuple(per_prime)))
-
-        valuations_by_prime = tuple(
-            (ell, totals_by_prime[ell]) for ell in candidate_primes
-        )
-        comp_inert_parities = []
-        comp_obstruction_primes = []
-        for ell in inert_primes:
-            parity = Integer(totals_by_prime[ell] % 2)
-            comp_inert_parities.append((ell, parity))
-            tested_parities.append(((d, ell), parity))
-            if parity != 0:
-                comp_obstruction_primes.append(ell)
-                obstruction_pairs.append((d, ell))
-
-        disc_rep = (
-            cyclotomic_discriminant_representative(coords, d)
-            if include_discriminants
-            else None
-        )
-        if include_discriminants:
-            discriminants_list.append((d, disc_rep))
-
-        primary_components.append(
-            PrimaryConcordanceComponent(
-                d=d,
-                contributing_coordinates=contributing,
-                signed_rank_sum=signed_rank_sum,
-                reduced_rank=reduced_rank,
-                candidate_primes=candidate_primes,
-                inert_primes=tuple(inert_primes),
-                split_primes=tuple(split_primes),
-                ramified_primes=tuple(ramified_primes),
-                valuations_by_prime=valuations_by_prime,
-                term_valuations=tuple(term_vals),
-                inert_parities=tuple(comp_inert_parities),
-                obstruction_primes=tuple(comp_obstruction_primes),
-                discriminant=disc_rep,
-            )
-        )
-
+    tested_parities = _component_parities(primary_components)
+    obstruction_pairs = tuple(pair for pair, parity in tested_parities if parity)
     is_slice = len(obstruction_pairs) == 0
     order = Integer(1) if is_slice else Integer(2)
     reason = (
@@ -1118,11 +1133,12 @@ def algebraic_concordance_invariants(
         tested_cyclotomic_indices=supported_ds,
         candidate_primes=candidate_primes,
         parity_stage_completed=True,
-        tested_parities=tuple(tested_parities),
-        obstruction_pairs=tuple(obstruction_pairs),
+        tested_parities=tested_parities,
+        obstruction_pairs=obstruction_pairs,
         primary_components=tuple(primary_components),
         discriminants=(
-            tuple(discriminants_list) if include_discriminants else None
+            tuple((c.d, c.discriminant) for c in primary_components)
+            if include_discriminants else None
         ),
     )
 

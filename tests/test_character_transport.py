@@ -13,7 +13,7 @@ cyclic shift, interleaving, reversal, or accidental factor sorting becomes a
 visible failure rather than producing an isomorphic-looking result.
 """
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 from sage.all import QQ
@@ -483,7 +483,6 @@ def test_torus_character_orbit_and_mixed_phase_orbit():
 
 def test_induced_companion_characters_post_init_consistency_checks():
     """InducedCompanionCharacters rejects mismatched cover, winding, knot, or orbit."""
-    from dataclasses import replace
     from gaknot import InducedCompanionCharacters
 
     knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
@@ -546,3 +545,14 @@ def test_induced_companion_characters_post_init_consistency_checks():
             pattern_phase_orbit=bad_orbit,
             characters=valid_alt.characters,
         )
+
+
+def test_transport_rejects_reordering_or_reusing_children_of_the_same_parent():
+    knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+    source = Character(BranchedCoverHomology(knot, 4), [[[QQ(1) / 5], [QQ(1) / 3, 0]]])
+    transport = source.induced_companion_characters()
+    first, second = transport.characters
+    assert transport.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
+    for wrong in ((second, first), (first, first)):
+        with pytest.raises(ValueError, match="ordered source copies"):
+            replace(transport, characters=wrong)

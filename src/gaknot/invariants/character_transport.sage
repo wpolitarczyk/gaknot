@@ -258,6 +258,17 @@ class InducedCompanionCharacters:
                     "as its parent."
                 )
 
+        # Undo the split one layer at a time. Concatenation in companion
+        # order must recover every source copy, including deeper cable layers.
+        for layer in range(len(self.companion_homology[0]["layers"])):
+            copies = [
+                values
+                for child in self.characters
+                for values in child.restrict_to_layer(0, layer)
+            ]
+            if copies != self.source_character.restrict_to_layer(component_index, layer + 1):
+                raise ValueError("Induced characters disagree with the ordered source copies.")
+
         object.__setattr__(self, "component_index", component_index)
 
     @property

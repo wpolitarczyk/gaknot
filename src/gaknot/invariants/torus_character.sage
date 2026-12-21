@@ -157,6 +157,9 @@ def torus_cover_smith_data(p, q, cover_degree):
     return companion, diagonal, left_change, tuple(factor_rows)
 
 
+_DERIVE_ORBIT = object()
+
+
 @dataclass(frozen=True)
 class TorusCharacterOrbit:
     r"""A character in both Smith-generator and deck-orbit coordinates.
@@ -167,17 +170,16 @@ class TorusCharacterOrbit:
         generator_values: Images in ``Q/Z`` of the ``p-1`` Smith generators,
             in the order used by :class:`BranchedCoverHomology`.
         a_values: Integer representatives of ``q*chi(x_j)`` for
-            ``j=0,...,p-1``.
+            ``j=0,...,p-1``. Derived from the Smith values when omitted.
 
-    ``a_values`` are normalized to ``0,...,q-1``.  They necessarily sum to
-    zero modulo ``q``; this is both the consistency relation for the deck
-    orbit and the determinant condition required by Yanagida's representation.
+    Supplied entries must agree modulo ``q`` with the orbit in the fixed
+    Smith basis. The zero-sum condition alone only checks the determinant.
     """
 
     p: object
     q: object
     generator_values: tuple
-    a_values: tuple
+    a_values: tuple = _DERIVE_ORBIT
 
     def __post_init__(self):
         p = _validated_torus_parameter(self.p, "p")
@@ -196,25 +198,32 @@ class TorusCharacterOrbit:
             for index, value in enumerate(self.generator_values)
         )
 
-        if not isinstance(self.a_values, (tuple, list)):
-            raise TypeError("a_values must be a tuple or list.")
-        if len(self.a_values) != p:
-            raise ValueError(f"a_values must contain exactly p={int(p)} entries.")
+        # Use the same Smith basis as character transport. The zero-sum
+        # condition alone does not identify a character.
+        orbit = torus_pattern_phase_orbit(p, q, p, generator_values)
+        if orbit.smith_factors != (q,) * (p - 1):
+            raise ArithmeticError("Unexpected Smith form for the p-fold cover of T(p,q).")
+        expected = tuple(Integer(q * phase) for phase in orbit.phase_arguments)
+        if sum(expected) % q:
+            raise ArithmeticError("The computed deck orbit does not sum to zero.")
 
-        normalized_a = []
-        for index, value in enumerate(self.a_values):
-            if isinstance(value, bool) or not isinstance(value, (int, Integer)):
-                raise TypeError(f"a_values[{index}] must be an integer.")
-            normalized_a.append(Integer(value) % q)
-        normalized_a = tuple(normalized_a)
-
-        if sum(normalized_a, Integer(0)) % q != 0:
-            raise ValueError("The orbit entries must sum to zero modulo q.")
+        if self.a_values is not _DERIVE_ORBIT:
+            if not isinstance(self.a_values, (tuple, list)):
+                raise TypeError("a_values must be a tuple or list.")
+            if len(self.a_values) != p:
+                raise ValueError(f"a_values must contain exactly p={int(p)} entries.")
+            for index, value in enumerate(self.a_values):
+                if isinstance(value, bool) or not isinstance(value, (int, Integer)):
+                    raise TypeError(f"a_values[{index}] must be an integer.")
+            if sum(self.a_values) % q:
+                raise ValueError("The orbit entries must sum to zero modulo q.")
+            if tuple(value % q for value in self.a_values) != expected:
+                raise ValueError("a_values disagree with the Smith generator_values.")
 
         object.__setattr__(self, "p", p)
         object.__setattr__(self, "q", q)
         object.__setattr__(self, "generator_values", generator_values)
-        object.__setattr__(self, "a_values", normalized_a)
+        object.__setattr__(self, "a_values", expected)
 
     @property
     def phase_arguments(self):
@@ -417,78 +426,7 @@ def torus_character_orbit(p, q, generator_values):
             known torus-cover structure.  Such an error signals an internal
             convention or algebra failure rather than invalid user input.
     """
-    p = _validated_torus_parameter(p, "p")
-    q = _validated_torus_parameter(q, "q")
-    if gcd(p, q) != 1:
-        raise ValueError("p and q must be relatively prime.")
-    if not isinstance(generator_values, (tuple, list)):
-        raise TypeError("generator_values must be a tuple or list.")
-
-    # Validate the public coordinates before performing any matrix work.  The
-    # p-fold cover has exactly p-1 Smith generators, each of order q.
-    if len(generator_values) != p - 1:
-        raise ValueError(
-            f"generator_values must contain exactly p-1={int(p - 1)} entries."
-        )
-    normalized_values = tuple(
-        _validated_character_value(value, q, f"generator_values[{index}]")
-        for index, value in enumerate(generator_values)
-    )
-
-    companion, diagonal, left_change, factor_rows = torus_cover_smith_data(p, q, p)
-    degree = companion.nrows()
-    nontrivial_indices = [index for _, index in factor_rows]
-    nontrivial_factors = tuple(factor for factor, _ in factor_rows)
-
-    # This identity is special to the p-fold cover of T(p,q).  Checking it here
-    # protects the coordinate conversion: if a later convention change alters
-    # the Smith basis, silently pairing values with the wrong generators would
-    # be much worse than stopping with a diagnostic error.
-    expected_factors = tuple(q for _ in range(p - 1))
-    if nontrivial_factors != expected_factors:
-        raise ArithmeticError(
-            "Unexpected Smith form for the p-fold cover of T(p,q)."
-        )
-
-    orbit_values = []
-    orbit_vector = matrix(ZZ, degree, 1)
-    orbit_vector[0, 0] = 1
-
-    for _ in range(p):
-        smith_coordinates = left_change * orbit_vector
-        character_value = sum(
-            (
-                normalized_values[position]
-                * smith_coordinates[smith_index, 0]
-            )
-            for position, smith_index in enumerate(nontrivial_indices)
-        )
-
-        # Multiplication by q converts the Q/Z value to its exponent in Z/qZ.
-        # Integrality already follows from q-torsion validation, but retaining
-        # the explicit check documents the exact bridge between the two models.
-        scaled_value = q * character_value
-        if not scaled_value.is_integer():
-            raise ArithmeticError("A computed orbit value is not q-torsion.")
-        orbit_values.append(Integer(scaled_value) % q)
-
-        # Advance once under the deck transformation before the next
-        # evaluation.  The order of this update preserves the historical
-        # a_0,...,a_{p-1} convention of twisted_alexander_torus_knot.
-        orbit_vector = companion * orbit_vector
-
-    # Detect a convention failure before entering the public dataclass, whose
-    # ValueError is reserved for callers manually constructing invalid data.
-    if sum(orbit_values, Integer(0)) % q != 0:
-        raise ArithmeticError("The computed deck orbit does not sum to zero.")
-
-    result = TorusCharacterOrbit(
-        p=p,
-        q=q,
-        generator_values=normalized_values,
-        a_values=tuple(orbit_values),
-    )
-    return result
+    return TorusCharacterOrbit(p, q, generator_values)
 
 
 def torus_pattern_phase_orbit(

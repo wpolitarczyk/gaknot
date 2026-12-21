@@ -76,9 +76,11 @@ profile that is complete at every *nontrivial* ``n``-th root is not advertised
 as a complete global twisted signature function.
 """
 
+from copy import copy
 from dataclasses import dataclass, field
 
 from sage.all import AA, I, Integer, QQ, QQbar, identity_matrix, matrix
+from sage.structure.element import Matrix
 
 from gaknot.invariants.torus_twisted_blanchfield import (
     YanagidaTorusData,
@@ -272,6 +274,9 @@ def _specialize_regular_matrix(matrix_value, root, coefficient_field):
     )
 
 
+_COMPUTE_INERTIA = object()
+
+
 @dataclass(frozen=True)
 class YanagidaSignatureJump:
     r"""Exact local signature data at one generic ``n``-th root.
@@ -280,7 +285,8 @@ class YanagidaSignatureJump:
     ``coker(Theta_b(a)(root))``.  ``residue_form`` is the corresponding
     normalized Hermitian form over ``QQbar``.  Its positive and negative
     inertia signs are precisely the Hodge signs of the exponent-one elementary
-    forms; their sum with signs is exposed as :attr:`jump`.
+    forms. Their signed sum is exposed as :attr:`jump`. The inertia is
+    computed from the residue, and any supplied value must agree.
     """
 
     data: YanagidaTorusData = field(repr=False)
@@ -289,7 +295,7 @@ class YanagidaSignatureJump:
     argument: object
     quotient_basis: object = field(repr=False)
     residue_form: object = field(repr=False)
-    inertia: HermitianInertia
+    inertia: HermitianInertia = _COMPUTE_INERTIA
 
     def __post_init__(self):
         if not isinstance(self.data, YanagidaTorusData):
@@ -303,18 +309,33 @@ class YanagidaSignatureJump:
             raise ValueError("argument must equal a / data.n.")
         if self.root != self.data.zeta ** a:
             raise ValueError("root must equal data.zeta ** a.")
-        if not hasattr(self.quotient_basis, "nrows") or not hasattr(self.residue_form, "nrows"):
+        basis, residue = self.quotient_basis, self.residue_form
+        if not isinstance(basis, Matrix) or not isinstance(residue, Matrix):
             raise TypeError("quotient_basis and residue_form must be Sage matrices.")
-        if not isinstance(self.inertia, HermitianInertia):
-            raise TypeError("inertia must be a HermitianInertia object.")
-        if self.inertia.nullity != 0:
-            raise ValueError("Generic signature jump inertia must be nondegenerate.")
-        if self.inertia.dimension != self.data.m - 1:
-            raise ValueError("inertia dimension must equal data.m - 1.")
+        if not basis.base_ring().is_exact():
+            raise TypeError("quotient_basis must be exact.")
+        m = self.data.m
+        if basis.dimensions() != (m, m - 1) or basis.rank() != m - 1:
+            raise ValueError("quotient_basis must have m rows and m-1 independent columns.")
+        if residue.dimensions() != (m - 1, m - 1):
+            raise ValueError("residue_form must have size (m-1) by (m-1).")
+
+        # Compute once, including for direct construction and dataclass replacement.
+        inertia = exact_hermitian_inertia(residue)
+        if inertia.nullity:
+            raise ValueError("The generic residue form must be nondegenerate.")
+        if self.inertia is not _COMPUTE_INERTIA:
+            if not isinstance(self.inertia, HermitianInertia):
+                raise TypeError("inertia must be a HermitianInertia object.")
+            if self.inertia.nullity:
+                raise ValueError("Generic signature jump inertia must be nondegenerate.")
+            if self.inertia != inertia:
+                raise ValueError("inertia disagrees with the exact residue_form inertia.")
+        object.__setattr__(self, "inertia", inertia)
         object.__setattr__(self, "a", a)
         object.__setattr__(self, "argument", QQ(a) / self.data.n)
-        object.__setattr__(self, "quotient_basis", _immutable(self.quotient_basis))
-        object.__setattr__(self, "residue_form", _immutable(self.residue_form))
+        object.__setattr__(self, "quotient_basis", _immutable(copy(basis)))
+        object.__setattr__(self, "residue_form", _immutable(copy(residue)))
 
     @property
     def jump(self):
@@ -646,25 +667,13 @@ def _yanagida_local_signature_jump_from_model(local):
             QQbar(restricted_residue[row, column]) / normalizer
         ),
     )
-    if residue_form != residue_form.conjugate_transpose():
-        raise ArithmeticError(
-            "The normalized principal residue is not Hermitian."
-        )
-
-    inertia = exact_hermitian_inertia(residue_form)
-    if inertia.nullity != 0:
-        raise ArithmeticError(
-            "The normalized local residue form should be nondegenerate."
-        )
-
     return YanagidaSignatureJump(
         data=data,
         a=local.a,
         root=local.root,
         argument=QQ(local.a) / data.n,
-        quotient_basis=_immutable(quotient_basis),
-        residue_form=_immutable(residue_form),
-        inertia=inertia,
+        quotient_basis=quotient_basis,
+        residue_form=residue_form,
     )
 
 

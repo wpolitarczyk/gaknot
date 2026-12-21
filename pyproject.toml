@@ -25,6 +25,8 @@ dependencies = [
 [project.optional-dependencies]
 test = [
     "pytest",
+    "wheel",
+    "setuptools>=61",
 ]
 notebooks = [
     "nbclient",
@@ -34,6 +36,9 @@ notebooks = [
 [project.urls]
 "Homepage" = "https://github.com/wpolitarczyk/gaknot"
 "Bug Tracker" = "https://github.com/wpolitarczyk/gaknot/issues"
+
+[tool.setuptools]
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["src"]

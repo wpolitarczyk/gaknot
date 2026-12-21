@@ -59,10 +59,8 @@ class BranchedCoverHomology:
             knot: The :class:`GeneralizedAlgebraicKnot` defining the branch
                 locus.
             cover_degree: A Python or Sage integer ``N >= 2``.
-            decomposition: An optional precomputed structural decomposition.
-                This internal construction path is used by addition.  The
-                value is deep-copied so the new object never owns mutable data
-                supplied by its caller.
+            decomposition: Optional structural data to check against the
+                canonical decomposition for this knot and cover degree.
 
         Raises:
             TypeError: If the degree or knot has the wrong type.
@@ -93,24 +91,9 @@ class BranchedCoverHomology:
         #
         # Each entry of ``layers`` has the schema documented by
         # ``_from_iterated_torus_knot`` below.
-        if decomposition is not None:
-            if not isinstance(decomposition, list) or len(decomposition) != len(knot):
-                raise ValueError(
-                    "decomposition must be a list with one entry per knot summand."
-                )
-            for idx, comp in enumerate(decomposition):
-                if not isinstance(comp, dict) or not {
-                    'index', 'sign', 'description', 'layers'
-                }.issubset(comp.keys()):
-                    raise ValueError(
-                        f"Invalid decomposition schema at component {idx}."
-                    )
-            # In particular, addition must not make the result share nested
-            # ``layers`` or ``base_factors`` lists with either operand.
-            self._decomposition = deepcopy(decomposition)
-        else:
-            self._decomposition = self._compute_homology()
-
+        self._decomposition = self._compute_homology()
+        if decomposition is not None and decomposition != self._decomposition:
+            raise ValueError("decomposition does not match the knot and cover degree.")
 
     # ------------------------------------------------------------------
     # Construction helpers
@@ -254,12 +237,13 @@ class BranchedCoverHomology:
             new_comp['index'] += len_self
             new_decomposition.append(new_comp)
         
-        return type(self)(
-            new_knot,
-            self.cover_degree, 
-            decomposition=new_decomposition
-        )
-
+        # Both summands have already been validated. Reuse their owned
+        # copies without repeating the Smith calculations for the whole sum.
+        result = type(self).__new__(type(self))
+        result._knot = new_knot
+        result._cover_degree = self.cover_degree
+        result._decomposition = new_decomposition
+        return result
 
     # ------------------------------------------------------------------
     # Structural access and group invariants

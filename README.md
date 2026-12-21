@@ -122,12 +122,14 @@ With Sage available on `PATH`, install the project in editable mode:
 make install
 ```
 
-This preparses the active `.sage` files (excluding `src/gaknot/legacy/`) and
-runs `sage -pip install -e ".[test,notebooks]"`. Because `.py` modules are
-generated from `.sage` sources, `make install` (or `make build` before
-`sage -pip install`) is the supported installation path. Imports must be made
-from a Python interpreter that has access to Sage, such as the interpreter in
-the active Conda environment or `sage -python`.
+This preparses the active `.sage` files, excluding `src/gaknot/legacy/`, and
+runs `sage -pip install -e ".[test,notebooks]"`. Run `make build` again after
+editing Sage sources in an editable installation.
+
+To build a wheel directly from a clean checkout, run
+`sage -python -m pip wheel --no-deps .`. The wheel build runs `make build`
+automatically. Both `make` and `sage` must be on `PATH`. Import the installed
+package from a Python interpreter with access to Sage, such as `sage -python`.
 
 ## Usage
 

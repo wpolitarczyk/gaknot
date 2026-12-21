@@ -27,7 +27,8 @@ decomposition, while ``YanagidaTorusData`` uses the cyclotomic generator
 an accidental global reversal of all roots or signs.
 """
 
-from dataclasses import FrozenInstanceError
+from copy import copy
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 from sage.all import I, Integer, QQ, QQbar, identity_matrix, matrix
@@ -595,3 +596,36 @@ def test_signature_jump_and_profile_validation():
             generic_jumps=(prof_other.generic_jumps[1], prof.generic_jumps[1]),
             exceptional_roots=prof.exceptional_roots,
         )
+
+
+def test_jump_requires_consistent_basis_residue_and_inertia():
+    data = YanagidaTorusData(5, 4, (1, 1, 1, 1, 0))
+    jump = yanagida_local_signature_jump(data, 2)
+    assert jump.jump == -2
+    with pytest.raises(ValueError, match="residue_form"):
+        replace(jump, residue_form=matrix(QQ, [[0]]))
+    with pytest.raises(ValueError, match="inertia"):
+        replace(jump, inertia=HermitianInertia(4, 0, 0))
+    for basis in (matrix(QQ, 5, 4), identity_matrix(QQ, 4)):
+        with pytest.raises(ValueError, match="quotient_basis"):
+            replace(jump, quotient_basis=basis)
+    with pytest.raises(ValueError, match="nondegenerate"):
+        replace(jump, residue_form=matrix(QQ, 4, 4))
+    residue = identity_matrix(QQ, 4)
+    residue[0, 1] = 1
+    with pytest.raises(ValueError, match="Hermitian"):
+        replace(jump, residue_form=residue)
+
+
+def test_jump_freezes_only_its_own_matrices():
+    data = YanagidaTorusData(5, 4, (1, 1, 1, 1, 0))
+    jump = yanagida_local_signature_jump(data, 2)
+    basis = copy(jump.quotient_basis)
+    residue = copy(jump.residue_form)
+    assert basis.is_mutable() and residue.is_mutable()
+    rebuilt = replace(jump, quotient_basis=basis, residue_form=residue)
+    basis[0, 0] += 1
+    residue[0, 0] += 1
+    assert rebuilt == jump
+    assert rebuilt.quotient_basis.is_immutable()
+    assert rebuilt.residue_form.is_immutable()

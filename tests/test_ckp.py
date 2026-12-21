@@ -486,3 +486,13 @@ def test_ckp_root_kind_immutability_and_noncancelling_levels(two_by_five_data):
     # Mixed p within one component is rejected:
     with pytest.raises(ValueError, match="same first parameter p"):
         GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 2), (2, 5)]).ckp_cable_levels()
+
+
+def test_ckp_orbit_must_agree_with_smith_values():
+    # A zero sum alone would allow a nontrivial orbit to hide a pole at t=1.
+    with pytest.raises(ValueError, match="generator_values"):
+        TorusCharacterOrbit(2, 5, (0,), (4, 1))
+    with pytest.raises(ValueError, match="generator_values"):
+        TorusCharacterOrbit(2, 5, (QQ(1) / 5,), (1, 4))
+    orbit = TorusCharacterOrbit(2, 5, (QQ(6) / 5,), (-1, 6))
+    assert orbit.a_values == (4, 1)

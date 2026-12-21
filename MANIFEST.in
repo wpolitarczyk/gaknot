@@ -1,0 +1,4 @@
+include Makefile
+recursive-include src/gaknot *.sage
+prune src/gaknot/legacy
+global-exclude .ipynb_checkpoints/*

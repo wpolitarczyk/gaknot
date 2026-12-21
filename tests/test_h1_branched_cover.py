@@ -611,3 +611,15 @@ def test_h1_zero_mixed_free_torsion_and_str_omits_trivial():
         2,
     )
     assert str(h1_sum) == "(Z/3Z)[T(2,3)]"
+
+
+def test_precomputed_homology_must_match_branch_knot_cover_and_layers():
+    knot = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+    trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    tampered = BranchedCoverHomology(knot, 2).decomposition
+    tampered[0]["layers"][0]["base_factors"] = [3]
+    for wrong in (BranchedCoverHomology(trefoil, 2).decomposition,
+                  BranchedCoverHomology(knot, 4).decomposition,
+                  BranchedCoverHomology(-knot, 2).decomposition, tampered):
+        with pytest.raises(ValueError, match="decomposition"):
+            BranchedCoverHomology(knot, 2, decomposition=wrong)
