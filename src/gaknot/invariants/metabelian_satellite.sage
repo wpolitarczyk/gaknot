@@ -815,12 +815,7 @@ def theorem_4_19_signature_jumps(
                 "The companion does not contribute when winding is zero."
             )
 
-        total = TwistedSignatureJumpProfile(
-            known_jumps=pattern.known_jumps,
-            unresolved=pattern.unresolved,
-            cover_degree=cover_degree,
-            label=pattern.label,
-        )
+        total = replace(pattern, cover_degree=cover_degree)
         return Theorem419SignatureResult(
             cover_degree=cover_degree,
             winding=winding,

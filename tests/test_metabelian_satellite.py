@@ -20,10 +20,10 @@ torus-knot output and check that its unresolved exceptional roots and the
 unsupported root ``t=1`` remain visible.
 """
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
-from sage.all import Integer, QQ
+from sage.all import Integer, QQ, RDF, RR
 
 from gaknot import (
     AveragedTwistedSignatureFunction,
@@ -719,8 +719,6 @@ def test_theorem_419_result_and_nested_profiles_are_immutable():
 
 def test_exact_sage_float_rejection_gap_types_and_result_consistency():
     """Reject RR/RDF, non-string gap reason, unbalanced companion, and inconsistent results."""
-    from sage.all import RDF, RR
-
     for bad_arg in (RR(0.25), RDF(0.25)):
         with pytest.raises(TypeError, match="exact rational"):
             SignatureJumpGap(bad_arg, "gap")
@@ -735,6 +733,8 @@ def test_exact_sage_float_rejection_gap_types_and_result_consistency():
         SignatureJumpGap(0, 123)
     with pytest.raises(ValueError, match="nonempty"):
         SignatureJumpGap(0, "   ")
+    with pytest.raises(TypeError, match="string"):
+        SignatureJumpGap(0, "gap", source=42)
 
     # Integer(0) return types on empty lookups and AveragedTwistedSignatureFunction.__call__:
     prof = TwistedSignatureJumpProfile(
@@ -744,7 +744,8 @@ def test_exact_sage_float_rejection_gap_types_and_result_consistency():
     assert isinstance(prof.known_jump_at(QQ(1) / 2), Integer)
     avg = averaged_signature_from_representable_profile(prof)
     assert isinstance(avg.root_one_jump, Integer)
-    assert isinstance(avg(QQ(1) / 2), Integer)
+    for t in (QQ(0), QQ(1) / 4, QQ(1) / 2):
+        assert isinstance(avg(t), Integer)
     assert avg(QQ(1) / 2) == 2
 
     # Unbalanced ordinary_companion_signature is rejected:
@@ -760,9 +761,36 @@ def test_exact_sage_float_rejection_gap_types_and_result_consistency():
         prof, 2, -4, phase_arguments=(0, 0), ordinary_companion_signature=classical
     )
     assert neg_div.case == "ordinary_companion"
+    assert neg_div.h == 2
+    assert neg_div.winding == -4
+    assert len(neg_div.companion_summands) == 2
     assert neg_div.total_profile.cover_degree == 2
+    assert neg_div.total_profile.known_jumps == (
+        (QQ(1) / 6, -2),
+        (QQ(1) / 4, 1),
+        (QQ(1) / 3, 2),
+        (QQ(2) / 3, -2),
+        (QQ(3) / 4, -1),
+        (QQ(5) / 6, 2),
+    )
 
-    # Theorem419SignatureResult rejects cover_degree=1 and mismatched total_profile:
+    comp_prof = TwistedSignatureJumpProfile(
+        known_jumps=((QQ(1) / 4, 1),),
+        cover_degree=2,
+    )
+    neg_nondiv = theorem_4_19_signature_jumps(
+        prof,
+        2,
+        -3,
+        phase_arguments=(0,),
+        metabelian_companion_profiles=(comp_prof,),
+    )
+    assert neg_nondiv.case == "metabelian_companion"
+    assert neg_nondiv.h == 1
+    assert neg_nondiv.winding == -3
+    assert neg_nondiv.total_profile.cover_degree == 2
+
+    # Theorem419SignatureResult rejects cover_degree=1, wrong h, wrong companion cover_degree, and mismatched total_profile:
     with pytest.raises(ValueError, match="greater than one"):
         Theorem419SignatureResult(
             cover_degree=1,
@@ -773,6 +801,13 @@ def test_exact_sage_float_rejection_gap_types_and_result_consistency():
             pattern_profile=TwistedSignatureJumpProfile(cover_degree=1),
             companion_summands=(),
             total_profile=TwistedSignatureJumpProfile(cover_degree=1),
+        )
+    with pytest.raises(ValueError, match="gcd"):
+        replace(neg_div, h=1)
+    with pytest.raises(ValueError, match="cover_degree"):
+        replace(
+            neg_nondiv,
+            companion_summands=(replace(neg_nondiv.companion_summands[0], cover_degree=1),),
         )
     with pytest.raises(ValueError, match="total_profile"):
         Theorem419SignatureResult(

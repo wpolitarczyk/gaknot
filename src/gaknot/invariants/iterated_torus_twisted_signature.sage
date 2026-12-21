@@ -484,10 +484,13 @@ class IteratedTorusMetabelianSignatureFunctionResult:
             raise ValueError(
                 "signature_function changed a proved nontrivial-root jump."
             )
-        has_zero_gap = any(gap.argument == 0 for gap in source_profile.unresolved)
+        has_zero_gap = any(
+            gap.argument == 0 for gap in source_profile.unresolved
+        )
         if self.signature_function.root_one_jump_inferred != has_zero_gap:
             raise ValueError(
-                "signature_function.root_one_jump_inferred disagrees with source_profile."
+                "signature_function.root_one_jump_inferred disagrees with "
+                "source_profile."
             )
         if (
             not has_zero_gap
@@ -832,8 +835,8 @@ def iterated_torus_metabelian_signature_function(knot, character):
             domain or if a positive-dimensional exceptional Yanagida module
             leaves a nontrivial-root jump unresolved.
     """
-    if not isinstance(character, Character):
-        raise TypeError(f"Expected a Character object, got {type(character)}.")
+    jump_result = iterated_torus_metabelian_signature_jumps(knot, character)
+
     character_order = _character_order(character)
     if character_order <= 1:
         raise ValueError(
@@ -845,8 +848,6 @@ def iterated_torus_metabelian_signature_function(knot, character):
             "Theorem 4.14 requires a prime-power-order character; the "
             f"supplied character has order {int(character_order)}."
         )
-
-    jump_result = iterated_torus_metabelian_signature_jumps(knot, character)
 
     signature_function = averaged_signature_from_representable_profile(
         jump_result.total_profile

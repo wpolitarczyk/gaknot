@@ -37,7 +37,7 @@ pattern profile is deliberately supplied by the caller and plainly labelled
 as test data.
 """
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 from sage.all import QQ
@@ -845,7 +845,11 @@ def test_nondivisible_asymmetric_characters_exponent_gt_1_and_order_checks():
         knot_23_35, chi_2, TwistedSignatureJumpProfile(cover_degree=2)
     )
     assert res_exp3.transport.h == 1
+    assert res_exp3.transport.lower_cover_degree == 2
+    assert res_exp3.satellite_result.h == 1
     assert res_exp3.satellite_result.winding == 3
+    assert res_exp3.satellite_result.case == "metabelian_companion"
+    assert len(res_exp3.companion_results) == 1
 
     # n/h = 3 >= 3: T(3,4; 2,5) at N=6 (h=2, lower_cover_degree=3)
     knot_34_25 = GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 4), (2, 5)])
@@ -854,10 +858,14 @@ def test_nondivisible_asymmetric_characters_exponent_gt_1_and_order_checks():
     res_nh3 = iterated_torus_nondivisible_signature_jumps(
         knot_34_25, chi_6, TwistedSignatureJumpProfile(cover_degree=6)
     )
+    assert res_nh3.transport.h == 2
     assert res_nh3.transport.lower_cover_degree == 3
+    assert res_nh3.satellite_result.h == 2
+    assert res_nh3.satellite_result.winding == 2
+    assert res_nh3.satellite_result.case == "metabelian_companion"
     assert len(res_nh3.companion_results) == 2
 
-    # IteratedTorusMetabelianSignatureFunctionResult validates character_order against orbit:
+    # IteratedTorusMetabelianSignatureResult and IteratedTorusMetabelianSignatureFunctionResult validation:
     knot_23 = GeneralizedAlgebraicKnot.torus_knot(2, 3)
     chi_23 = Character(BranchedCoverHomology(knot_23, 2), [[[QQ(1) / 3]]])
     fn_res = iterated_torus_metabelian_signature_function(knot_23, chi_23)
@@ -866,4 +874,26 @@ def test_nondivisible_asymmetric_characters_exponent_gt_1_and_order_checks():
             jump_result=fn_res.jump_result,
             character_order=9,
             signature_function=fn_res.signature_function,
+        )
+    with pytest.raises(ValueError, match="root_one_jump_inferred"):
+        IteratedTorusMetabelianSignatureFunctionResult(
+            jump_result=fn_res.jump_result,
+            character_order=fn_res.character_order,
+            signature_function=replace(
+                fn_res.signature_function,
+                root_one_jump_inferred=not fn_res.signature_function.root_one_jump_inferred,
+            ),
+        )
+    knot_23_25 = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+    chi_23_25 = Character(BranchedCoverHomology(knot_23_25, 2), [[[QQ(1) / 5], []]])
+    jump_res = iterated_torus_metabelian_signature_jumps(knot_23_25, chi_23_25)
+    with pytest.raises(ValueError, match="relatively prime"):
+        replace(jump_res, cable_sequence=((2, 4),))
+    with pytest.raises(ValueError, match="yanagida_profile"):
+        replace(
+            jump_res,
+            satellite_result=replace(
+                jump_res.satellite_result,
+                pattern_profile=TwistedSignatureJumpProfile(cover_degree=2),
+            ),
         )
