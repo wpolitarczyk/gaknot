@@ -50,6 +50,9 @@ class BranchedCoverHomology:
     The sign of a knot component does not change its abstract first homology,
     but is retained in the decomposition and string representation so that a
     factor can still be traced back to the signed knot description.
+    For the orientation-reversed mirror we transport the positive Smith
+    basis and sheet labels by reflection, preserving the positive meridian.
+    Thus the character coordinates in this marking are unchanged.
     """
 
     def __init__(self, knot, cover_degree, decomposition=None):

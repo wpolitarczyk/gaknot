@@ -623,3 +623,23 @@ def test_character_trivial_homology_and_strict_types():
             sub_chi.restrict_to_layer(bad_idx, 0)
         with pytest.raises(TypeError):
             sub_chi.restrict_to_layer(0, bad_idx)
+
+
+def test_component_restriction_preserves_signed_layers_and_copy_order():
+    torus = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    cable = -torus.cable(2, 5)
+    knot = torus + cable + torus
+    a, b = QQ(1)/3, QQ(1)/5
+    chi = Character(BranchedCoverHomology(knot, 4), [[[a]], [[b], [2*a, a]], [[0]]])
+    part = chi.restrict_to_component(1)
+    assert part.homology.knot == cable
+    assert part.homology.cover_degree == 4
+    assert part.restrict_to_layer(0, 1) == [[2*a], [a]]
+    assert chi.restrict_to_component(2).values == [0]
+    chi2 = Character(BranchedCoverHomology(knot, 2), [[[0]], [[b], []], [[a]]])
+    assert chi2.restrict_to_component(1).restrict_to_layer(0, 1) == [[], []]
+    for index in (-1, 3):
+        with pytest.raises(IndexError):
+            chi2.restrict_to_component(index)
+    with pytest.raises(TypeError):
+        chi2.restrict_to_component(True)

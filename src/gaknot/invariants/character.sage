@@ -185,6 +185,22 @@ class Character:
     # Structural restriction
     # ------------------------------------------------------------------
 
+    def restrict_to_component(self, component_index):
+        """Restrict to one signed summand in its original cover degree.
+
+        Preserve empty layers and the copy order within each layer.
+        Negative summands use the Smith generators transported by the
+        meridian-preserving reflection to the orientation-reversed mirror.
+        """
+        component = self._homology[component_index]
+        knot = self._homology.knot[component_index]
+        cover = BranchedCoverHomology(knot, self._homology.cover_degree)
+        values = []
+        for j in range(len(component["layers"])):
+            copies = self.restrict_to_layer(component_index, j)
+            values.append([value for copy in copies for value in copy])
+        return Character(cover, [values])
+
     def restrict_to_layer(self, component_index, layer_index):
         """Return character values on one satellite layer, grouped by copy.
 
