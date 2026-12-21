@@ -573,7 +573,7 @@ def is_totally_positive_in_real_subfield(element):
             f"element must be an exact rational or cyclotomic field element. Got {type(element)}."
         )
     parent = element.parent()
-    if not parent.is_exact() or "CyclotomicField" not in type(parent).__name__:
+    if not parent.is_exact() or "cyclotomic" not in type(parent).__name__.lower():
         raise TypeError(
             f"element must belong to an exact rational or CyclotomicField. Got {parent}."
         )
