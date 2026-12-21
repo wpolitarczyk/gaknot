@@ -49,13 +49,15 @@ def _is_integer(value):
 
 
 class _GilmerComputationLog:
-    r"""Optional deterministic text sink for a complete obstruction search.
+    r"""Optional deterministic text sink for a primary-isotropic search.
 
     The class deliberately avoids Python's process-global ``logging`` state.
     A notebook or library caller receives one self-contained UTF-8 file, and
     calls that do not request a path execute the same search through a no-op
     sink.  Lines are written as the search proceeds, so theorem-sized logs do
-    not have to be retained in memory.
+    not have to be retained in memory.  Within each primary block, the search
+    logs every isotropic line examined up to and including the first
+    unresolved line.
 
     In the terminology of Marchwicka--Politarczyk, the computer calculation
     enumerates projective isotropic elements, not metabolizers.  A
@@ -66,7 +68,7 @@ class _GilmerComputationLog:
     """
 
     def __init__(self, path, mode):
-        if mode not in {"w", "a"}:
+        if not isinstance(mode, str) or mode not in {"w", "a"}:
             raise ValueError("log_mode must be either 'w' or 'a'.")
         if path is None:
             normalized_path = None
@@ -125,7 +127,7 @@ class PrimeDiagonalLinkingForm:
 
     Coefficients must be units modulo their corresponding prime.  The class is
     intentionally restricted to this domain: it is exactly the linking-form
-    structure supplied by the Phase 1 ``(2,q)``-cable formulas, and it permits
+    structure supplied by :mod:`gaknot.invariants.casson_gordon`, and it permits
     metabolizer checks by finite-field linear algebra rather than subgroup
     enumeration.
     """
@@ -180,7 +182,8 @@ class PrimeDiagonalLinkingForm:
         A positive ``(2,q)``-cable has distinguished self-pairing ``-1/q``;
         taking the concordance inverse reverses that sign.  Calling the public
         Casson--Gordon function with the zero character validates every
-        component and supplies its prime ``q`` without duplicating Phase 1's
+        component and supplies its prime ``q`` without duplicating
+        ``casson_gordon``'s
         cabling-domain rules.
         """
         if not isinstance(knot, GeneralizedAlgebraicKnot):
@@ -221,11 +224,26 @@ class PrimeDiagonalLinkingForm:
             f"orders={self._orders!r}, coefficients={self._coefficients!r})"
         )
 
+    def __eq__(self, other):
+        """Compare primary orders and diagonal coefficients."""
+        if not isinstance(other, PrimeDiagonalLinkingForm):
+            return NotImplemented
+        return (
+            self._orders == other._orders
+            and self._coefficients == other._coefficients
+        )
+
+    def __hash__(self):
+        """Return a hash consistent with ``__eq__``."""
+        return hash((self._orders, self._coefficients))
+
     def primary_indices(self, prime):
         """Return the coordinate indices belonging to one primary part."""
         if not _is_integer(prime):
             raise TypeError("The primary order must be an integer.")
         prime = Integer(prime)
+        if not is_prime(prime):
+            raise ValueError(f"Primary order {prime} must be prime.")
         return tuple(
             index for index, order in enumerate(self._orders)
             if order == prime
@@ -337,7 +355,9 @@ class PrimeDiagonalLinkingForm:
         if not indices:
             raise ValueError(f"Prime {prime} does not occur in this linking form.")
 
-        prime = Integer(prime)
+        return self._iter_projective_isotropic_elements(Integer(prime), indices)
+
+    def _iter_projective_isotropic_elements(self, prime, indices):
         local_dimension = len(indices)
         prime_as_int = int(prime)
 
@@ -437,14 +457,29 @@ def _scaled_component_signature_tables(
     every isotropic line.
     """
     tables = {}
+    from gaknot.invariants.LT_signature import LT_signature_iterated_torus_knot
+    from gaknot.invariants.signature import SignatureFunction
+
     prime_as_int = int(prime)
 
     computation_log.write("SIGNATURE_LOOKUP_TABLES_BEGIN")
     for component_index in component_indices:
-        component = knot[component_index]
+        sign, cable_desc = knot.description[component_index]
+        companion_lt = (
+            LT_signature_iterated_torus_knot(cable_desc[:-1])
+            if len(cable_desc) > 1
+            else SignatureFunction()
+        )
+        sigmas = [QQ(0)] * prime_as_int
+        for parameter in range(1, prime_as_int // 2 + 1):
+            pattern_sig = -prime + QQ(2 * parameter * (prime - parameter)) / prime
+            companion_sig = companion_lt(QQ(parameter) / prime)
+            sigma = sign * (pattern_sig + 2 * companion_sig)
+            sigmas[parameter] = sigma
+            sigmas[prime_as_int - parameter] = sigma
+
         table = []
-        for parameter in range(prime_as_int):
-            sigma = component.casson_gordon(parameter).sigma
+        for parameter, sigma in enumerate(sigmas):
             scaled_sigma = sigma * prime
             if not scaled_sigma.is_integer():
                 raise ArithmeticError(
@@ -467,6 +502,7 @@ def _scaled_component_signature_tables(
 
 def _character_parameters_for_multiple(
     linking_form,
+    component_indices,
     isotropic_element,
     prime,
     multiple,
@@ -478,7 +514,7 @@ def _character_parameters_for_multiple(
     remain trivial.
     """
     parameters = [Integer(0)] * linking_form.rank
-    for index in linking_form.primary_indices(prime):
+    for index in component_indices:
         parameters[index] = Integer(
             linking_form.coefficients[index]
             * multiple
@@ -561,7 +597,7 @@ def _check_primary_part(
             if isotropic_element[index] != 0
         )
         # Individual prime-order cable nullities vanish.  Connecting r
-        # nontrivial restrictions adds r-1, as implemented in Phase 1.
+        # nontrivial restrictions adds r-1, as in CassonGordonInvariant.eta.
         eta = Integer(max(nonzero_count - 1, 0))
         bound = eta + 4 * genus + 1
         scaled_bound = prime_as_int * int(bound)
@@ -590,6 +626,7 @@ def _check_primary_part(
         for multiple in range(1, prime_as_int // 2 + 1):
             character_parameters = _character_parameters_for_multiple(
                 linking_form,
+                component_indices,
                 isotropic_element,
                 prime,
                 multiple,
@@ -657,6 +694,7 @@ def _check_primary_part(
             computation_log.write("ISOTROPIC_LINE_SEARCH_END")
             computation_log.write(
                 "PRIMARY_PART_RESULT certified=False "
+                "reason=unresolved_isotropic_line "
                 f"isotropic_lines_examined={isotropic_lines_examined} "
                 f"violating_lines={violating_lines} "
                 f"unresolved_element={isotropic_element}"
@@ -730,10 +768,10 @@ def gilmer_genus_obstruction(
         genus: A nonnegative integer genus whose existence is to be obstructed.
         log_path: Optional string or path-like destination for a deterministic
             UTF-8 audit log.  When supplied, the log records the linking form,
-            signature lookup tables, every canonical isotropic line, every
-            scalar multiple tested before the algorithm stops on that line,
-            all character parameters and exact inequality values, and the
-            per-primary and global conclusions.
+            signature lookup tables, every canonical isotropic line examined up
+            to and including the first unresolved line, every scalar multiple
+            tested before stopping on that line, all character parameters and
+            exact inequality values, and the per-primary and global conclusions.
         log_mode: ``"w"`` replaces the destination and ``"a"`` appends a new
             complete run.  It is validated even when logging is disabled.
 
@@ -762,9 +800,11 @@ def gilmer_genus_obstruction(
         raise ValueError("The tested genus must be nonnegative.")
     genus = Integer(genus)
 
-    with _GilmerComputationLog(log_path, log_mode) as computation_log:
-        linking_form = PrimeDiagonalLinkingForm.from_knot(knot)
-        classical_signature = Integer(knot.signature()(QQ(1) / 2))
+    computation_log = _GilmerComputationLog(log_path, log_mode)
+    linking_form = PrimeDiagonalLinkingForm.from_knot(knot)
+    classical_signature = Integer(knot.signature()(QQ(1) / 2))
+
+    with computation_log:
 
         computation_log.write(
             "GAKNOT GILMER GENUS-OBSTRUCTION COMPUTATION LOG"
