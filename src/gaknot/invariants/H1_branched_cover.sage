@@ -66,7 +66,8 @@ class BranchedCoverHomology:
 
         Raises:
             TypeError: If the degree or knot has the wrong type.
-            ValueError: If the cover degree is smaller than two.
+            ValueError: If the cover degree is smaller than two or
+                ``decomposition`` has an invalid schema.
         """
         if isinstance(cover_degree, bool) or not isinstance(cover_degree, (int, Integer)):
             raise TypeError(f'The cover degree should be of type `int` or `Integer`. Got {type(cover_degree)}.')
@@ -152,6 +153,9 @@ class BranchedCoverHomology:
         ``q_Q(mu_Q^(-p) eta)``) is shared with character-orbit calculations.
         Unit entries (``1``) are retained here and filtered at layer creation.
         """
+        # The one-fold branched cover is S^3 and has trivial first homology.
+        # Recursive satellite calculations can reach this case even though the
+        # public constructor requires N >= 2.
         if N == 1:
             return []
 
@@ -452,8 +456,8 @@ class BranchedCoverHomologyElement:
                 list, or values nested by connected-sum component and layer.
 
         Raises:
-            TypeError: If the parent or outer value container has the wrong
-                type.
+            TypeError: If the parent, a value container, or a coordinate has
+                the wrong type (including ``bool``).
             ValueError: If the number or nesting of coordinates does not match
                 the parent group's structural decomposition.
         """

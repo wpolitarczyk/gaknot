@@ -31,12 +31,14 @@ these exact ``Q/Z`` values over the cycles of the meridian.
 """
 
 from dataclasses import dataclass
-from fractions import Fraction
 
-from sage.all import Integer, QQ, Rational, ZZ, gcd, matrix
+from sage.all import Integer, QQ, ZZ, gcd, matrix
 
-from gaknot.utils.utility import alexander_polynomial_torus_knot
-from gaknot.utils.utility import mod_one
+from gaknot.utils.utility import (
+    alexander_polynomial_torus_knot,
+    mod_one,
+    validated_exact_rational,
+)
 
 
 def _validated_torus_parameter(value, name):
@@ -49,23 +51,9 @@ def _validated_torus_parameter(value, name):
     return value
 
 
-def _validated_exact_rational(value, name):
-    r"""Return ``QQ(value)`` for exact Python/Sage rational inputs.
-
-    Accepts ``int``, ``fractions.Fraction``, Sage ``Integer``, and Sage
-    ``Rational`` (explicitly rejecting ``bool``, ``float``, ``RR``, ``RDF``,
-    ``str``, etc. so inexact numbers are never silently rationalized).
-    """
-    if isinstance(value, bool) or not isinstance(
-        value, (int, Integer, Rational, Fraction)
-    ):
-        raise TypeError(f"{name} must be an exact rational number.")
-    return QQ(value)
-
-
 def _validated_character_value(value, q, name):
     r"""Normalize one exact ``q``-torsion character value to ``[0,1)``."""
-    value = _validated_exact_rational(value, name)
+    value = validated_exact_rational(value, name)
     if not (q * value).is_integer():
         raise ValueError(
             f"{name} must define a q-torsion element of Q/Z."
@@ -105,7 +93,7 @@ def _validated_smith_character_value(value, modulus, name):
     :class:`Character` models only a character on the torsion subgroup.
     """
 
-    value = _validated_exact_rational(value, name)
+    value = validated_exact_rational(value, name)
 
     if modulus == 0:
         if value != 0:
@@ -121,7 +109,7 @@ def _validated_smith_character_value(value, modulus, name):
 
 def _validated_phase_argument(value, name):
     """Return an exact representative in ``[0,1)`` for a value in ``Q/Z``."""
-    value = _validated_exact_rational(value, name)
+    value = validated_exact_rational(value, name)
     return QQ(mod_one(value))
 
 
@@ -134,7 +122,19 @@ def torus_cover_smith_data(p, q, cover_degree):
     ``(factor, row_index)`` for nontrivial diagonal entries (``factor != 1``)
     sorted with free factors ``0`` first, matching
     :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+
+    Note that ``left_change`` depends on Sage's ``smith_form()`` basis choice.
     """
+    p = _validated_torus_parameter(p, "p")
+    q = _validated_torus_parameter(q, "q")
+    if gcd(p, q) != 1:
+        raise ValueError("p and q must be relatively prime.")
+    if isinstance(cover_degree, bool) or not isinstance(cover_degree, (int, Integer)):
+        raise TypeError("cover_degree must be an integer.")
+    cover_degree = Integer(cover_degree)
+    if cover_degree < 1:
+        raise ValueError("cover_degree must be >= 1.")
+
     delta = alexander_polynomial_torus_knot(p, q)
     degree = delta.degree()
     coefficients = delta.list()

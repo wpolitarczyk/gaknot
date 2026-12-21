@@ -30,8 +30,7 @@ from gaknot.invariants.H1_branched_cover import (
     BranchedCoverHomology,
     BranchedCoverHomologyElement,
 )
-from gaknot.invariants.torus_character import _validated_exact_rational
-from gaknot.utils.utility import mod_one
+from gaknot.utils.utility import mod_one, validated_exact_rational
 
 
 class Character:
@@ -70,8 +69,9 @@ class Character:
                 a flat coordinate list containing all copies of that layer.
 
         Raises:
-            TypeError: If the parent has the wrong type or a coordinate cannot
-                be interpreted as a rational number.
+            TypeError: If the parent has the wrong type, a value container is
+                not a list/tuple, or a coordinate is not an exact rational
+                number.
             ValueError: If the nested shape disagrees with the homology
                 decomposition, a finite value is incompatible with its cyclic
                 modulus, or a free coordinate is nonzero.
@@ -143,7 +143,7 @@ class Character:
                         
                         # Reject floats/booleans/strings and work in exact QQ.
                         try:
-                            rational_val = _validated_exact_rational(
+                            rational_val = validated_exact_rational(
                                 raw_val, f"Comp {c_idx}, Layer {l_idx}"
                             )
                         except TypeError as error:
@@ -199,6 +199,7 @@ class Character:
             list for every copy rather than disappearing.
 
         Raises:
+            TypeError: If either structural index is not an integer.
             IndexError: If either structural index is outside its valid range.
         """
         if isinstance(component_index, bool) or not isinstance(component_index, (int, Integer)):

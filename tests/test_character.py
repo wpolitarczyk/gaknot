@@ -34,7 +34,6 @@ tested separately in ``test_torsion_logic.py``.
 """
 
 import pytest
-import warnings
 from sage.all import QQ, RR
 from gaknot import GeneralizedAlgebraicKnot, BranchedCoverHomology, Character
 from gaknot.invariants.H1_branched_cover import BranchedCoverHomologyElement
@@ -431,7 +430,7 @@ def test_complex_k3_case():
         for layer in comp['layers']:
             m = layer['multiplicity']
             f = layer['base_factors']
-            comp_vals.append([1/x if x != 0 else 0 for x in f] * m)
+            comp_vals.append([QQ(1)/x if x != 0 else 0 for x in f] * m)
         values.append(comp_vals)
         
     chi = Character(homology, values)
@@ -599,8 +598,9 @@ def test_character_trivial_homology_and_strict_types():
     for bad_val in (1 / 3, True, "1/3", RR(0.5)):
         with pytest.raises(TypeError):
             Character(h1, [[[bad_val]]])
-    with pytest.raises(TypeError):
-        Character(h1, [[["1"]]])
+    for bad_container in ("1", [1], [[1]], [[["1"]]]):
+        with pytest.raises(TypeError):
+            Character(h1, bad_container)
 
     class SubHomology(BranchedCoverHomology):
         pass

@@ -163,8 +163,7 @@ class InducedCompanionCharacters:
             raise TypeError("component_index must be an integer.")
         component_index = int(self.component_index)
         source_homology = self.source_character.homology
-        source_decomposition = source_homology.decomposition
-        component_count = len(source_decomposition)
+        component_count = len(source_homology.decomposition)
         if component_index < 0 or component_index >= component_count:
             raise IndexError("component_index is outside the source homology.")
 
@@ -190,9 +189,15 @@ class InducedCompanionCharacters:
                 "cover_degree must match source_character.homology.cover_degree."
             )
         source_sign, source_cable = source_homology.knot.description[component_index]
-        if len(source_cable) > 1 and self.companion_knot.description != [
-            (source_sign, source_cable[:-1])
-        ]:
+        if len(source_cable) < 2:
+            raise ValueError(
+                "Induced companion characters require at least two cabling layers."
+            )
+        if self.winding != source_cable[-1][0]:
+            raise ValueError(
+                "winding must equal the outermost cable's first parameter."
+            )
+        if self.companion_knot.description != [(source_sign, source_cable[:-1])]:
             raise ValueError(
                 "companion_knot must match the source component with its "
                 "outermost cable removed."

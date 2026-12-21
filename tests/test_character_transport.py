@@ -479,3 +479,70 @@ def test_torus_character_orbit_and_mixed_phase_orbit():
     outer_orbit = outer_torus_pattern_phase_orbit(chi_triv_outer)
     assert outer_orbit.smith_factors == ()
     assert outer_orbit.phase_arguments == (QQ(0), QQ(0), QQ(0), QQ(0))
+
+
+def test_induced_companion_characters_post_init_consistency_checks():
+    """InducedCompanionCharacters rejects mismatched cover, winding, knot, or orbit."""
+    from dataclasses import replace
+    from gaknot import InducedCompanionCharacters
+
+    knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+    source = Character(BranchedCoverHomology(knot, 4), [[[0], [QQ(1) / 3, QQ(2) / 3]]])
+    valid = source.induced_companion_characters()
+
+    with pytest.raises(ValueError, match="cover_degree"):
+        InducedCompanionCharacters(
+            source_character=valid.source_character,
+            component_index=valid.component_index,
+            companion_knot=valid.companion_knot,
+            companion_homology=valid.companion_homology,
+            cover_degree=6,
+            winding=valid.winding,
+            h=valid.h,
+            lower_cover_degree=valid.lower_cover_degree,
+            pattern_phase_orbit=valid.pattern_phase_orbit,
+            characters=valid.characters,
+        )
+    with pytest.raises(ValueError, match="winding"):
+        InducedCompanionCharacters(
+            source_character=valid.source_character,
+            component_index=valid.component_index,
+            companion_knot=valid.companion_knot,
+            companion_homology=valid.companion_homology,
+            cover_degree=valid.cover_degree,
+            winding=3,
+            h=1,
+            lower_cover_degree=4,
+            pattern_phase_orbit=valid.pattern_phase_orbit,
+            characters=valid.characters,
+        )
+    with pytest.raises(ValueError, match="companion_knot"):
+        InducedCompanionCharacters(
+            source_character=valid.source_character,
+            component_index=valid.component_index,
+            companion_knot=GeneralizedAlgebraicKnot.torus_knot(2, 5),
+            companion_homology=valid.companion_homology,
+            cover_degree=valid.cover_degree,
+            winding=valid.winding,
+            h=valid.h,
+            lower_cover_degree=valid.lower_cover_degree,
+            pattern_phase_orbit=valid.pattern_phase_orbit,
+            characters=valid.characters,
+        )
+    bad_orbit = replace(valid.pattern_phase_orbit, generator_values=(QQ(0),))
+    # Only test if generator_values differed from source (use valid with 1/3 if 0, or vice versa).
+    source_alt = Character(BranchedCoverHomology(knot, 4), [[[QQ(1) / 5], [QQ(1) / 3, QQ(2) / 3]]])
+    valid_alt = source_alt.induced_companion_characters()
+    with pytest.raises(ValueError, match="pattern_phase_orbit"):
+        InducedCompanionCharacters(
+            source_character=valid_alt.source_character,
+            component_index=valid_alt.component_index,
+            companion_knot=valid_alt.companion_knot,
+            companion_homology=valid_alt.companion_homology,
+            cover_degree=valid_alt.cover_degree,
+            winding=valid_alt.winding,
+            h=valid_alt.h,
+            lower_cover_degree=valid_alt.lower_cover_degree,
+            pattern_phase_orbit=bad_orbit,
+            characters=valid_alt.characters,
+        )

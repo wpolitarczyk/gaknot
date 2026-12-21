@@ -1,5 +1,6 @@
 """Shared algebraic, Alexander-polynomial, and legacy Sage import utilities."""
 
+from fractions import Fraction
 import importlib
 import os
 import sys
@@ -7,7 +8,21 @@ import logging
 import subprocess
 import shutil
 
-from sage.all import ZZ, Integer, PolynomialRing, floor, gcd
+from sage.all import ZZ, Integer, PolynomialRing, QQ, Rational, floor, gcd
+
+
+def validated_exact_rational(value, name="value"):
+    r"""Return ``QQ(value)`` for exact Python/Sage rational inputs.
+
+    Accepts ``int``, ``fractions.Fraction``, Sage ``Integer``, and Sage
+    ``Rational`` (explicitly rejecting ``bool``, ``float``, ``RR``, ``RDF``,
+    ``str``, etc. so inexact numbers are never silently rationalized).
+    """
+    if isinstance(value, bool) or not isinstance(
+        value, (int, Integer, Rational, Fraction)
+    ):
+        raise TypeError(f"{name} must be an exact rational number.")
+    return QQ(value)
 
 
 def mod_one(n):
