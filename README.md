@@ -16,7 +16,7 @@ The package currently provides:
 - characters on the torsion of branched-cover homology;
 - Casson--Gordon signatures and nullities for supported `(2,q)`-cable sums;
 - Gilmer four-genus obstruction searches with explicit witnesses;
-- metabelian twisted Alexander polynomials for supported positive torus knots;
+- metabelian twisted Alexander polynomials for positive torus knots and their iterated cables;
   and
 - coverage-aware metabelian twisted signature jumps for positive common-`p`
   iterated torus knots.
@@ -299,6 +299,59 @@ torus-cable infection curve, `phase_arguments[j]` is the exact value
 same index. The underlying `pattern_phase_orbit` also records the Smith
 coordinates of every distinguished deck translate, making the basis and
 cyclic starting-point conventions auditable.
+
+### Twisted Alexander polynomials of iterated torus knots
+
+For a single positive iterated cable, `Character.twisted_alexander_polynomial()`
+uses Litherland's decomposition at each layer. Cabling parameters can vary
+between layers. Both of these examples use the cable defined above.
+
+```python
+from gaknot import zero_surgery_twisted_alexander_iterated_torus_knot
+
+# The double cover contributes two ordinary trefoil factors.
+chi2 = Character(BranchedCoverHomology(cable, 2), [[[QQ(1) / 5], []]])
+print(chi2.twisted_alexander_polynomial())
+
+# The four-fold cover contributes two twisted trefoil factors.
+print(four_cover_character.twisted_alexander_polynomial())
+print(zero_surgery_twisted_alexander_iterated_torus_knot(
+    cable, four_cover_character
+))
+```
+
+For the outer pattern $P=T(p,q)$, write $n$ for the current cover degree,
+$h=\gcd(n,p)$ and $d=n/h$. The image $Y$ of the companion meridian is a
+weighted permutation with $h$ cycles. If $a_i$ are the full deck-orbit
+arguments in $\mathbb Q/\mathbb Z$, the product around cycle $j$ is
+
+$$
+u_j = t^{p/h}\exp\left(2\pi i\sum_{k=0}^{d-1}a_{j+kh}\right).
+$$
+
+For $d=1$, the exterior torsion is the pattern torsion times
+$\prod_j \Delta_K(u_j)$, where $K$ is the entire inner companion.
+For $d>1$, the $j$-th copy uses the induced character on the $d$-fold
+companion cover. Gluing exterior torsions gives
+
+$$
+\tau_{P(K)}(t)=\tau_P(t)\det(Y-I)\prod_{j=0}^{h-1}\tau_{K,\chi_j}(u_j).
+$$
+
+The determinant cancels the pattern's Fox denominator. Each companion
+contributes its **torsion**, so for a trivial restriction the order of
+twisted first homology is divided by $u_j-1$ up to units. This factor
+can cancel when the companion cover has positive first Betti number.
+For the four-fold example the meridian phases are
+$(-1,1,-1,1)/5$ modulo one. The two cycle products are
+$\zeta_5^{-2}t$ and $\zeta_5^2t$. The individual deck phases in
+`transport.phase_arguments` are single-sheet values.
+
+The computation uses one cyclotomic field containing all character values.
+As elsewhere in `Character`, free Smith coordinates are set to zero.
+The standalone CKP torus-knot interface still requires $n\mid p$.
+The recursive calculation for cables with at least two layers accepts
+all cover degrees $n\geq 2$.
 
 ### Metabelian signature jumps of common-`p` iterated torus knots
 

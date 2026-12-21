@@ -272,22 +272,22 @@ class Character:
     def twisted_alexander_polynomial(self):
         """Compute the metabelian twisted Alexander polynomial for ``self``.
 
-        For a positive torus knot T(p,q), the parent homology supplies
-        the cover degree r dividing p. For the trivial character this
-        returns the exterior torsion with a simple pole at t=1.
-
-        Raises:
-            ValueError: If the cover degree does not divide p.
-            NotImplementedError: If the branch knot is not a positive torus
-                knot supported by the current formula.
+        A single positive torus knot requires cover degree dividing its
+        first parameter. A positive iterated cable uses the Litherland
+        decomposition recursively. For the trivial character the result
+        is the twisted first homology order divided by t-1, up to units.
         """
-        if self._homology.knot.is_positive_torus_knot():
-            # Keep the specialized invariant dependency local: ordinary
-            # character construction and evaluation do not need to import it.
-            from gaknot.invariants.twisted_alexander import twisted_alexander_torus_knot
-            return twisted_alexander_torus_knot(self._homology.knot, self)
-        else:
-            raise NotImplementedError("Twisted Alexander polynomial is currently only implemented for positive torus knots.")
+        from gaknot.invariants.twisted_alexander import (
+            twisted_alexander_iterated_torus_knot,
+        )
+
+        knot = self._homology.knot
+        if not knot.is_iterated_torus_knot():
+            raise NotImplementedError(
+                "Twisted Alexander polynomial is currently only implemented "
+                "for positive torus knots and their iterated cables."
+            )
+        return twisted_alexander_iterated_torus_knot(knot, self)
 
     def _count_factors_in_component(self, component):
         """Count flat coordinates occupied by one structural component."""
