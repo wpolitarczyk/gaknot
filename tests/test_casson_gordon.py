@@ -32,7 +32,7 @@ code relies on that decomposition.
 from dataclasses import FrozenInstanceError
 
 import pytest
-from sage.all import Integer, QQ
+from sage.all import Integer, QQ, Rational
 
 from gaknot import (
     CassonGordonInvariant,
@@ -105,8 +105,9 @@ def test_casson_gordon_torus_pattern_values(q, a, expected_pattern):
     assert result.eta == 0
 
     # Exact output is part of the contract: genus comparisons must never pass
-    # through a floating-point approximation.
-    assert result.sigma in QQ
+    # through a floating-point approximation (``in QQ`` coerces floats).
+    assert isinstance(result.sigma, Rational)
+    assert isinstance(result.eta, Integer)
 
 
 def test_casson_gordon_accepts_symmetric_torus_knot_spelling():
@@ -473,6 +474,37 @@ def test_casson_gordon_rejects_outer_winding_other_than_two():
         knot.casson_gordon(1)
 
 
+def test_casson_gordon_cabled_conjugation_non2_winding_and_mixed_primes():
+    """Verify cabled conjugation symmetry, non-2 inner winding, and mixed primes."""
+    from gaknot import CassonGordonInvariant
+
+    # Cabled conjugation symmetry: a <-> q - a
+    cabled = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+    assert cabled.casson_gordon(1).sigma == cabled.casson_gordon(4).sigma
+    assert isinstance(cabled.casson_gordon(1).sigma, Rational)
+
+    # Non-2 inner winding: [(3, 4), (2, 5)] at a=1 -> companion at 3*(1/5)=3/5.
+    non2 = GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 4), (2, 5)])
+    res_non2 = non2.casson_gordon(1)
+    expected_comp = non2[0].description[0][1][:-1]
+    from gaknot.invariants.LT_signature import LT_signature_iterated_torus_knot
+    expected_sigma = (-5 + QQ(8) / 5) + 2 * LT_signature_iterated_torus_knot(expected_comp)(QQ(1) / 5)
+    assert res_non2.sigma == expected_sigma
+
+    # Mixed-prime connected sum reduces each parameter modulo its own prime q:
+    mixed = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+    res_mixed = mixed.casson_gordon([4, 7])
+    assert res_mixed.character_parameters == (1, 2)
+    assert res_mixed.eta == 1
+    assert mixed.casson_gordon([3, 5]).eta == 0
+
+    # Non-prime symmetric T(9, 2) is rejected, and CassonGordonInvariant coerces lists:
+    with pytest.raises(ValueError, match="prime"):
+        GeneralizedAlgebraicKnot.torus_knot(9, 2).casson_gordon(1)
+    wrapped = CassonGordonInvariant(list(res_mixed.summands))
+    assert isinstance(wrapped.summands, tuple)
+
+
 def test_casson_gordon_does_not_swap_parameters_of_a_genuine_cable():
     """Do not apply torus-knot symmetry to an outer satellite operator.
 
@@ -489,3 +521,34 @@ def test_casson_gordon_does_not_swap_parameters_of_a_genuine_cable():
 
     with pytest.raises(ValueError, match="outer winding number 2"):
         knot.casson_gordon(1)
+
+
+def test_casson_gordon_cabled_conjugation_non2_winding_and_mixed_primes():
+    """Verify cabled conjugation symmetry, non-2 inner winding, and mixed primes."""
+    from gaknot import CassonGordonInvariant
+
+    # Cabled conjugation symmetry: a <-> q - a
+    cabled = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+    assert cabled.casson_gordon(1).sigma == cabled.casson_gordon(4).sigma
+    assert isinstance(cabled.casson_gordon(1).sigma, Rational)
+
+    # Non-2 inner winding: [(3, 4), (2, 5)] at a=1 -> companion at 3*(1/5)=3/5.
+    non2 = GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 4), (2, 5)])
+    res_non2 = non2.casson_gordon(1)
+    expected_comp = non2[0].description[0][1][:-1]
+    from gaknot.invariants.LT_signature import LT_signature_iterated_torus_knot
+    expected_sigma = (-5 + QQ(8) / 5) + 2 * LT_signature_iterated_torus_knot(expected_comp)(QQ(1) / 5)
+    assert res_non2.sigma == expected_sigma
+
+    # Mixed-prime connected sum reduces each parameter modulo its own prime q:
+    mixed = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+    res_mixed = mixed.casson_gordon([4, 7])
+    assert res_mixed.character_parameters == (1, 2)
+    assert res_mixed.eta == 1
+    assert mixed.casson_gordon([3, 5]).eta == 0
+
+    # Non-prime symmetric T(9, 2) is rejected, and CassonGordonInvariant coerces lists:
+    with pytest.raises(ValueError, match="prime"):
+        GeneralizedAlgebraicKnot.torus_knot(9, 2).casson_gordon(1)
+    wrapped = CassonGordonInvariant(list(res_mixed.summands))
+    assert isinstance(wrapped.summands, tuple)

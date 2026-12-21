@@ -272,7 +272,7 @@ def test_gilmer_search_can_stream_a_complete_text_audit(tmp_path):
     ``(1,1)``.  Its Casson--Gordon contributions cancel for both multipliers
     retained after conjugation symmetry, so the search tests ``k=1`` and
     ``k=2`` and then stops inconclusively.  This tiny example is large enough
-    to verify every category in the exhaustive log without creating the
+    to verify every category in the early-exit audit log without creating the
     theorem-sized file used by the tutorial notebook.
     """
     cinquefoil = GeneralizedAlgebraicKnot.torus_knot(2, 5)
@@ -534,6 +534,7 @@ def test_published_genus_two_knot_satisfies_primary_gilmer_search():
         assert witness.left_hand_side == abs(
             witness.sigma + witness.classical_signature
         )
+        assert witness.bound == witness.eta + 4 * witness.tested_genus + 1
         assert witness.left_hand_side > witness.bound
 
     # The bound is genuinely genus-dependent.  For g=2 each four-generator
@@ -542,4 +543,52 @@ def test_published_genus_two_knot_satisfies_primary_gilmer_search():
     genus_two_test = knot.gilmer_genus_obstruction(2)
     assert not genus_two_test.certified
     assert genus_two_test.lower_bound is None
+    assert genus_two_test.successful_primes == ()
     assert all(not check.eligible for check in genus_two_test.primary_checks)
+
+
+def test_gilmer_nonzero_classical_signature_equality_and_log_preservation(tmp_path):
+    """Exercise classical_signature != 0 on violating lines, equality, and log safety."""
+    trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    three_trefoils = trefoil + trefoil + trefoil
+    res1 = three_trefoils.gilmer_genus_obstruction(1)
+    res2 = three_trefoils.gilmer_genus_obstruction(1)
+    assert res1 == res2
+    assert hash(res1) == hash(res2)
+    assert res1.certified
+    assert res1.lower_bound == 2
+    assert res1.classical_signature == -6
+    check_3 = res1.primary_checks[0]
+    assert check_3.isotropic_lines_examined == 4
+    assert check_3.violating_lines == 4
+    assert check_3.sample_witness.bound == 7
+    assert check_3.sample_witness.left_hand_side == 11
+
+    # Mixed-prime global aggregation: prime 3 certifies even though prime 5 is inconclusive.
+    mixed = trefoil + GeneralizedAlgebraicKnot.torus_knot(2, 5) - GeneralizedAlgebraicKnot.torus_knot(2, 5)
+    mixed_res = mixed.gilmer_genus_obstruction(0)
+    assert mixed_res.certified
+    assert mixed_res.lower_bound == 1
+    assert mixed_res.successful_primes == (3,)
+
+    # Invalid knot must not clobber an existing log file.
+    log_path = tmp_path / "existing.log"
+    log_path.write_text("PRESERVE ME\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="prime"):
+        GeneralizedAlgebraicKnot.torus_knot(2, 9).gilmer_genus_obstruction(0, log_path=log_path)
+    assert log_path.read_text(encoding="utf-8") == "PRESERVE ME\n"
+
+
+def test_linking_form_rank4_cross_pairings_and_eager_prime_errors():
+    """Verify off-diagonal metabolizer pairings and eager prime validation."""
+    form4 = PrimeDiagonalLinkingForm([5, 5, 5, 5], [1, -1, 1, -1])
+    assert form4.is_metabolizer([[1, 1, 0, 0], [0, 0, 1, 1]])
+    # Two isotropic vectors that fail mutual orthogonality are not a metabolizer:
+    assert not form4.is_metabolizer([[1, 1, 0, 0], [1, 4, 0, 0]])
+    # Odd rank cannot have a metabolizer:
+    assert not PrimeDiagonalLinkingForm([5], [1]).is_metabolizer([[0]])
+
+    with pytest.raises(ValueError, match="prime"):
+        form4.primary_indices(4)
+    with pytest.raises(ValueError, match="does not occur"):
+        form4.projective_isotropic_elements(7)
