@@ -185,22 +185,30 @@ def yanagida_involution(value):
 
     ``value`` must belong to a univariate rational-function field whose
     coefficient field supports complex conjugation, as cyclotomic fields do.
-    Numerator and denominator polynomials are expanded coefficient by
-    coefficient so the substitution ``t -> t^-1`` never relies on symbolic
-    expressions or numerical approximations.
+    Numerator and denominator coefficient lists are reversed and conjugated in
+    ``O(d)`` time without symbolic expressions or numerical approximations.
     """
-    function_field = value.parent()
+    function_field = value.parent() if hasattr(value, "parent") else None
+    if (
+        function_field is None
+        or not hasattr(value, "numerator")
+        or not hasattr(value, "denominator")
+        or not hasattr(function_field, "ring")
+    ):
+        raise TypeError(
+            "value must belong to a univariate rational-function field."
+        )
+    if value.is_zero():
+        return function_field.zero()
+
+    poly_ring = function_field.ring()
     t = function_field.gen()
-
-    def transform_polynomial(polynomial):
-        transformed = function_field.zero()
-        for exponent, coefficient in enumerate(polynomial.list()):
-            transformed += coefficient.conjugate() * t ** (-exponent)
-        return transformed
-
-    return (
-        transform_polynomial(value.numerator())
-        / transform_polynomial(value.denominator())
+    num = value.numerator()
+    den = value.denominator()
+    rev_num = poly_ring([c.conjugate() for c in reversed(num.list())])
+    rev_den = poly_ring([c.conjugate() for c in reversed(den.list())])
+    return (function_field(rev_num) / function_field(rev_den)) * (
+        t ** (den.degree() - num.degree())
     )
 
 
@@ -216,8 +224,18 @@ def yanagida_adjoint(matrix_value):
     return _immutable(result)
 
 
+def _validated_exact_root(root):
+    """Reject inexact floating-point or non-scalar root values."""
+    if isinstance(root, (bool, float, complex, str)) or root is None:
+        raise TypeError("root must be an exact number.")
+    if hasattr(root, "parent") and not root.parent().is_exact():
+        raise TypeError("root must belong to an exact ring or field.")
+    return root
+
+
 def _polynomial_order_at_root(polynomial, root):
     """Return the multiplicity of ``root`` in a nonzero polynomial."""
+    _validated_exact_root(root)
     if polynomial.is_zero():
         return Infinity
 
@@ -240,6 +258,9 @@ def local_valuation(value, root):
     exactly when it is zero.  The zero rational function has valuation
     ``+Infinity``.
     """
+    if not hasattr(value, "numerator") or not hasattr(value, "denominator"):
+        raise TypeError("value must be a rational function.")
+    _validated_exact_root(root)
     if value.is_zero():
         return Infinity
     return (
@@ -402,6 +423,22 @@ class YanagidaLocalPairing:
     matrix: object = field(repr=False)
     order: object = field(repr=False)
     symmetric_order: object = field(repr=False)
+
+    def __post_init__(self):
+        a = _validated_integer(self.a, "a")
+        if a <= 0:
+            raise ValueError("a must be a positive integer.")
+        for name in ("presentation", "matrix"):
+            mat = getattr(self, name)
+            if not hasattr(mat, "nrows") or not hasattr(mat, "ncols"):
+                raise TypeError(f"{name} must be a matrix.")
+            if mat.nrows() != mat.ncols():
+                raise ValueError(f"{name} must be a square matrix.")
+        if self.presentation.nrows() != self.matrix.nrows():
+            raise ValueError("presentation and matrix must have the same size.")
+        object.__setattr__(self, "a", a)
+        object.__setattr__(self, "presentation", _immutable(self.presentation))
+        object.__setattr__(self, "matrix", _immutable(self.matrix))
 
 
 @dataclass(frozen=True)
