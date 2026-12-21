@@ -695,7 +695,7 @@ def test_algebraic_concordance_validation_and_edge_cases():
             parity_stage_completed=False,
             tested_cyclotomic_indices=(Integer(6),),
         )
-    with pytest.raises(TypeError, match="integer"):
+    with pytest.raises(ValueError, match="Infinity"):
         AlgebraicConcordanceResult(
             is_algebraically_slice=False,
             algebraic_order=float("inf"),

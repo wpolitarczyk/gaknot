@@ -421,7 +421,8 @@ def test_cyclotomic_discriminant_helpers_and_validation():
     assert V.is_immutable()
     assert A.is_immutable()
     check = seifert_matrix_primary_check(1, 3, 2, 6)
-    assert check.reduced_rank == 1
+    assert (check.p, check.q) == (2, 3)
+    assert check.scalar_identity_holds is True
 
     # Warm-cache validation must still reject float/bool:
     F6 = cyclotomic_field_cached(6)

@@ -443,7 +443,7 @@ def test_torus_blanchfield_validation_and_edge_cases():
     block_32 = cabled_torus_blanchfield_block(2, 3, 2)
     assert (block_32.p, block_32.q) == (2, 3)
 
-    with pytest.raises(ValueError, match="> 1"):
+    with pytest.raises(ValueError, match="greater than one"):
         yanagida_torus_blanchfield(1, 3)
     with pytest.raises(ValueError, match=">= 1"):
         cabled_torus_blanchfield_block(0, 2, 3)
