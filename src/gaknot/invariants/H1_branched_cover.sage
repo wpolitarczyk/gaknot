@@ -74,7 +74,7 @@ class BranchedCoverHomology:
         if cover_degree < 2:
             raise ValueError(f'The cover degree must be at least two. Got N = {cover_degree}.')
         
-        self._cover_degree = cover_degree
+        self._cover_degree = Integer(cover_degree)
 
         if not isinstance(knot, GeneralizedAlgebraicKnot):
             raise TypeError(f'The knot argument must be of type GeneralizedAlgebraicKnot. Got {type(knot)}.')
@@ -93,6 +93,17 @@ class BranchedCoverHomology:
         # Each entry of ``layers`` has the schema documented by
         # ``_from_iterated_torus_knot`` below.
         if decomposition is not None:
+            if not isinstance(decomposition, list) or len(decomposition) != len(knot):
+                raise ValueError(
+                    "decomposition must be a list with one entry per knot summand."
+                )
+            for idx, comp in enumerate(decomposition):
+                if not isinstance(comp, dict) or not {
+                    'index', 'sign', 'description', 'layers'
+                }.issubset(comp.keys()):
+                    raise ValueError(
+                        f"Invalid decomposition schema at component {idx}."
+                    )
             # In particular, addition must not make the result share nested
             # ``layers`` or ``base_factors`` lists with either operand.
             self._decomposition = deepcopy(decomposition)
@@ -136,53 +147,18 @@ class BranchedCoverHomology:
     def _from_torus_knot(p, q, N):
         """Return raw Smith factors for the ``N``-fold cover of ``T(p,q)``.
 
-        Let ``Delta`` be the monic Alexander polynomial of the torus knot and
-        let ``C`` be its companion matrix.  The standard companion-matrix
-        presentation for the branched-cover homology is ``C^N - I``.  Smith
-        normal form over ``ZZ`` then describes its cokernel: a nonunit diagonal
-        entry gives a finite cyclic factor, a zero gives a free factor, and a
-        unit gives no contribution.
-
-        This helper deliberately returns the unit entries as well.  Removing
-        them is a structural concern handled when the satellite layer is
-        created, ensuring a single cleanup rule for ordinary and iterated
-        torus knots.
+        Delegates to :func:`torus_cover_smith_data` so the companion-matrix
+        presentation ``C^(N mod pq) - I`` (identifying ``1`` with
+        ``q_Q(mu_Q^(-p) eta)``) is shared with character-orbit calculations.
+        Unit entries (``1``) are retained here and filtered at layer creation.
         """
-        from gaknot.utils.utility import alexander_polynomial_torus_knot
-
-        # The one-fold branched cover is the original three-sphere and has
-        # trivial first homology.  Recursive satellite calculations can reach
-        # this case even though the public constructor requires N >= 2.
         if N == 1:
             return []
-            
-        Delta = alexander_polynomial_torus_knot(p, q)
-        d = Delta.degree()
-        coeffs = Delta.list()
-        
-        # In the power basis, multiplication by a root of the monic polynomial
-        # Delta is represented by its companion matrix.  The subdiagonal shifts
-        # basis vectors; the last column encodes the relation Delta(C) = 0.
-        C = matrix(ZZ, d, d)
-        for i in range(d - 1):
-            C[i + 1, i] = 1
-        for i in range(d):
-            C[i, d - 1] = -coeffs[i]
-            
-        # Every root of the torus-knot Alexander polynomial is a pq-th root of
-        # unity.  Hence C^pq = I and only N modulo pq affects C^N - I.  Reducing
-        # the exponent avoids needlessly expensive large matrix powers.
-        N_mod = N % (p * q)
-        I = matrix.identity(ZZ, d)
-        M = (C**N_mod) - I
-        
-        # The diagonal of the Smith form presents coker(M).  Sage records free
-        # summands as zeros on that diagonal.
-        D = M.smith_form()[0]
-        # Keep 1s here; filtering happens at the layer-construction level.
-        invariant_factors = [D[i, i] for i in range(d)]
-        
-        return invariant_factors
+
+        from gaknot.invariants.torus_character import torus_cover_smith_data
+
+        _, diagonal, _, _ = torus_cover_smith_data(p, q, N)
+        return [diagonal[i, i] for i in range(diagonal.nrows())]
 
     @classmethod
     def _from_iterated_torus_knot(cls, cable_sequence, N):
@@ -481,7 +457,7 @@ class BranchedCoverHomologyElement:
             ValueError: If the number or nesting of coordinates does not match
                 the parent group's structural decomposition.
         """
-        if type(homology).__name__ != 'BranchedCoverHomology':
+        if not isinstance(homology, BranchedCoverHomology):
             raise TypeError(f"Expected a BranchedCoverHomology object, got {type(homology)}.")
             
         self._homology = homology
@@ -491,7 +467,7 @@ class BranchedCoverHomologyElement:
         
         # A scalar is convenient and unambiguous only for a one-generator
         # group.  It must not be silently broadcast over several generators.
-        if isinstance(values, (int, Integer)):
+        if not isinstance(values, bool) and isinstance(values, (int, Integer)):
              if len(factors) == 1:
                  flat_values = [values]
              else:
@@ -511,6 +487,10 @@ class BranchedCoverHomologyElement:
         # the flat path and provides a single invariant before normalization.
         if len(flat_values) != len(factors):
             raise ValueError(f"Value mismatch: Homology has {len(factors)} generators, but {len(flat_values)} values were provided.")
+
+        for idx, v in enumerate(flat_values):
+            if isinstance(v, bool) or not isinstance(v, (int, Integer)):
+                raise TypeError(f"Coordinate at index {idx} must be an integer. Got {type(v)}.")
             
         # Finite coordinates use canonical nonnegative residues.  A zero factor
         # denotes Z, so its coordinate is converted to ``Integer`` but left
@@ -526,13 +506,14 @@ class BranchedCoverHomologyElement:
         Smith factors.  They must still occupy their layer position so that
         the nesting remains aligned with the knot decomposition.
         """
-        # ``decomposition`` is a defensive snapshot.  Only its shape and layer
-        # metadata are inspected; the homology object is never mutated.
-        if len(nested_values) != len(homology.decomposition):
-            raise ValueError(f"Summand count mismatch: Expected {len(homology.decomposition)}, got {len(nested_values)}.")
+        decomposition = homology.decomposition
+        if len(nested_values) != len(decomposition):
+            raise ValueError(f"Summand count mismatch: Expected {len(decomposition)}, got {len(nested_values)}.")
             
         flat = []
-        for c_idx, (comp_data, comp_values) in enumerate(zip(homology.decomposition, nested_values)):
+        for c_idx, (comp_data, comp_values) in enumerate(zip(decomposition, nested_values)):
+            if not isinstance(comp_values, (list, tuple)):
+                raise TypeError(f"Summand {c_idx} values must be a list or tuple. Got {type(comp_values)}.")
             layers = comp_data['layers']
             # Even a layer contributing no generators requires an explicit
             # empty list, making missing layers distinguishable from zero data.
@@ -540,6 +521,10 @@ class BranchedCoverHomologyElement:
                 raise ValueError(f"Layer count mismatch in Summand {c_idx}: Expected {len(layers)}, got {len(comp_values)}.")
                 
             for l_idx, (layer, layer_values) in enumerate(zip(layers, comp_values)):
+                if not isinstance(layer_values, (list, tuple)):
+                    raise TypeError(
+                        f"Layer values at Summand {c_idx}, Layer {l_idx} must be a list or tuple. Got {type(layer_values)}."
+                    )
                 multiplicity = layer['multiplicity']
                 base_factors = layer['base_factors']
                 # Repeated copies are flattened consecutively within the layer,
@@ -627,7 +612,7 @@ class BranchedCoverHomologyElement:
 
     def __mul__(self, scalar):
         """Multiply every coordinate by a Python or Sage integer."""
-        if not isinstance(scalar, (int, Integer)):
+        if isinstance(scalar, bool) or not isinstance(scalar, (int, Integer)):
             raise TypeError("Scalar multiplication only supported for integers.")
         # Normalization is intentionally centralized in the constructor rather
         # than duplicated for left and right scalar multiplication.
@@ -647,8 +632,12 @@ class BranchedCoverHomologyElement:
         identified without an explicit isomorphism between their parents.
         """
         if not isinstance(other, BranchedCoverHomologyElement):
-            return False
+            return NotImplemented
         return self._homology == other._homology and self._values == other._values
+
+    def __hash__(self):
+        """Return a hash consistent with parent identity and normalized coordinates."""
+        return hash((self._homology, tuple(self._values)))
 
     def __repr__(self):
         """Return an unambiguous representation including the parent group."""

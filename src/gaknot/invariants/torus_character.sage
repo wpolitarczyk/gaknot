@@ -1,5 +1,3 @@
-#!/usr/bin/env sage -python
-
 r"""Character orbits for the ``p``-fold cover of a torus knot ``T(p,q)``.
 
 Several formulas used by :mod:`gaknot` encode a character on
@@ -33,8 +31,9 @@ these exact ``Q/Z`` values over the cycles of the meridian.
 """
 
 from dataclasses import dataclass
+from fractions import Fraction
 
-from sage.all import Integer, QQ, ZZ, gcd, matrix
+from sage.all import Integer, QQ, Rational, ZZ, gcd, matrix
 
 from gaknot.utils.utility import alexander_polynomial_torus_knot
 from gaknot.utils.utility import mod_one
@@ -50,23 +49,28 @@ def _validated_torus_parameter(value, name):
     return value
 
 
+def _validated_exact_rational(value, name):
+    r"""Return ``QQ(value)`` for exact Python/Sage rational inputs.
+
+    Accepts ``int``, ``fractions.Fraction``, Sage ``Integer``, and Sage
+    ``Rational`` (explicitly rejecting ``bool``, ``float``, ``RR``, ``RDF``,
+    ``str``, etc. so inexact numbers are never silently rationalized).
+    """
+    if isinstance(value, bool) or not isinstance(
+        value, (int, Integer, Rational, Fraction)
+    ):
+        raise TypeError(f"{name} must be an exact rational number.")
+    return QQ(value)
+
+
 def _validated_character_value(value, q, name):
     r"""Normalize one exact ``q``-torsion character value to ``[0,1)``."""
-    # Accept Python and Sage exact numbers, but deliberately reject floating
-    # point input.  Turning a binary float into a large exact rational would
-    # obscure whether a purported root of unity is really exact.
-    if isinstance(value, (bool, float, complex, str)) or value is None:
-        raise TypeError(f"{name} must be an exact rational number.")
-    try:
-        value = QQ(value)
-    except (TypeError, ValueError):
-        raise TypeError(f"{name} must be an exact rational number.") from None
-
+    value = _validated_exact_rational(value, name)
     if not (q * value).is_integer():
         raise ValueError(
             f"{name} must define a q-torsion element of Q/Z."
         )
-    return value - value.floor()
+    return QQ(mod_one(value))
 
 
 def _validated_cover_degree(value):
@@ -101,12 +105,7 @@ def _validated_smith_character_value(value, modulus, name):
     :class:`Character` models only a character on the torsion subgroup.
     """
 
-    if isinstance(value, (bool, float, complex, str)) or value is None:
-        raise TypeError(f"{name} must be an exact rational number.")
-    try:
-        value = QQ(value)
-    except (TypeError, ValueError):
-        raise TypeError(f"{name} must be an exact rational number.") from None
+    value = _validated_exact_rational(value, name)
 
     if modulus == 0:
         if value != 0:
@@ -122,14 +121,40 @@ def _validated_smith_character_value(value, modulus, name):
 
 def _validated_phase_argument(value, name):
     """Return an exact representative in ``[0,1)`` for a value in ``Q/Z``."""
-
-    if isinstance(value, (bool, float, complex, str)) or value is None:
-        raise TypeError(f"{name} must be an exact rational number.")
-    try:
-        value = QQ(value)
-    except (TypeError, ValueError):
-        raise TypeError(f"{name} must be an exact rational number.") from None
+    value = _validated_exact_rational(value, name)
     return QQ(mod_one(value))
+
+
+def torus_cover_smith_data(p, q, cover_degree):
+    """Return ``(companion, diagonal, left_change, factor_rows)`` for ``T(p,q)``.
+
+    Uses the companion-matrix presentation ``C^(N mod pq) - I`` of
+    ``H_1(Sigma_N(T(p,q)); Z)``, where ``1`` in ``Z[t]/(Delta_{p,q}(t))`` is
+    identified with ``q_Q(mu_Q^(-p) eta)``.  ``factor_rows`` lists
+    ``(factor, row_index)`` for nontrivial diagonal entries (``factor != 1``)
+    sorted with free factors ``0`` first, matching
+    :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+    """
+    delta = alexander_polynomial_torus_knot(p, q)
+    degree = delta.degree()
+    coefficients = delta.list()
+    companion = matrix(ZZ, degree, degree)
+    for row in range(degree - 1):
+        companion[row + 1, row] = 1
+    for row in range(degree):
+        companion[row, degree - 1] = -coefficients[row]
+
+    # Every root of Delta_{p,q} is a (p*q)-th root of unity, so C^(p*q) = I.
+    n_mod = Integer(cover_degree) % (Integer(p) * Integer(q))
+    presentation = companion ** n_mod - matrix.identity(ZZ, degree)
+    diagonal, left_change, _ = presentation.smith_form()
+    factor_rows = [
+        (diagonal[index, index], index)
+        for index in range(degree)
+        if diagonal[index, index] != 1
+    ]
+    factor_rows.sort(key=lambda entry: entry[0])
+    return companion, diagonal, left_change, tuple(factor_rows)
 
 
 @dataclass(frozen=True)
@@ -410,31 +435,10 @@ def torus_character_orbit(p, q, generator_values):
         for index, value in enumerate(generator_values)
     )
 
-    # In the power basis of ZZ[t]/(Delta), multiplication by t is represented
-    # by this companion matrix.  Its final column is the monic relation
-    # t^d = -sum_{i<d} Delta_i*t^i.
-    delta = alexander_polynomial_torus_knot(p, q)
-    degree = delta.degree()
-    coefficients = delta.list()
-    companion = matrix(ZZ, degree, degree)
-    for row in range(degree - 1):
-        companion[row + 1, row] = 1
-    for row in range(degree):
-        companion[row, degree - 1] = -coefficients[row]
-
-    # The cover relation is t^p=1.  Smith form diagonalizes its presentation,
-    # while the left transformation U expresses an Alexander-module vector in
-    # the same generator order used by BranchedCoverHomology and Character.
-    presentation = companion ** p - matrix.identity(ZZ, degree)
-    diagonal, left_change, _ = presentation.smith_form()
-    nontrivial_indices = [
-        index
-        for index, factor in enumerate(diagonal.diagonal())
-        if factor != 1
-    ]
-    nontrivial_factors = tuple(
-        diagonal[index, index] for index in nontrivial_indices
-    )
+    companion, diagonal, left_change, factor_rows = torus_cover_smith_data(p, q, p)
+    degree = companion.nrows()
+    nontrivial_indices = [index for _, index in factor_rows]
+    nontrivial_factors = tuple(factor for factor, _ in factor_rows)
 
     # This identity is special to the p-fold cover of T(p,q).  Checking it here
     # protects the coordinate conversion: if a later convention change alters
@@ -540,35 +544,10 @@ def torus_pattern_phase_orbit(
     if not isinstance(generator_values, (tuple, list)):
         raise TypeError("generator_values must be a tuple or list.")
 
-    # This is the same companion presentation used in the branched-homology
-    # implementation.  Sharing it is essential: the phase evaluation must not
-    # quietly choose a different Alexander-module generator or Smith basis.
-    delta = alexander_polynomial_torus_knot(p, q)
-    degree = delta.degree()
-    coefficients = delta.list()
-    companion = matrix(ZZ, degree, degree)
-    for row in range(degree - 1):
-        companion[row + 1, row] = 1
-    for row in range(degree):
-        companion[row, degree - 1] = -coefficients[row]
-
-    presentation = (
-        companion ** cover_degree - matrix.identity(ZZ, degree)
+    companion, _, left_change, factor_rows = torus_cover_smith_data(
+        p, q, cover_degree
     )
-    diagonal, left_change, _ = presentation.smith_form()
-
-    # BranchedCoverHomology removes unit factors and sorts the remaining
-    # factors inside a layer.  Smith form already has a canonical order in the
-    # finite cases most often used here, but free factors are diagonal zeros
-    # and the explicit sorting moves them to the front.  Carry the original
-    # row index along with each factor so character coordinates and the left
-    # Smith transformation remain aligned even in that case.
-    factor_rows = [
-        (diagonal[index, index], index)
-        for index in range(degree)
-        if diagonal[index, index] != 1
-    ]
-    factor_rows.sort(key=lambda entry: entry[0])
+    degree = companion.nrows()
     smith_factors = tuple(factor for factor, _ in factor_rows)
     smith_row_indices = tuple(index for _, index in factor_rows)
 
@@ -591,7 +570,8 @@ def torus_pattern_phase_orbit(
     orbit_vector = matrix(ZZ, degree, 1)
     orbit_vector[0, 0] = 1
 
-    for _ in range(int(orbit_length)):
+    n_steps = int(orbit_length)
+    for step in range(n_steps):
         all_smith_coordinates = left_change * orbit_vector
         public_coordinates = tuple(
             Integer(all_smith_coordinates[row_index, 0])
@@ -608,7 +588,8 @@ def torus_pattern_phase_orbit(
             ),
             QQ(0),
         ))))
-        orbit_vector = companion * orbit_vector
+        if step + 1 < n_steps:
+            orbit_vector = companion * orbit_vector
 
     return TorusPatternPhaseOrbit(
         p=p,
