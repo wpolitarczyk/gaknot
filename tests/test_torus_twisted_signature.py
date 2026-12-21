@@ -571,7 +571,7 @@ def test_signature_jump_and_profile_validation():
     """Validate YanagidaSignatureJump and YanagidaSignatureProfile consistency checks."""
     data = YanagidaTorusData(2, 5, (1, 4))
     prof = yanagida_signature_profile(data)
-    j1 = prof.jump_result_at(1)
+    j1 = prof.generic_jumps[0]
 
     with pytest.raises(ValueError, match="0 < a < data.n"):
         YanagidaSignatureJump(data, 0, data.zeta ** 0, QQ(0), j1.quotient_basis, j1.residue_form, j1.inertia)

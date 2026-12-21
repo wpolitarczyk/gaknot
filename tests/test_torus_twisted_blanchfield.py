@@ -514,7 +514,7 @@ def test_bezout_m_gt_n_even_m4_and_exact_guards():
     from sage.all import RR
 
     assert canonical_bezout_coefficients(3, 2) == (-1, 2)
-    assert canonical_bezout_coefficients(5, 4) == (-1, 4)
+    assert canonical_bezout_coefficients(5, 4) == (-3, 4)
     assert canonical_bezout_coefficients(7, 5) == (-2, 3)
 
     # Even m = 4 and composite n = 9:
