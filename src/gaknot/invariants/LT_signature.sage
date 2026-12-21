@@ -21,12 +21,11 @@ locations exact is essential: two mathematically equal jumps must become the
 same ``Counter`` key so that cancellation works reliably.
 """
 
-import math
 from collections import Counter
 
 from gaknot.invariants.signature import SignatureFunction
 
-from sage.all import Integer, inverse_mod, floor
+from sage.all import Integer, gcd, inverse_mod
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +55,7 @@ def _validate_torus_knot_parameters(p, q):
 
     # Coprimality makes T(p, q) a knot rather than a multi-component torus link.
     # It also guarantees that the modular inverse used below exists.
-    if math.gcd(p, q) != 1:
+    if gcd(p, q) != 1:
         raise ValueError('Parameters p and q must be relatively prime.')
 
 
@@ -79,18 +78,17 @@ def _torus_knot_signature_counter(p, q):
             continue
 
         # Choose the unique representative 0 <= a < q in i = a*p + b*q.
+        # Since 1 <= i < p*q and p, q do not divide i, we have a*p + b*q = i
+        # with 1 <= a < q and -(p - 1) <= b <= p - 1, b != 0.  Hence
+        # floor(a/q + b/p) = floor(i/(p*q)) = 0, and floor(b/p) is -1 for b < 0
+        # and 0 for b > 0.
         a_val = (i * p_inv_q) % q
         b_val = (i - a_val * p) // q
 
-        # The usual lattice-point formula contains floor(a/q), but that term
-        # is zero for the chosen representative.  The parity of the remaining
-        # floors determines whether the jump weight is +1 or -1.
-        exponent = floor(b_val / p) + floor(a_val / q + b_val / p)
-
         # Integer(i)/(p*q) is a Sage rational, not a floating-point number.
         # Exact keys are necessary when several summands contribute at the
-        # same jump location.
-        counter[Integer(i) / (p * q)] = (-1) ** exponent
+        # same jump location, and Integer(+-1) avoids QQ(-1) from (-1)**(-1).
+        counter[Integer(i) / (p * q)] = Integer(1) if b_val > 0 else Integer(-1)
 
     return counter
 
@@ -160,9 +158,11 @@ def _validate_generalized_algebraic_knot_description(desc):
             )
 
         sign, knot_desc = element
-        # Exclude booleans explicitly because True == 1 and False == 0.
-        # The sign records whether the summand is added or concordance-inverted.
-        if isinstance(sign, bool) or sign not in (1, -1):
+        # Exclude booleans and non-integers explicitly because True == 1,
+        # 1.0 == 1, and QQ(1) == 1 in Python/Sage.
+        if isinstance(sign, bool) or not isinstance(sign, (int, Integer)):
+            raise TypeError(f'Sign at index {i} must be an integer (1 or -1).')
+        if sign not in (1, -1):
             raise ValueError(f'Sign at index {i} must be 1 or -1.')
 
         try:
@@ -204,8 +204,17 @@ def reparametrize(sig_func, p):
     A jump at ``x`` has one preimage in every interval ``[k/p, (k+1)/p)``.
     Thus its preimages are ``(x+k)/p`` for ``k = 0, ..., p-1`` and all retain
     the original jump weight.  This is the reparametrization appearing in the
-    cable-signature formula.
+    cable-signature formula (with ``p`` the longitudinal winding number;
+    periodicity assumes ``sig_func.total_sign_jump() == 0``).
     """
+    if not isinstance(sig_func, SignatureFunction):
+        raise TypeError('sig_func must be a SignatureFunction.')
+    if isinstance(p, bool) or not isinstance(p, (int, Integer)):
+        raise TypeError('p must be an integer.')
+    p_int = Integer(p)
+    if p_int < 1:
+        raise ValueError('p must be >= 1.')
+
     # Read the sparse jump representation directly; sampling function values
     # would lose the exact discontinuity information.
     old_counter = sig_func.jumps_counter
@@ -214,8 +223,8 @@ def reparametrize(sig_func, p):
     for x, jump_val in old_counter.items():
         # Multiplication of the argument by p wraps around the unit interval p
         # times, so each old jump gives rise to p new jumps.
-        for k in range(p):
-            new_x = (x + k) / p
+        for k in range(p_int):
+            new_x = (x + k) / p_int
             # Use += because different contributions may meet and cancel at an
             # identical exact rational location.
             new_counter[new_x] += jump_val
@@ -223,26 +232,11 @@ def reparametrize(sig_func, p):
     return SignatureFunction(counter=new_counter)
 
 
-def LT_signature_iterated_torus_knot_counter(desc):
-    r"""Return the combined jump counter of an iterated torus knot.
-
-    If ``desc = [(p_1,q_1), ..., (p_n,q_n)]``, the first pair is the innermost
-    torus knot and later pairs are successive cables.  The cable formula is
-
-    ``sigma_{K_{p,q}}(theta) = sigma_K(p*theta) + sigma_{T(p,q)}(theta)``.
-
-    Consequently the component at index ``i`` is reparametrized by the product
-    of the ``p`` parameters belonging to all outer layers ``j > i``.  Returning
-    a ``Counter`` lets generalized connected sums combine sparse jumps without
-    repeatedly constructing temporary ``SignatureFunction`` objects.
-    """
-    # Validate the entire input first.  No partial counter is returned if a
-    # later layer is malformed.
-    _validate_iterated_torus_knot_description(desc)
-
+def _iterated_torus_knot_signature_counter(desc):
+    """Compute the combined jump counter for an already-validated iterated knot."""
     total_counter = Counter()
     # This is the product of p-values in the outer layers already processed.
-    current_p_prod = 1
+    current_p_prod = Integer(1)
 
     # Work from the outermost cable back toward the innermost torus knot so the
     # required winding-number product is available incrementally.
@@ -266,7 +260,28 @@ def LT_signature_iterated_torus_knot_counter(desc):
         # winding number accumulated from still farther outside.
         current_p_prod *= p
 
-    return total_counter
+    return Counter({k: v for k, v in total_counter.items() if v != 0})
+
+
+def LT_signature_iterated_torus_knot_counter(desc):
+    r"""Return the combined jump counter of an iterated torus knot.
+
+    If ``desc = [(p_1,q_1), ..., (p_n,q_n)]``, the first pair is the innermost
+    torus knot and later pairs are successive cables (with ``p`` the
+    longitudinal winding number).  The cable formula is
+
+    ``sigma_{K_{p,q}}(theta) = sigma_K(p*theta) + sigma_{T(p,q)}(theta)``.
+
+    Consequently the component at index ``i`` is reparametrized by the product
+    of the ``p`` parameters belonging to all outer layers ``j > i``.  Returning
+    a ``Counter`` (with zero cancellations pruned) lets generalized connected
+    sums combine sparse jumps without repeatedly constructing temporary
+    ``SignatureFunction`` objects.
+    """
+    # Validate the entire input first.  No partial counter is returned if a
+    # later layer is malformed.
+    _validate_iterated_torus_knot_description(desc)
+    return _iterated_torus_knot_signature_counter(desc)
 
 
 def LT_signature_iterated_torus_knot(desc):
@@ -299,7 +314,7 @@ def LT_signature_generalized_algebraic_knot(desc):
     for sign, knot_desc in desc:
         # Obtain sparse component data directly rather than constructing and
         # immediately unpacking an intermediate SignatureFunction.
-        component_counter = LT_signature_iterated_torus_knot_counter(knot_desc)
+        component_counter = _iterated_torus_knot_signature_counter(knot_desc)
 
         if sign == 1:
             # Counter.update performs coefficient-wise addition.
