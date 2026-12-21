@@ -14,14 +14,16 @@ point to one of its neighboring constant intervals.
 """
 
 import pytest
-from sage.all import QQ
+from sage.all import Integer, QQ, Rational
 
 from gaknot.invariants.LT_signature import (
     LT_signature_torus_knot,
     LT_signature_iterated_torus_knot,
+    LT_signature_iterated_torus_knot_counter,
     LT_signature_generalized_algebraic_knot,
     reparametrize,
 )
+from gaknot.invariants.signature import SignatureFunction
 
 
 def _iterated_description_id(desc):
@@ -240,9 +242,12 @@ def test_lt_signature_iterated_torus_knot_accepts_tuple_description():
     ("not a sequence", TypeError, "list or tuple"),
     ([], ValueError, "at least one summand"),
     ([(1,)], ValueError, "must be a pair"),
-    # Only the integers +1 and -1 encode the two allowed orientations.
+    # Only the integer signs +1 and -1 encode the two allowed orientations.
     ([(0, [(2, 3)])], ValueError, "Sign at index 0"),
-    ([(True, [(2, 3)])], ValueError, "Sign at index 0"),
+    ([(True, [(2, 3)])], TypeError, "Sign at index 0"),
+    ([(1.0, [(2, 3)])], TypeError, "Sign at index 0"),
+    ([(QQ(1), [(2, 3)])], TypeError, "Sign at index 0"),
+    ([(1, [(2, 3)]), (2, [(2, 5)])], ValueError, "Sign at index 1"),
     # Nested failures must preserve both error type and summand context.
     ([(1, [])], ValueError, "index 0.*at least one cabling pair"),
     ([(1, "not a sequence")], TypeError, "index 0.*list or tuple"),
@@ -274,12 +279,14 @@ def test_lt_signature_generalized_algebraic_knot_accepts_tuple_description():
 
 
 # The table includes exact cancellation, nonzero sums, multi-layer summands,
-# and a known algebraically slice combination.  ``expected_zero`` records the
-# independent high-level property in addition to exact additivity below.
+# and the level-30 signature-cancelling relation R30 (order 2 in AC, so its
+# Levine--Tristram signature vanishes identically even though it is not
+# algebraically slice).  ``expected_zero`` records the independent high-level
+# property in addition to exact additivity below.
 @pytest.mark.parametrize("desc, expected_zero", [
     # A knot summed with its inverse cancels coefficient by coefficient.
     ([(1, [(2, 5)]), (-1, [(2, 5)])], True),
-    # A nontrivial known algebraically slice combination; cancellation is spread
+    # The nontrivial signature-cancelling relation R30; cancellation is spread
     # across four different iterated/torus summands rather than identical pairs.
     ([
         (1, [(2, 3), (5, 2)]),
@@ -315,3 +322,60 @@ def test_lt_signature_generalized_algebraic_knot_parametric(desc, expected_zero)
     # This secondary assertion makes the intended cancellation behavior visible
     # in the test data and gives failures a direct algebraic interpretation.
     assert sig.is_zero_everywhere() == expected_zero
+
+
+def test_torus_knot_jump_types_count_and_antisymmetry():
+    """Torus-knot jumps are exact Rationals/Integers with (p-1)(q-1) antisymmetric weights."""
+    for p, q in ((2, 3), (2, 5), (3, 4)):
+        sig = LT_signature_torus_knot(p, q)
+        jumps = sig.jumps_counter
+        assert len(jumps) == (p - 1) * (q - 1)
+        for k, v in jumps.items():
+            assert isinstance(k, Rational)
+            assert isinstance(v, Integer)
+            assert v in (1, -1)
+            assert jumps[1 - k] == -v
+
+
+def test_reparametrize_direct_and_validation():
+    """reparametrize preserves exact Rational keys and validates arguments."""
+    trefoil = LT_signature_torus_knot(2, 3)
+    assert reparametrize(trefoil, 1) == trefoil
+    assert reparametrize(trefoil, 2) == trefoil.double_cover()
+
+    # Even with a plain-int 0 key and plain-int p, keys stay exact Rationals.
+    zero_jump = SignatureFunction(values=[(0, 1)])
+    rep = reparametrize(zero_jump, 3)
+    assert all(isinstance(k, Rational) for k in rep.jumps_counter)
+    assert set(rep.jumps_counter.keys()) == {QQ(0), QQ(1) / 3, QQ(2) / 3}
+
+    with pytest.raises(TypeError, match="SignatureFunction"):
+        reparametrize("not a sig", 2)
+    for bad_p in (True, 1.5, "2"):
+        with pytest.raises(TypeError, match="integer"):
+            reparametrize(trefoil, bad_p)
+    for non_pos_p in (0, -2):
+        with pytest.raises(ValueError, match=">= 1"):
+            reparametrize(trefoil, non_pos_p)
+
+
+def test_iterated_cable_independent_values_and_counter():
+    """Check hard-coded cabled signature values (independent of reparametrize)."""
+    # [(2,3), (3,2)]: inner T(2,3) evaluated at 3*(1/2)=3/2==1/2 gives -2;
+    # outer T(3,2) at 1/2 gives -2; total = -4.
+    sig_32 = LT_signature_iterated_torus_knot([(2, 3), (3, 2)])
+    assert sig_32(QQ(1) / 2) == -4
+
+    # [(2,3), (2,3)]: inner T(2,3) evaluated at 2*(1/2)=1==0 gives 0;
+    # outer T(2,3) at 1/2 gives -2; total = -2.
+    sig_23 = LT_signature_iterated_torus_knot([(2, 3), (2, 3)])
+    assert sig_23(QQ(1) / 2) == -2
+
+    # Non-commutativity of cabling layers:
+    assert LT_signature_iterated_torus_knot([(2, 3), (2, 5)]) != (
+        LT_signature_iterated_torus_knot([(2, 5), (2, 3)])
+    )
+
+    # Raw counter prunes cancellations and matches single-layer torus knot:
+    counter = LT_signature_iterated_torus_knot_counter([(Integer(2), Integer(3))])
+    assert counter == LT_signature_torus_knot(2, 3).jumps_counter

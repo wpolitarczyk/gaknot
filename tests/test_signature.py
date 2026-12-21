@@ -491,3 +491,51 @@ def test_generalized_knot_signature_dispatches_exact_signed_sum():
     assert signature == expected
     # Make the nonzero nature of the chosen fixture explicit in failure output.
     assert not signature.is_zero_everywhere()
+
+
+def test_signature_function_validation_and_dunders():
+    """Constructor, equality, hashing, arithmetic, and boundary cases behave cleanly."""
+    with pytest.raises(ValueError, match="not both"):
+        SignatureFunction(values=[(QQ(1) / 4, 1)], counter={QQ(1) / 4: 1})
+    with pytest.raises(ValueError, match=r"\[0, 1\)"):
+        SignatureFunction(values=[(float("nan"), 1)])
+
+    sf = SignatureFunction(values=[(0, 1), (QQ(1) / 2, -1)], plot_title="A")
+    sf_same = SignatureFunction(values=[(0, 1), (QQ(1) / 2, -1)], plot_title="B")
+    assert sf == sf_same
+    assert hash(sf) == hash(sf_same)
+    assert sf(0) == 1
+    assert sf(1) == 1
+    assert sf(QQ(1) / 4) == 2
+    assert sf(QQ(1) / 2) == 1
+    assert sf.square_root().jumps_counter == {0: 1}
+    assert sf.minus_square_root().jumps_counter == {0: -1}
+    assert sf.extremum() == (0, 2)
+
+    assert (sf == 0) is False
+    assert (sf == None) is False  # noqa: E711
+    with pytest.raises(TypeError):
+        _ = sf + 0
+    with pytest.raises(TypeError):
+        _ = sf - 0
+    for bad_scalar in (True, "ab", sf):
+        with pytest.raises(TypeError):
+            _ = sf * bad_scalar
+
+
+def test_signature_plotter_extraticks_and_invalid_cols(tmp_path):
+    """Plotter applies extraticks without special_point and rejects invalid cols."""
+    sf = SignatureFunction(values=[(QQ(1) / 4, 1), (QQ(3) / 4, -1)])
+    fig = SignaturePloter.plot(
+        sf,
+        extraticks=[QQ(1) / 4, QQ(3) / 4],
+        special_point=(QQ(9) / 10, 0),
+        special_label="edge",
+        save_path=tmp_path / "extraticks",
+    )
+    assert (tmp_path / "extraticks.png").is_file()
+    assert len(fig.axes) == 1
+
+    for bad_cols in (True, 1.0, float("nan"), float("inf"), "2"):
+        with pytest.raises(ValueError, match="positive integer"):
+            SignaturePloter.plot_many(sf, cols=bad_cols)
