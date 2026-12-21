@@ -25,6 +25,7 @@ explicitly requested for diagnostics or independent verification.
 """
 
 from dataclasses import dataclass, field as dataclass_field
+from fractions import Fraction
 from functools import lru_cache
 
 from sage.all import (
@@ -32,7 +33,9 @@ from sage.all import (
     CyclotomicField,
     Integer,
     Mod,
+    QQ,
     QQbar,
+    Rational,
     ZZ,
     block_matrix,
     copy,
@@ -42,7 +45,6 @@ from sage.all import (
     inverse_mod,
     is_prime,
     matrix,
-    prod,
     vector,
 )
 
@@ -203,6 +205,14 @@ class RelativePrimeDecomposition:
             raise ValueError("Cyclotomic index d must be at least 3.")
         if not is_prime(ell):
             raise ValueError(f"ell must be a prime number. Got {ell}.")
+        if a < 0 or m_ell < 1 or multiplicative_order < 1:
+            raise ValueError(
+                "a must be >= 0, and m_ell and multiplicative_order must be >= 1."
+            )
+        if m_ell % ell == 0 or d != (ell ** a) * m_ell:
+            raise ValueError(
+                f"Expected d={d} to factor as ell^a * m_ell with ell={ell} not dividing m_ell."
+            )
         if self.behavior not in ("inert", "split", "ramified"):
             raise ValueError(
                 "behavior must be 'inert', 'split', or 'ramified'."
@@ -316,7 +326,9 @@ def cyclotomic_prime_power_valuation_term(d, ell, r):
         raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
     if not is_prime(ell):
         raise ValueError(f"ell must be a rational prime. Got {ell}.")
-    if r <= 1:
+    if r < 1:
+        raise ValueError(f"Parameter r must be >= 1. Got {r}.")
+    if r == 1:
         return Integer(0)
 
     b = r.valuation(ell)
@@ -324,6 +336,10 @@ def cyclotomic_prime_power_valuation_term(d, ell, r):
         return Integer(0)
 
     a = d.valuation(ell)
+    if b > a:
+        raise ValueError(
+            f"Prime power r={r} does not divide cyclotomic index d={d}."
+        )
     e = euler_phi(ell ** a)
     phi_r = euler_phi(r)
     quotient, remainder = divmod(e, phi_r)
@@ -379,7 +395,7 @@ def cyclotomic_scalar_valuation(M, p, q, d, ell):
 
 def _iter_normalized_coordinate_items(terms_or_coordinates):
     """Yield ``((M, p, q), coefficient)`` from a coordinate container."""
-    if hasattr(terms_or_coordinates, "coordinates"):
+    if type(terms_or_coordinates).__name__ == "AlgebraicCablingCoordinates":
         for triple, coeff in terms_or_coordinates.coordinates:
             M, p, q = normalize_cabling_generator(*triple)
             coeff = _validated_integer(coeff, "coefficient")
@@ -412,10 +428,10 @@ def _iter_normalized_coordinate_items(terms_or_coordinates):
                 "Each coordinate entry must be a pair (c, (M,p,q)) or ((M,p,q), c)."
             )
         first, second = entry
-        if isinstance(second, (list, tuple)) and len(second) == 3 and _is_integer(first):
+        if isinstance(second, (list, tuple)) and len(second) == 3:
             coeff = _validated_integer(first, "coefficient")
             M, p, q = normalize_cabling_generator(*second)
-        elif isinstance(first, (list, tuple)) and len(first) == 3 and _is_integer(second):
+        elif isinstance(first, (list, tuple)) and len(first) == 3:
             M, p, q = normalize_cabling_generator(*first)
             coeff = _validated_integer(second, "coefficient")
         else:
@@ -465,12 +481,17 @@ def cyclotomic_valuation_parity(terms_or_coordinates, d, ell):
 
 
 @lru_cache(maxsize=None)
+def _cached_cyclotomic_field(d):
+    """Internal cached constructor for ``CyclotomicField(d)``."""
+    return CyclotomicField(d)
+
+
 def cyclotomic_field_cached(d):
     """Return ``CyclotomicField(d)`` cached by integer index ``d``."""
     d = _validated_integer(d, "d")
     if d < 3:
         raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
-    return CyclotomicField(d)
+    return _cached_cyclotomic_field(d)
 
 
 @lru_cache(maxsize=None)
@@ -537,14 +558,28 @@ def is_totally_positive_in_real_subfield(element):
     Coercing those images into Sage's exact Algebraic Real Field ``AA`` decides
     positivity without floating-point approximation.
     """
+    if isinstance(element, bool):
+        raise TypeError("element must be an exact rational or cyclotomic number, not bool.")
+    if isinstance(element, Fraction):
+        return bool(QQ((element.numerator, element.denominator)) > 0)
+    if isinstance(element, (int, Integer, Rational)):
+        return bool(QQ(element) > 0)
+    if not (
+        hasattr(element, "parent")
+        and hasattr(element, "is_zero")
+        and hasattr(element, "conjugate")
+    ):
+        raise TypeError(
+            f"element must be an exact rational or cyclotomic field element. Got {type(element)}."
+        )
+    parent = element.parent()
+    if not parent.is_exact():
+        raise TypeError("element must belong to an exact ring.")
     if element.is_zero() or element != element.conjugate():
         return False
-    parent = element.parent()
-    if parent is Integer or hasattr(element, "is_rational"):
-        pass
     embeddings = parent.embeddings(QQbar)
     if not embeddings:
-        return AA(element) > 0
+        return bool(AA(element) > 0)
     for phi in embeddings:
         real_val = AA(phi(element))
         if not (real_val > 0):
@@ -598,12 +633,26 @@ class CyclotomicDiscriminantRepresentative:
             raise ValueError(
                 "reduced_rank must be a nonnegative even integer."
             )
+        if abs(signed_rank_sum) > reduced_rank:
+            raise ValueError(
+                "abs(signed_rank_sum) cannot exceed reduced_rank."
+            )
         expected_sign = (
             Integer(1) if (signed_rank_sum // 2) % 2 == 0 else Integer(-1)
         )
         if sign_prefactor != expected_sign:
             raise ValueError(
                 f"sign_prefactor must equal (-1)^(signed_rank_sum/2)={expected_sign}."
+            )
+        expected_field = cyclotomic_field_cached(d)
+        if self.field != expected_field:
+            raise ValueError(f"field must be CyclotomicField({d}).")
+        if (
+            not hasattr(self.representative, "parent")
+            or self.representative.parent() != expected_field
+        ):
+            raise TypeError(
+                f"representative must belong to CyclotomicField({d})."
             )
         if self.representative.is_zero():
             raise ValueError("Discriminant representative must be nonzero.")
