@@ -76,7 +76,7 @@ Yanagida profile used as the pattern for a cover of degree ``N`` must satisfy
 """
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sage.all import Integer, QQ, gcd
 
@@ -84,7 +84,7 @@ from gaknot.invariants.signature import SignatureFunction
 from gaknot.invariants.torus_twisted_signature import (
     YanagidaSignatureProfile,
 )
-from gaknot.utils.utility import mod_one
+from gaknot.utils.utility import mod_one, validated_exact_rational
 
 
 def _validated_integer(value, name, *, positive=False, nonzero=False):
@@ -104,14 +104,12 @@ def _validated_jump_weight(value):
 
     ``LT_signature`` can produce the exact Sage rational ``QQ(-1)`` when a
     negative exponent is evaluated, even though its mathematical value is an
-    integer.  Accept exact rationals with denominator one while continuing to
-    reject nonintegral or floating-point weights.
+    integer.  Accept exact rationals with denominator one while rejecting
+    nonintegral or floating-point weights (including ``RR``/``RDF``).
     """
-    if isinstance(value, (bool, float, complex, str)) or value is None:
-        raise TypeError("jump weight must be an integer.")
     try:
-        rational_value = QQ(value)
-    except (TypeError, ValueError):
+        rational_value = validated_exact_rational(value, "jump weight")
+    except TypeError:
         raise TypeError("jump weight must be an integer.") from None
     if not rational_value.is_integer():
         raise TypeError("jump weight must be an integer.")
@@ -122,19 +120,10 @@ def _validated_argument(value, name="argument"):
     r"""Return an exact rational representative in the interval ``[0,1)``.
 
     Roots in this module are roots of unity and are encoded by their rational
-    arguments.  Floating-point values are rejected even when they happen to
-    have a short rational expansion: exact coincidence of independently
-    computed roots is required for jump cancellation.
+    arguments.  Floating-point values (including ``RR``/``RDF``) are rejected
+    even when they happen to have a short rational expansion.
     """
-    if isinstance(value, (bool, float, complex, str)) or value is None:
-        raise TypeError(f"{name} must be an exact rational number.")
-    try:
-        value = QQ(value)
-    except (TypeError, ValueError):
-        raise TypeError(
-            f"{name} must be an exact rational number."
-        ) from None
-    return QQ(mod_one(value))
+    return QQ(mod_one(validated_exact_rational(value, name)))
 
 
 def _validated_optional_cover_degree(value):
@@ -165,7 +154,9 @@ class SignatureJumpGap:
             "argument",
             _validated_argument(self.argument),
         )
-        if not isinstance(self.reason, str) or not self.reason.strip():
+        if not isinstance(self.reason, str):
+            raise TypeError("reason must be a string.")
+        if not self.reason.strip():
             raise ValueError("reason must be a nonempty string.")
         if not isinstance(self.source, str):
             raise TypeError("source must be a string.")
@@ -256,7 +247,7 @@ class TwistedSignatureJumpProfile:
     def known_jump_at(self, argument):
         r"""Return the proved part of the jump, ignoring any unknown part."""
         argument = _validated_argument(argument)
-        return self.known_counter[argument]
+        return Integer(self.known_counter[argument])
 
     def jump_at(self, argument):
         r"""Return the total jump or raise when this root has a coverage gap."""
@@ -427,7 +418,7 @@ class AveragedTwistedSignatureFunction:
     @property
     def root_one_jump(self):
         """Return the completed half-jump at ``t=1`` (argument zero)."""
-        return self.jumps_counter[QQ(0)]
+        return Integer(self.jumps_counter[QQ(0)])
 
     def jump_at(self, argument):
         """Return the completed half-jump at an exact rational argument."""
@@ -462,9 +453,7 @@ class AveragedTwistedSignatureFunction:
     def __call__(self, argument):
         r"""Evaluate the averaged signature using the midpoint convention."""
         argument = _validated_argument(argument)
-        return (
-            self.left_limit(argument) + self.right_limit(argument)
-        ) / 2
+        return self.left_limit(argument) + self.jump_at(argument)
 
 
 def averaged_signature_from_representable_profile(profile):
@@ -637,6 +626,8 @@ class Theorem419SignatureResult:
             "cover_degree",
             positive=True,
         )
+        if cover_degree <= 1:
+            raise ValueError("cover_degree must be greater than one.")
         winding = _validated_integer(self.winding, "winding")
         h = _validated_integer(self.h, "h", positive=True)
         expected_h = Integer(gcd(cover_degree, abs(winding)))
@@ -695,6 +686,26 @@ class Theorem419SignatureResult:
         if len(normalized_phases) != expected_summands:
             raise ValueError(
                 "phase_arguments has the wrong length for this branch."
+            )
+
+        expected_companion_degree = (
+            Integer(1)
+            if expected_case == "ordinary_companion"
+            else cover_degree // h
+        )
+        combined = self.pattern_profile
+        for idx, summand in enumerate(self.companion_summands):
+            if summand.cover_degree != expected_companion_degree:
+                raise ValueError(
+                    f"companion_summands[{idx}] has wrong cover_degree."
+                )
+            combined = combined + summand
+        if (
+            combined.known_jumps != self.total_profile.known_jumps
+            or combined.unresolved != self.total_profile.unresolved
+        ):
+            raise ValueError(
+                "total_profile must equal pattern_profile plus companion_summands."
             )
 
         object.__setattr__(self, "cover_degree", cover_degree)
@@ -835,6 +846,10 @@ def theorem_4_19_signature_jumps(
                 "ordinary_companion_signature must be supplied as a "
                 "SignatureFunction when cover_degree divides winding."
             )
+        if ordinary_companion_signature.total_sign_jump() != 0:
+            raise ValueError(
+                "ordinary_companion_signature must have total_sign_jump() == 0."
+            )
         if metabelian_companion_profiles:
             raise ValueError(
                 "Twisted companion profiles are not used when cover_degree "
@@ -902,12 +917,7 @@ def theorem_4_19_signature_jumps(
     combined = pattern
     for summand in companion_summands:
         combined = combined + summand
-    total = TwistedSignatureJumpProfile(
-        known_jumps=combined.known_jumps,
-        unresolved=combined.unresolved,
-        cover_degree=cover_degree,
-        label=combined.label,
-    )
+    total = replace(combined, cover_degree=cover_degree)
 
     return Theorem419SignatureResult(
         cover_degree=cover_degree,
