@@ -122,6 +122,9 @@ class IteratedTorusMetabelianSignatureResult:
         common_p = self.cable_sequence[0][0]
         if any(pair[0] != common_p for pair in self.cable_sequence):
             raise ValueError("Every cable layer must have the same p parameter.")
+        GeneralizedAlgebraicKnot.verify_description(
+            [(1, list(self.cable_sequence))]
+        )
         outer_q = self.cable_sequence[-1][1]
 
         # Tie every diagnostic object to the same mathematical input.  These
@@ -146,6 +149,18 @@ class IteratedTorusMetabelianSignatureResult:
             )
         if self.satellite_result.phase_arguments != self.orbit.phase_arguments:
             raise ValueError("satellite phases do not match the character orbit.")
+        expected_pattern = yanagida_twisted_signature_jump_profile(
+            self.yanagida_profile
+        )
+        if (
+            self.satellite_result.pattern_profile.known_jumps
+            != expected_pattern.known_jumps
+            or self.satellite_result.pattern_profile.unresolved
+            != expected_pattern.unresolved
+        ):
+            raise ValueError(
+                "satellite_result.pattern_profile does not match yanagida_profile."
+            )
 
     @property
     def pattern_profile(self):
@@ -299,6 +314,12 @@ class NondivisibleIteratedTorusMetabelianSignatureResult:
             self.transport.phase_arguments,
             theorem_result.companion_summands,
         )):
+            if result.orbit.generator_values != tuple(
+                self.transport.characters[index].restrict_to_layer(0, 0)[0]
+            ):
+                raise ValueError(
+                    "companion_results must match transport.characters in order."
+                )
             expected = result.total_profile.pullback(
                 phase,
                 exponent,
@@ -353,6 +374,14 @@ class NondivisibleIteratedTorusMetabelianSignatureResult:
         return self.satellite_result.unresolved_arguments
 
 
+def _values_order(values):
+    """Return the least common multiple of denominators of rational ``values``."""
+    order = Integer(1)
+    for value in values:
+        order = order.lcm(Integer(value.denominator()))
+    return order
+
+
 def _character_order(character):
     r"""Return the order of the image of ``character`` in ``Q/Z``.
 
@@ -361,10 +390,7 @@ def _character_order(character):
     order is the least common multiple of their denominators.  Empty and zero
     coordinate lists therefore give order one, i.e. the trivial character.
     """
-    order = Integer(1)
-    for value in character.values:
-        order = order.lcm(Integer(value.denominator()))
-    return order
+    return _values_order(character.values)
 
 
 @dataclass(frozen=True)
@@ -409,6 +435,11 @@ class IteratedTorusMetabelianSignatureFunctionResult:
             raise ValueError(
                 "character_order must be a nontrivial prime power."
             )
+        expected_order = _values_order(self.jump_result.orbit.generator_values)
+        if character_order != expected_order:
+            raise ValueError(
+                "character_order does not match jump_result.orbit."
+            )
         if not isinstance(
             self.signature_function,
             AveragedTwistedSignatureFunction,
@@ -451,6 +482,19 @@ class IteratedTorusMetabelianSignatureFunctionResult:
         if source_nontrivial != completed_nontrivial:
             raise ValueError(
                 "signature_function changed a proved nontrivial-root jump."
+            )
+        has_zero_gap = any(gap.argument == 0 for gap in source_profile.unresolved)
+        if self.signature_function.root_one_jump_inferred != has_zero_gap:
+            raise ValueError(
+                "signature_function.root_one_jump_inferred disagrees with source_profile."
+            )
+        if (
+            not has_zero_gap
+            and self.signature_function.root_one_jump
+            != source_profile.known_jump_at(0)
+        ):
+            raise ValueError(
+                "signature_function changed a proved root-one jump."
             )
 
         object.__setattr__(self, "character_order", character_order)
@@ -696,7 +740,6 @@ def iterated_torus_nondivisible_signature_jumps(
             f"has degree {int(cover_degree)}."
         )
 
-    transport = character.induced_companion_characters()
     companion_sequence = cable_sequence[:-1]
     companion_p = Integer(companion_sequence[0][0])
     if any(pair[0] != companion_p for pair in companion_sequence):
@@ -704,12 +747,15 @@ def iterated_torus_nondivisible_signature_jumps(
             "Each induced companion currently requires a common first "
             "cabling parameter."
         )
-    if transport.lower_cover_degree != companion_p:
+    expected_lower_degree = cover_degree // gcd(cover_degree, winding)
+    if expected_lower_degree != companion_p:
         raise NotImplementedError(
             "The induced companion cover degree must equal its common first "
             f"cabling parameter. Got degree "
-            f"{int(transport.lower_cover_degree)} and p={int(companion_p)}."
+            f"{int(expected_lower_degree)} and p={int(companion_p)}."
         )
+
+    transport = character.induced_companion_characters()
 
     # Each character can select different Yanagida matrices and therefore a
     # different collection of known and exceptional jumps.  Compute them
@@ -785,8 +831,8 @@ def iterated_torus_metabelian_signature_function(knot, character):
             domain or if a positive-dimensional exceptional Yanagida module
             leaves a nontrivial-root jump unresolved.
     """
-    jump_result = iterated_torus_metabelian_signature_jumps(knot, character)
-
+    if not isinstance(character, Character):
+        raise TypeError(f"Expected a Character object, got {type(character)}.")
     character_order = _character_order(character)
     if character_order <= 1:
         raise ValueError(
@@ -798,6 +844,8 @@ def iterated_torus_metabelian_signature_function(knot, character):
             "Theorem 4.14 requires a prime-power-order character; the "
             f"supplied character has order {int(character_order)}."
         )
+
+    jump_result = iterated_torus_metabelian_signature_jumps(knot, character)
 
     signature_function = averaged_signature_from_representable_profile(
         jump_result.total_profile
