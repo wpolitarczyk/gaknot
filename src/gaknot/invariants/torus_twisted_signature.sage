@@ -82,15 +82,11 @@ from sage.all import AA, I, Integer, QQ, QQbar, identity_matrix, matrix
 
 from gaknot.invariants.torus_twisted_blanchfield import (
     YanagidaTorusData,
+    _immutable,
+    _validated_integer,
     is_regular_at,
     local_valuation,
 )
-
-
-def _immutable(matrix_value):
-    """Mark a Sage matrix immutable and return it."""
-    matrix_value.set_immutable()
-    return matrix_value
 
 
 def _adjoint(matrix_value):
@@ -141,6 +137,10 @@ def exact_hermitian_inertia(matrix_value):
     ``AA``.  Therefore a very small but nonzero algebraic eigenvalue is never
     mistaken for zero because of a tolerance.
     """
+    if not hasattr(matrix_value, "nrows") or not hasattr(matrix_value, "ncols"):
+        raise TypeError("matrix_value must be a Sage matrix.")
+    if not matrix_value.base_ring().is_exact():
+        raise TypeError("The matrix must live over an exact ring or field.")
     if matrix_value.nrows() != matrix_value.ncols():
         raise ValueError("The matrix must be square.")
 
@@ -233,17 +233,28 @@ def exact_hermitian_inertia(matrix_value):
 def _xi_positive_residue_value(root, a, n):
     r"""Return ``r_xi(xi)`` for the standard ``xi``-positive polynomial.
 
-    For a nonreal root, Example 2.3 permits ``1-xi*t`` in the upper half-plane
-    and its negative in the lower half-plane.  At ``xi=-1`` it permits
-    ``i(t-1)``.  The root ``xi=1`` corresponds to ``a=0`` and is outside
-    Yanagida's hypotheses.
+    A polynomial ``r(t)`` is ``xi``-positive when
+    ``(e^{-i theta} - bar(xi)) r(e^{i theta})`` changes sign from positive to
+    negative as ``theta`` increases across ``theta_0``, i.e.
+    ``r(xi) / (i * xi) < 0``.
+
+    For a nonreal root, Example 2.3 of BCP III uses ``1 - xi*t`` in the upper
+    half-plane (``r(xi)/(i*xi) = -2 sin(theta_0) < 0``) and ``xi*t - 1`` in
+    the lower half-plane.  At ``xi = -1`` (``2*a == n``), the ``(-1)``-positive
+    polynomial is ``-i(t - 1) = i(1 - t)``, which evaluates to ``2i``
+    (``2i / (i * (-1)) = -2 < 0``).  The root ``xi = 1`` (``a = 0``) is
+    excluded.
     """
+    if a <= 0 or a >= n:
+        raise ValueError("a must satisfy 0 < a < n.")
     xi = QQbar(root)
     if 2 * a < n:
         return 1 - xi ** 2
     if 2 * a > n:
         return xi ** 2 - 1
-    return QQbar(-2 * I)
+    if xi != -1:
+        raise ValueError("Expected root == -1 when 2*a == n.")
+    return QQbar(2 * I)
 
 
 def _specialize_regular_matrix(matrix_value, root, coefficient_field):
@@ -279,6 +290,27 @@ class YanagidaSignatureJump:
     quotient_basis: object = field(repr=False)
     residue_form: object = field(repr=False)
     inertia: HermitianInertia
+
+    def __post_init__(self):
+        if not isinstance(self.data, YanagidaTorusData):
+            raise TypeError("data must be a YanagidaTorusData object.")
+        a = _validated_integer(self.a, "a")
+        if a <= 0 or a >= self.data.n:
+            raise ValueError("a must satisfy 0 < a < data.n.")
+        if self.argument != QQ(a) / self.data.n:
+            raise ValueError("argument must equal a / data.n.")
+        if self.root != self.data.zeta ** a:
+            raise ValueError("root must equal data.zeta ** a.")
+        if not isinstance(self.inertia, HermitianInertia):
+            raise TypeError("inertia must be a HermitianInertia object.")
+        if self.inertia.nullity != 0:
+            raise ValueError("Generic signature jump inertia must be nondegenerate.")
+        if self.inertia.dimension != self.data.m - 1:
+            raise ValueError("inertia dimension must equal data.m - 1.")
+        object.__setattr__(self, "a", a)
+        object.__setattr__(self, "argument", QQ(a) / self.data.n)
+        object.__setattr__(self, "quotient_basis", _immutable(self.quotient_basis))
+        object.__setattr__(self, "residue_form", _immutable(self.residue_form))
 
     @property
     def jump(self):
@@ -404,8 +436,12 @@ class YanagidaSignatureProfile:
                 raise TypeError(
                     "generic_jumps must contain YanagidaSignatureJump objects."
                 )
-            if result.data is not self.data:
+            if result.data != self.data:
                 raise ValueError("Every generic jump must refer to profile data.")
+            if any((-coord) % self.data.n == result.a for coord in self.data.b):
+                raise ValueError(
+                    f"Root a={result.a} is exceptional, not generic."
+                )
             generic_indices.append(result.a)
 
         exceptional_indices = []
@@ -415,7 +451,7 @@ class YanagidaSignatureProfile:
                     "exceptional_roots must contain YanagidaExceptionalRoot "
                     "objects."
                 )
-            if result.data is not self.data:
+            if result.data != self.data:
                 raise ValueError(
                     "Every exceptional root must refer to profile data."
                 )
@@ -542,7 +578,12 @@ def yanagida_local_signature_jump(data, a):
     if not isinstance(data, YanagidaTorusData):
         raise TypeError("data must be a YanagidaTorusData object.")
 
-    local = data.local_model(a)
+    return _yanagida_local_signature_jump_from_model(data.local_model(a))
+
+
+def _yanagida_local_signature_jump_from_model(local):
+    """Compute generic local signature jump from an existing ``YanagidaLocalModel``."""
+    data = local.data
     pairing = local.pairing
 
     # Specialize the presentation.  At a generic root its image has dimension
@@ -637,7 +678,7 @@ def yanagida_generic_signature_jumps(data):
     for a in range(1, data.n):
         local = data.local_model(a)
         if local.is_generic:
-            results.append(yanagida_local_signature_jump(data, a))
+            results.append(_yanagida_local_signature_jump_from_model(local))
     return tuple(results)
 
 
@@ -672,7 +713,7 @@ def yanagida_signature_profile(data):
     for a in range(1, data.n):
         local = data.local_model(a)
         if local.is_generic:
-            generic_jumps.append(yanagida_local_signature_jump(data, a))
+            generic_jumps.append(_yanagida_local_signature_jump_from_model(local))
             continue
 
         character_multiplicity = sum(
