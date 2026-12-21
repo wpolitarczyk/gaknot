@@ -16,7 +16,8 @@ The package currently provides:
 - characters on the torsion of branched-cover homology;
 - Casson--Gordon signatures and nullities for supported `(2,q)`-cable sums;
 - Gilmer four-genus obstruction searches with explicit witnesses;
-- metabelian twisted Alexander polynomials for positive torus knots and their iterated cables;
+- metabelian twisted Alexander polynomials and first homology orders for all GA-knots
+  in every cyclic degree of at least two;
 - coverage-aware metabelian twisted signature jumps for positive common-`p`
   iterated torus knots; and
 - Levine algebraic-sliceness decisions, cyclotomic discriminant norm-obstruction
@@ -197,13 +198,13 @@ from gaknot import Character
 character = Character(h1, [[[QQ(1) / 3]]])
 print(character(generator))  # 1/3
 
-# For T(2,3), the implemented formula uses a character on the p=2 cover.
+# This character is on the double cover of T(2,3).
 twisted_alexander = character.twisted_alexander_polynomial()
 print(twisted_alexander)
 ```
 
 For a positive torus knot `T(p,q)`, the method reads the cover degree `r`
-from the character. Every divisor `r >= 2` of `p` is supported. For example,
+from the character. Every `r >= 2` is supported. For example,
 the six-fold cover of `T(12,5)` has five generators of order five.
 
 ```python
@@ -217,7 +218,7 @@ The free rank for an arbitrary cyclic cover of a torus knot is
 `(gcd(r,p) - 1) * (gcd(r,q) - 1)`. When `r` divides `p`, the group is
 `(Z/qZ)^(r-1)` even if `r` has several prime factors.
 
-With $m=p/r$ and deck orbit $(a_0,\ldots,a_{r-1})$, the exterior
+When $r$ divides $p$, set $m=p/r$. With deck orbit $(a_0,\ldots,a_{r-1})$, the exterior
 representative extends [CKP23, Proposition 3.3](https://arxiv.org/pdf/1910.01368#page=11)
 by the geometric sum in the Fox derivative. See also
 [Morifuji and Tran, equation (3.1)](https://arxiv.org/pdf/2605.22308#page=5).
@@ -226,7 +227,7 @@ $$
 \frac{(1-t^{mq})^r}{(1-t^q)\prod_{j=0}^{r-1}(t^m\zeta_q^{a_j}-1)}.
 $$
 
-For a nontrivial character this is the order of twisted first homology
+For a nontrivial character this divisor-cover formula gives the order of twisted first homology
 up to units. For the trivial character the method returns the torsion
 with a simple pole at $t=1$. Multiply by $t-1$ to recover the order.
 
@@ -362,9 +363,44 @@ arguments in `transport.phase_arguments` are already summed modulo one.
 
 The computation uses one cyclotomic field containing all character values.
 As elsewhere in `Character`, free Smith coordinates are set to zero.
-The standalone CKP torus-knot interface still requires $n\mid p$.
-The recursive calculation for cables with at least two layers accepts
-all cover degrees $n\geq 2$.
+The CKP representation records returned by `ckp_torus_knot_data` require
+$n\mid p$. The general torsion calculation also covers $n\nmid p$.
+
+### Twisted Alexander polynomials of signed sums
+
+Use `twisted_alexander_polynomial` for exterior torsion and
+`zero_surgery_twisted_alexander` for the filled manifold. For example,
+the three-fold cover of a trefoil and its concordance inverse gives
+
+```python
+from sage.all import QQ
+from gaknot import (
+    GeneralizedAlgebraicKnot, BranchedCoverHomology, Character,
+    twisted_alexander_polynomial, zero_surgery_twisted_alexander,
+    twisted_alexander_h1_order,
+)
+
+K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+J = K + (-K)
+coords = [[QQ(1)/2, 0]]
+chi = Character(BranchedCoverHomology(J, 3), [coords, coords])
+print(chi.restrict_to_component(1).values)          # [1/2, 0]
+print(twisted_alexander_polynomial(J, chi))         # (t-1)^3, expanded
+print(zero_surgery_twisted_alexander(J, chi))       # (t-1)^2, expanded
+print(twisted_alexander_h1_order(J, chi, zero_surgery=True))
+```
+
+For a negative summand the Smith generators and sheet labels are transported
+by reflection to the orientation-reversed mirror. In this marking the
+character coordinates stay unchanged. For $r$ summands the exterior
+representative is $D^{r-1}\prod_i E_i$ with $D=(-1)^{n-1}(t-1)$.
+Zero surgery divides this result by $D$ once.
+
+`twisted_alexander_h1_order` returns the monic polynomial for the exterior
+by default. For the trivial character it accounts for the $t-1$ factor of
+$H_0$ and, after filling, the additional factor of $H_2$. Those factors
+can cancel in the torsion even when the character is trivial.
+See the [mathematical note](notes/ga-torsion.tex) for proofs.
 
 ### Metabelian signature jumps of common-`p` iterated torus knots
 

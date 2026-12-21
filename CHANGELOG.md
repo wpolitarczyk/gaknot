@@ -15,8 +15,10 @@ possible invariant for every generalized algebraic knot.
   companion restrictions.
 - Preparse Sage modules when building a wheel from a clean checkout.
 - Compute exterior and zero-surgery twisted Alexander representatives for
-  positive iterated torus knots using ordinary and metabelian companion
-  contributions in Litherland's cabling decomposition.
+  arbitrary signed sums of iterated torus knots in every cyclic degree
+  of at least two. Restrict characters to individual signed components.
+- Return monic twisted first homology orders for exteriors and zero surgery
+  with `twisted_alexander_h1_order`.
 - Extend twisted Alexander polynomials and the CKP matrices, Fox
   determinants, zero-surgery representatives and root multiplicities to
   characters on every cyclic cover of degree `r >= 2` dividing `p` for
