@@ -7,9 +7,21 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+## 1.1.1 - 2026-12-21
+
+### Bug fixes and validation hardening
+
 - Correct the nondivisible cabling formula for metabelian signature jumps.
   Transport now sums the full meridian cycles in `phase_arguments` and
   retains all single-sheet evaluations in `pattern_phase_orbit`.
+- Harden input validation, exact rational/integer type checks (including
+  warm-cache wrappers and `RR`/`RDF`/`bool` rejection), and dataclass
+  cross-field invariants across core, homology, character, CKP, Casson--Gordon,
+  genus-bounds, Yanagida Blanchfield/signature, metabelian satellite,
+  cyclotomic discriminant, and algebraic concordance modules.
+- Expand regression and negative-validation test coverage across the test suite.
+- Exclude `src/gaknot/legacy/` from `make build` and wheel packaging, and update
+  `benchmarks/benchmark_signature.py` to evaluate at exact `QQ` points.
 
 ## 1.1.0 - 2026-11-14
 
