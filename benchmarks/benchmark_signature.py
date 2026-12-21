@@ -11,6 +11,8 @@ import argparse
 import statistics
 import time
 
+from sage.all import QQ
+
 from gaknot.invariants.LT_signature import LT_signature_torus_knot
 
 
@@ -35,7 +37,7 @@ def main():
     if args.evaluations <= 0 or args.repeats <= 0:
         raise ValueError("evaluations and repeats must be positive")
 
-    evaluation_points = [i / args.evaluations for i in range(args.evaluations)]
+    evaluation_points = [QQ(i) / args.evaluations for i in range(args.evaluations)]
     construction_times = []
     evaluation_times = []
 

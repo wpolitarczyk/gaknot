@@ -37,6 +37,7 @@ notebooks = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+exclude = ["gaknot.legacy*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
