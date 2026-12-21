@@ -23,8 +23,9 @@ character.  For a nontrivial character the cabling formula also gives
 The present API deliberately accepts the integer ``a`` rather than a
 ``Character`` object.  ``Character`` coordinates use a Smith basis computed
 from a presentation matrix, while the formula above uses a geometrically
-distinguished lens-space generator.  Identifying those bases requires linking
-form data and belongs to the later genus-obstruction phase.
+distinguished lens-space generator.  Linking-form and genus-obstruction
+calculations in :mod:`gaknot.invariants.genus_bounds` work directly in this
+distinguished basis.
 
 The supported knots are signed connected sums of iterated torus knots whose
 outermost operation is a ``(2,q)``-cable with prime ``q``.  An ordinary
@@ -105,6 +106,15 @@ class CassonGordonInvariant:
     """
 
     summands: tuple
+
+    def __post_init__(self):
+        if not isinstance(self.summands, (tuple, list)):
+            raise TypeError("summands must be a tuple or list of CassonGordonSummand.")
+        summands = tuple(self.summands)
+        for idx, summand in enumerate(summands):
+            if not isinstance(summand, CassonGordonSummand):
+                raise TypeError(f"summands[{idx}] must be a CassonGordonSummand.")
+        object.__setattr__(self, "summands", summands)
 
     @property
     def sigma(self):
@@ -275,8 +285,8 @@ def casson_gordon_invariant(knot, character_parameters):
             ``T(2,q)`` knots or iterated torus knots with outermost cabling
             pair ``(2,q)``, where every such ``q`` is prime.
         character_parameters: For one component, an integer ``a`` or a
-            one-element sequence.  For a connected sum, a list/tuple with one
-            integer per component.  Each parameter is reduced modulo its
+            one-element list or tuple.  For a connected sum, a list/tuple with
+            one integer per component.  Each parameter is reduced modulo its
             component's outer prime ``q``.
 
     Returns:
