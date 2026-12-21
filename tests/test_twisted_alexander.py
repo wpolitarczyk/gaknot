@@ -481,6 +481,7 @@ def test_twisted_alexander_parent_proper_divisor_order_and_type_errors():
     res_2_9 = twisted_alexander_torus_knot(knot_2_9, chi_order3)
     expected_parent = CyclotomicField(9)["t"].fraction_field()
     assert res_2_9.parent() == expected_parent
+    assert res_2_9 != 0 and res_2_9 != 1
 
     # Unnormalized coordinate QQ(6)/5 == QQ(1)/5 gives the same twisted Alexander polynomial:
     knot_2_5 = GeneralizedAlgebraicKnot.torus_knot(2, 5)

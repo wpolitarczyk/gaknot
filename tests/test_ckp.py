@@ -203,7 +203,7 @@ def test_zero_surgery_formula_has_exact_sign_and_t_minus_one_factor():
     ) == expected
 
 
-def test_ckp_and_yanagida_use_the_same_global_matrix_conventions():
+def test_ckp_and_yanagida_use_the_same_global_matrix_conventions(two_by_five_data):
     r"""Cross-check the two papers where their global formulas overlap.
 
     Yanagida writes the CKP shift, first-generator image, and diagonal image as
@@ -226,9 +226,8 @@ def test_ckp_and_yanagida_use_the_same_global_matrix_conventions():
     )
 
     # Also cross-check even p = 2 where (-1)^(p-1) = -1:
-    ckp_even = two_by_five_data()
     yanagida_even = YanagidaTorusData(2, 5, (4, 1))
-    assert ckp_even.zero_surgery_twisted_alexander == (
+    assert two_by_five_data.zero_surgery_twisted_alexander == (
         yanagida_even.zero_surgery_twisted_alexander_order
     )
 
@@ -460,18 +459,17 @@ def test_public_level_record_checks_derived_multiplicities():
         )
 
 
-def test_ckp_root_kind_immutability_and_noncancelling_levels():
+def test_ckp_root_kind_immutability_and_noncancelling_levels(two_by_five_data):
     """Cover CKPRootMultiplicity.kind, c1/c2 immutability, depth >= 3, and non-zero levels."""
     assert CKPRootMultiplicity(4, 2, 1).kind == "zero"
     assert CKPRootMultiplicity(4, 2, 1).root_order == 2
     assert CKPRootMultiplicity(4, 0, -1).kind == "pole"
     assert CKPRootMultiplicity(4, 1, 0).kind == "cancelled"
 
-    data = two_by_five_data()
     with pytest.raises(ValueError, match="immutable"):
-        data.c1_image[0, 0] = 0
+        two_by_five_data.c1_image[0, 0] = 0
     with pytest.raises(ValueError, match="immutable"):
-        data.c2_image[0, 0] = 0
+        two_by_five_data.c2_image[0, 0] = 0
 
     # Negative knot with non-Character raises TypeError (type checks precede shape checks).
     with pytest.raises(TypeError, match="Character"):
@@ -486,5 +484,5 @@ def test_ckp_root_kind_immutability_and_noncancelling_levels():
     assert levels[2].root_moduli == (54,)
 
     # Mixed p within one component is rejected:
-    with pytest.raises(ValueError, match="common first cabling parameter"):
+    with pytest.raises(ValueError, match="same first parameter p"):
         GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 2), (2, 5)]).ckp_cable_levels()

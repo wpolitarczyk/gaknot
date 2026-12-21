@@ -84,7 +84,7 @@ def _validate_positive_torus_character(knot, character):
         raise TypeError(f"Expected a Character object, got {type(character)}.")
     if knot.is_negative_torus_knot():
         raise NotImplementedError(
-            "CKP invariants for negative torus knots are not yet implemented."
+            "CKP invariants for negative torus knots not yet implemented."
         )
     if not knot.is_positive_torus_knot():
         raise ValueError("Knot must be a positive torus knot T(p,q).")
