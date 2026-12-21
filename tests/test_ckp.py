@@ -236,6 +236,70 @@ def test_ckp_and_yanagida_use_the_same_global_matrix_conventions(two_by_five_dat
 # Exact cyclotomic root bookkeeping
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize(
+    "p, q, r, numerators, expected_orbit",
+    [
+        (6, 5, 2, [1], (4, 1)),
+        (6, 5, 3, [1, 2], (1, 2, 2)),
+        (9, 4, 3, [1, 0], (3, 1, 0)),
+        (8, 3, 4, [2, 1, 2], (1, 2, 1, 2)),  # deck period two
+        (12, 5, 6, [1, 2, 0, 0, 0], (0, 0, 2, 1, 2, 0)),
+    ],
+)
+def test_divisor_cover_representation_and_fox_quotient(
+    p, q, r, numerators, expected_orbit
+):
+    """Keep the original knot's Smith basis and all r entries of the orbit."""
+    knot = GeneralizedAlgebraicKnot.torus_knot(p, q)
+    homology = BranchedCoverHomology(knot, r)
+    assert homology.all_invariant_factors == [q] * (r - 1)
+    character = Character(homology, [[[QQ(a) / q for a in numerators]]])
+    data = ckp_torus_knot_data(knot, character)
+    m = p // r
+    assert (data.p, data.q, data.r, data.m) == (p, q, r, m)
+    assert data.orbit.cover_degree == r
+    assert data.orbit.a_values == expected_orbit
+
+    t = data.t
+    identity = identity_matrix(data.function_field, r)
+    assert data.A ** r == t * identity
+    assert data.c1_image == data.A ** q
+    assert data.c1_image ** p == data.c2_image ** q == t ** (m * q) * identity
+    assert data.c2_image == matrix.diagonal(
+        data.function_field, [t ** m * data.zeta ** a for a in expected_orbit]
+    )
+    # Independently substitute t^m into the r-dimensional CKP formula.
+    # The geometric correction accounts for the remaining Fox factors.
+    denominator = data.function_field.one()
+    for a in expected_orbit:
+        denominator *= t ** m * data.zeta ** a - 1
+    correction = sum(t ** (i * q) for i in range(m))
+    expected = correction * (1 - t ** (m * q)) ** (r - 1) / denominator
+    assert data.exterior_twisted_alexander == expected
+    assert character.twisted_alexander_polynomial() == expected
+    assert expected.denominator() == 1
+    assert zero_surgery_twisted_alexander_torus_knot(knot, character) == (
+        (-1) ** (r - 1) * expected / (t - 1)
+    )
+
+
+@pytest.mark.parametrize("values", [[0, 0], [QQ(1) / 5, QQ(2) / 5]])
+def test_divisor_cover_root_tables_at_all_tenth_roots(values):
+    """The triple cover of T(6,5) also has roots outside the fifth roots."""
+    knot = GeneralizedAlgebraicKnot.torus_knot(6, 5)
+    character = Character(BranchedCoverHomology(knot, 3), [[values]])
+    data = ckp_torus_knot_data(knot, character)
+    zeta10 = -data.zeta ** 3
+    for polynomial, roots in [
+        (data.exterior_twisted_alexander, data.exterior_root_multiplicities),
+        (data.zero_surgery_twisted_alexander, data.zero_surgery_root_multiplicities),
+    ]:
+        assert [root.exponent for root in roots] == list(range(10))
+        for root in roots:
+            assert root.modulus == 10
+            assert root.multiplicity == local_valuation(polynomial, zeta10 ** root.exponent)
+
+
 def test_root_multiplicities_record_cancellation_and_orders(two_by_five_data):
     r"""Resolve the divisor of the exterior representative root by root.
 
@@ -496,3 +560,13 @@ def test_ckp_orbit_must_agree_with_smith_values():
         TorusCharacterOrbit(2, 5, (QQ(1) / 5,), (1, 4))
     orbit = TorusCharacterOrbit(2, 5, (QQ(6) / 5,), (-1, 6))
     assert orbit.a_values == (4, 1)
+
+
+def test_proper_divisor_orbit_cannot_hide_a_trivial_character():
+    # On the double cover of T(6,5), a zero sum alone would allow (4,1)
+    # to cancel the pole at t=1 for the trivial Smith character.
+    with pytest.raises(ValueError, match="generator_values"):
+        TorusCharacterOrbit(6, 5, (0,), (4, 1), cover_degree=2)
+    orbit = TorusCharacterOrbit(6, 5, (0,), cover_degree=2)
+    assert orbit.a_values == (0, 0)
+    assert CKPTorusKnotData(orbit).exterior_twisted_alexander.denominator().degree() == 1

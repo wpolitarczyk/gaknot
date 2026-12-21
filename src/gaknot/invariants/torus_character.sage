@@ -1,16 +1,16 @@
-r"""Character orbits for the ``p``-fold cover of a torus knot ``T(p,q)``.
+r"""Character orbits for cyclic covers of a torus knot ``T(p,q)``.
 
-Several formulas used by :mod:`gaknot` encode a character on
+For ``r`` dividing ``p``, we encode a character on
 
-``H_1(Sigma_p(T(p,q))) = (ZZ/qZZ)^(p-1)``
+``H_1(Sigma_r(T(p,q))) = (ZZ/qZZ)^(r-1)``
 
-by a cyclic sequence ``a_0, ..., a_{p-1}`` in ``ZZ/qZZ``.  The sequence is
+by a cyclic sequence ``a_0, ..., a_{r-1}`` in ``ZZ/qZZ``.  The sequence is
 obtained by choosing the Alexander-module generator ``x_0``, following its
 deck-transformation orbit ``x_j = t^j x_0``, and recording
 
 ``a_j = q * chi(x_j)  (mod q)``.
 
-This is the orbit appearing in Proposition 3.3 of
+When ``r=p``, this is the orbit appearing in Proposition 3.3 of
 Conway--Kim--Politarczyk and, after changing its letter from ``a`` to ``b``,
 in Yanagida's formulas for twisted Blanchfield pairings.  The same entries
 also determine the phase shifts ``a_j/q`` in the divisible-winding branch of
@@ -70,6 +70,32 @@ def _validated_cover_degree(value):
     if value <= 1:
         raise ValueError("cover_degree must be greater than one.")
     return value
+
+
+def _divisor_cover_degree(p, cover_degree):
+    """Default to p and require a nontrivial divisor of the winding."""
+    r = p if cover_degree is None else _validated_cover_degree(cover_degree)
+    if p % r:
+        raise ValueError(
+            f"Formula requires character on the {p}-fold cover or a cover "
+            f"whose degree divides {p}. Got N={r}."
+        )
+    return r
+
+
+def _divisor_character_values(p, q, r, generator_values):
+    """Validate the r-1 Smith coordinates before computing a deck orbit."""
+    if not isinstance(generator_values, (tuple, list)):
+        raise TypeError("generator_values must be a tuple or list.")
+    if len(generator_values) != r - 1:
+        dimension = "p" if r == p else "r"
+        raise ValueError(
+            f"generator_values must contain exactly {dimension}-1={r - 1} entries."
+        )
+    return tuple(
+        _validated_character_value(value, q, f"generator_values[{index}]")
+        for index, value in enumerate(generator_values)
+    )
 
 
 def _validated_orbit_length(value, cover_degree):
@@ -165,12 +191,13 @@ class TorusCharacterOrbit:
     r"""A character in both Smith-generator and deck-orbit coordinates.
 
     Args:
-        p: Cover degree and first torus-knot parameter.
+        p: First torus-knot parameter.
         q: Order of the character roots and second torus-knot parameter.
-        generator_values: Images in ``Q/Z`` of the ``p-1`` Smith generators,
+        generator_values: Images in ``Q/Z`` of the ``r-1`` Smith generators,
             in the order used by :class:`BranchedCoverHomology`.
         a_values: Integer representatives of ``q*chi(x_j)`` for
-            ``j=0,...,p-1``. Derived from the Smith values when omitted.
+            ``j=0,...,r-1``. Derived from the Smith values when omitted.
+        cover_degree: Divisor ``r`` of ``p``, defaulting to ``p``.
 
     Supplied entries must agree modulo ``q`` with the orbit in the fixed
     Smith basis. The zero-sum condition alone only checks the determinant.
@@ -180,6 +207,7 @@ class TorusCharacterOrbit:
     q: object
     generator_values: tuple
     a_values: tuple = _DERIVE_ORBIT
+    cover_degree: object = None
 
     def __post_init__(self):
         p = _validated_torus_parameter(self.p, "p")
@@ -187,22 +215,14 @@ class TorusCharacterOrbit:
         if gcd(p, q) != 1:
             raise ValueError("p and q must be relatively prime.")
 
-        if not isinstance(self.generator_values, (tuple, list)):
-            raise TypeError("generator_values must be a tuple or list.")
-        if len(self.generator_values) != p - 1:
-            raise ValueError(
-                f"generator_values must contain exactly p-1={int(p - 1)} entries."
-            )
-        generator_values = tuple(
-            _validated_character_value(value, q, f"generator_values[{index}]")
-            for index, value in enumerate(self.generator_values)
-        )
+        r = _divisor_cover_degree(p, self.cover_degree)
+        generator_values = _divisor_character_values(p, q, r, self.generator_values)
 
         # Use the same Smith basis as character transport. The zero-sum
         # condition alone does not identify a character.
-        orbit = torus_pattern_phase_orbit(p, q, p, generator_values)
-        if orbit.smith_factors != (q,) * (p - 1):
-            raise ArithmeticError("Unexpected Smith form for the p-fold cover of T(p,q).")
+        orbit = torus_pattern_phase_orbit(p, q, r, generator_values)
+        if orbit.smith_factors != (q,) * (r - 1):
+            raise ArithmeticError("Unexpected Smith form for the divisor cover of T(p,q).")
         expected = tuple(Integer(q * phase) for phase in orbit.phase_arguments)
         if sum(expected) % q:
             raise ArithmeticError("The computed deck orbit does not sum to zero.")
@@ -210,8 +230,8 @@ class TorusCharacterOrbit:
         if self.a_values is not _DERIVE_ORBIT:
             if not isinstance(self.a_values, (tuple, list)):
                 raise TypeError("a_values must be a tuple or list.")
-            if len(self.a_values) != p:
-                raise ValueError(f"a_values must contain exactly p={int(p)} entries.")
+            if len(self.a_values) != r:
+                raise ValueError(f"a_values must contain exactly r={int(r)} entries.")
             for index, value in enumerate(self.a_values):
                 if isinstance(value, bool) or not isinstance(value, (int, Integer)):
                     raise TypeError(f"a_values[{index}] must be an integer.")
@@ -224,6 +244,7 @@ class TorusCharacterOrbit:
         object.__setattr__(self, "q", q)
         object.__setattr__(self, "generator_values", generator_values)
         object.__setattr__(self, "a_values", expected)
+        object.__setattr__(self, "cover_degree", r)
 
     @property
     def phase_arguments(self):
@@ -247,7 +268,7 @@ class TorusPatternPhaseOrbit:
     several sheets before returning to its starting point.
 
     The class is intentionally more general than :class:`TorusCharacterOrbit`:
-    the cover degree need not equal ``p``, the Smith factors need not all be
+    the cover degree need not divide ``p``, the Smith factors need not all be
     ``q``, and only an initial part of the full deck orbit may be requested.
     """
 
@@ -394,39 +415,18 @@ class TorusPatternPhaseOrbit:
         return self.smith_coordinates[0]
 
 
-def torus_character_orbit(p, q, generator_values):
-    r"""Convert Smith-basis character values to the deck orbit for ``T(p,q)``.
+def torus_character_orbit(p, q, generator_values, cover_degree=None):
+    r"""Evaluate a Smith-basis character on the deck orbit for ``T(p,q)``.
 
-    The Alexander polynomial ``Delta`` is monic.  Let ``C`` be its companion
-    matrix and let ``D,U,V`` satisfy
+    The cover degree ``r`` defaults to ``p`` and must divide it. Passing from
+    the p-fold cover to the r-fold cover identifies x_j with x_(j+r).
+    The sum relation becomes (p/r) times the sum of the r generators.
+    Since p/r is a unit modulo q, the group is (Z/q)^(r-1), even for
+    composite r. Its Smith basis comes from the original knot T(p,q).
 
-    ``U * (C^p-I) * V = D``.
-
-    Then ``C^p-I`` presents the homology of the ``p``-fold branched cover and
-    ``U`` converts companion-basis vectors to the Smith basis.  Starting with
-    the first companion vector ``x_0``, this function evaluates the supplied
-    character on ``x_j=C^j*x_0`` and returns the resulting ``p``-term orbit.
-
-    Args:
-        p: The cover degree and first parameter of ``T(p,q)``.
-        q: The second torus-knot parameter and orbit modulus.
-        generator_values: Images in ``Q/Z`` of the nontrivial Smith
-            generators of the cover homology.
-
-    Returns:
-        A :class:`TorusCharacterOrbit` containing normalized Smith values,
-        integer orbit entries, and exact phase arguments.
-
-    Raises:
-        TypeError: If a parameter or character value is not exact data of the
-            required type.
-        ValueError: If the torus parameters or character coordinates are
-            incompatible with ``H_1(Sigma_p(T(p,q)))``.
-        ArithmeticError: If the computed Smith form or orbit violates the
-            known torus-cover structure.  Such an error signals an internal
-            convention or algebra failure rather than invalid user input.
+    Return a :class:`TorusCharacterOrbit` with integer entries q*chi(x_j).
     """
-    return TorusCharacterOrbit(p, q, generator_values)
+    return TorusCharacterOrbit(p, q, generator_values, cover_degree=cover_degree)
 
 
 def torus_pattern_phase_orbit(

@@ -12,6 +12,13 @@ possible invariant for every generalized algebraic knot.
 - Reject inconsistent homology decompositions, character orbits and ordered
   companion restrictions.
 - Preparse Sage modules when building a wheel from a clean checkout.
+- Compute exterior and zero-surgery twisted Alexander representatives for
+  positive iterated torus knots using ordinary and metabelian companion
+  contributions in Litherland's cabling decomposition.
+- Extend twisted Alexander polynomials and the CKP matrices, Fox
+  determinants, zero-surgery representatives and root multiplicities to
+  characters on every cyclic cover of degree `r >= 2` dividing `p` for
+  positive torus knots `T(p,q)`.
 
 ## 1.1.1 - 2026-12-21
 

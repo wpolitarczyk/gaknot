@@ -263,6 +263,22 @@ def test_twisted_alexander_torus_knot_nontrivial(
     assert result == expected
 
 
+def test_double_cover_of_four_by_three_has_the_geometric_correction():
+    knot = GeneralizedAlgebraicKnot.torus_knot(4, 3)
+    character = Character(BranchedCoverHomology(knot, 2), [[[QQ(1) / 3]]])
+    expected = _parse_expected_representative(3, "(1+t^3)*(1-t^2)")
+    assert character.twisted_alexander_polynomial() == expected
+
+
+def test_divisor_cover_orbit_rejects_wrong_degree_and_dimension():
+    with pytest.raises(ValueError, match="degree divides 12"):
+        torus_character_orbit(12, 5, [0] * 4, cover_degree=5)
+    with pytest.raises(ValueError, match="exactly r-1=5 entries"):
+        torus_character_orbit(12, 5, [0] * 11, cover_degree=6)
+    with pytest.raises(ValueError, match="exactly r=6 entries"):
+        TorusCharacterOrbit(12, 5, [0] * 5, [0] * 12, cover_degree=6)
+
+
 # --- Character/knot domain association ---------------------------------------
 
 @pytest.mark.parametrize("character_value", [QQ(0), QQ(1) / 5])
@@ -414,17 +430,14 @@ def test_character_method_twisted_alexander(p, q, x_val):
     assert method_result == direct_result
 
 
-def test_character_method_rejects_iterated_torus_knot():
-    # The convenience method obtains its knot from the character's homology,
-    # but it retains the direct function's single-torus-knot restriction.
+def test_character_method_accepts_iterated_torus_knot():
+    # The trivial character retains the exterior pole. Both companion
+    # copies evaluate the trefoil polynomial at the unshifted variable.
     knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
     character = Character(BranchedCoverHomology(knot, 2), [[[0], []]])
-
-    with pytest.raises(
-        NotImplementedError,
-        match="currently only implemented for positive torus knots",
-    ):
-        character.twisted_alexander_polynomial()
+    result = character.twisted_alexander_polynomial()
+    t = result.parent().gen()
+    assert result == (1 - t**5) * (1 - t + t**2)**2 / (t - 1)**2
 
 
 def test_character_method_rejects_connected_sum():

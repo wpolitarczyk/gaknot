@@ -118,6 +118,11 @@ from .invariants.torus_blanchfield import (
     yanagida_torus_blanchfield,
 )
 
+from .invariants.twisted_alexander import (
+    twisted_alexander_iterated_torus_knot,
+    zero_surgery_twisted_alexander_iterated_torus_knot,
+)
+
 # Keep a lightweight public version string available even when the package is
 # imported directly from ``src/`` rather than installed through packaging
 # metadata.  ``tests/test_version.py`` verifies that this value stays aligned
@@ -179,6 +184,8 @@ __all__ = [
     'ckp_cable_levels',
     'ckp_torus_knot_data',
     'zero_surgery_twisted_alexander_torus_knot',
+    'twisted_alexander_iterated_torus_knot',
+    'zero_surgery_twisted_alexander_iterated_torus_knot',
     'CyclotomicDiscriminantRepresentative',
     'RelativePrimeDecomposition',
     'SeifertMatrixPrimaryCheck',

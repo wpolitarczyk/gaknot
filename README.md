@@ -16,7 +16,7 @@ The package currently provides:
 - characters on the torsion of branched-cover homology;
 - Casson--Gordon signatures and nullities for supported `(2,q)`-cable sums;
 - Gilmer four-genus obstruction searches with explicit witnesses;
-- metabelian twisted Alexander polynomials for supported positive torus knots;
+- metabelian twisted Alexander polynomials for positive torus knots and their iterated cables;
 - coverage-aware metabelian twisted signature jumps for positive common-`p`
   iterated torus knots; and
 - Levine algebraic-sliceness decisions, cyclotomic discriminant norm-obstruction
@@ -202,9 +202,33 @@ twisted_alexander = character.twisted_alexander_polynomial()
 print(twisted_alexander)
 ```
 
-The twisted Alexander calculation is currently restricted to positive,
-single-summand torus knots, and the character must be defined on the
-`p`-fold cover of `T(p,q)`.
+For a positive torus knot `T(p,q)`, the method reads the cover degree `r`
+from the character. Every divisor `r >= 2` of `p` is supported. For example,
+the six-fold cover of `T(12,5)` has five generators of order five.
+
+```python
+knot = GeneralizedAlgebraicKnot.torus_knot(12, 5)
+cover = BranchedCoverHomology(knot, 6)
+chi = Character(cover, [[[QQ(1) / 5, QQ(2) / 5, 0, 0, 0]]])
+print(chi.twisted_alexander_polynomial())
+```
+
+The free rank for an arbitrary cyclic cover of a torus knot is
+`(gcd(r,p) - 1) * (gcd(r,q) - 1)`. When `r` divides `p`, the group is
+`(Z/qZ)^(r-1)` even if `r` has several prime factors.
+
+With $m=p/r$ and deck orbit $(a_0,\ldots,a_{r-1})$, the exterior
+representative extends [CKP23, Proposition 3.3](https://arxiv.org/pdf/1910.01368#page=11)
+by the geometric sum in the Fox derivative. See also
+[Morifuji and Tran, equation (3.1)](https://arxiv.org/pdf/2605.22308#page=5).
+
+$$
+\frac{(1-t^{mq})^r}{(1-t^q)\prod_{j=0}^{r-1}(t^m\zeta_q^{a_j}-1)}.
+$$
+
+For a nontrivial character this is the order of twisted first homology
+up to units. For the trivial character the method returns the torsion
+with a simple pole at $t=1$. Multiply by $t-1$ to recover the order.
 
 ### Conway--Kim--Politarczyk reconstruction data
 
@@ -230,11 +254,15 @@ print(ckp_data.exterior_twisted_alexander)
 print(zero_surgery_twisted_alexander_torus_knot(trefoil, character))
 ```
 
-The two root-multiplicity tuples record the complete divisor at the `q`-th
+The fields `ckp_data.r` and `ckp_data.m` record the cover degree and `p // r`.
+The zero-surgery representative is the exterior quotient times
+$(-1)^{r-1}/(t-1)$. The two root-multiplicity tuples cover all $(mq)$-th
 roots of unity. Positive multiplicities are zeros, negative values are poles,
 and zero means that numerator and denominator factors cancel. The distinction
 is important for the displayed rational representatives associated to trivial
-characters.
+characters. For a trivial character, multiply the exterior torsion by
+`t-1` or the zero-surgery torsion by `(t-1)^2` to obtain the corresponding
+first homology order up to units.
 
 For a signed sum of iterated torus knots with common first cabling parameter
 `p`, `knot.ckp_cable_levels()` returns the `s`-levels from CKP Proposition 5.4.
@@ -283,6 +311,60 @@ the two sums are `8/5` and `2/5` before reduction modulo one.
 The underlying `pattern_phase_orbit` also records the Smith
 coordinates of every distinguished deck translate, making the basis and
 cyclic starting-point conventions auditable.
+
+### Twisted Alexander polynomials of iterated torus knots
+
+For a single positive iterated cable, `Character.twisted_alexander_polynomial()`
+uses Litherland's decomposition at each layer. Cabling parameters can vary
+between layers. Both of these examples use the cable defined above.
+
+```python
+from gaknot import zero_surgery_twisted_alexander_iterated_torus_knot
+
+# The double cover contributes two ordinary trefoil factors.
+chi2 = Character(BranchedCoverHomology(cable, 2), [[[QQ(1) / 5], []]])
+print(chi2.twisted_alexander_polynomial())
+
+# The four-fold cover contributes two twisted trefoil factors.
+print(four_cover_character.twisted_alexander_polynomial())
+print(zero_surgery_twisted_alexander_iterated_torus_knot(
+    cable, four_cover_character
+))
+```
+
+For the outer pattern $P=T(p,q)$, write $n$ for the current cover degree,
+$h=\gcd(n,p)$ and $d=n/h$. The image $Y$ of the companion meridian is a
+weighted permutation with $h$ cycles. If $a_i$ are the full deck-orbit
+arguments in $\mathbb Q/\mathbb Z$, the product around cycle $j$ is
+
+$$
+u_j = t^{p/h}\exp\left(2\pi i\sum_{k=0}^{d-1}a_{j+kh}\right).
+$$
+
+For $d=1$, the exterior torsion is the pattern torsion times
+$\prod_j \Delta_K(u_j)$, where $K$ is the entire inner companion.
+For $d>1$, the $j$-th copy uses the induced character on the $d$-fold
+companion cover. Gluing exterior torsions gives
+
+$$
+\tau_{P(K)}(t)=\tau_P(t)\det(Y-I)\prod_{j=0}^{h-1}\tau_{K,\chi_j}(u_j).
+$$
+
+The determinant cancels the pattern's Fox denominator. Each companion
+contributes its **torsion**, so for a trivial restriction the order of
+twisted first homology is divided by $u_j-1$ up to units. This factor
+can cancel when the companion cover has positive first Betti number.
+For the four-fold example the meridian phases are
+$(-1,1,-1,1)/5$ modulo one. The two cycle products are
+$\zeta_5^{-2}t$ and $\zeta_5^2t$. The single-sheet values are in
+`transport.pattern_phase_orbit.phase_arguments`. The two closed-lift
+arguments in `transport.phase_arguments` are already summed modulo one.
+
+The computation uses one cyclotomic field containing all character values.
+As elsewhere in `Character`, free Smith coordinates are set to zero.
+The standalone CKP torus-knot interface still requires $n\mid p$.
+The recursive calculation for cables with at least two layers accepts
+all cover degrees $n\geq 2$.
 
 ### Metabelian signature jumps of common-`p` iterated torus knots
 
