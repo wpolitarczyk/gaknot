@@ -893,8 +893,9 @@ def test_nondivisible_asymmetric_characters_exponent_gt_1_and_order_checks():
     mismatched_sat = replace(
         jump_res.satellite_result,
         pattern_profile=empty_pattern,
-        total_profile=sum(
-            jump_res.satellite_result.companion_summands, empty_pattern
+        total_profile=replace(
+            sum(jump_res.satellite_result.companion_summands, empty_pattern),
+            cover_degree=2,
         ),
     )
     with pytest.raises(ValueError, match="yanagida_profile"):
