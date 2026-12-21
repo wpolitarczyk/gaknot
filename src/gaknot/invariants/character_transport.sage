@@ -34,7 +34,7 @@ companion character from the same starting sheet.
 
 from dataclasses import dataclass, field
 
-from sage.all import Integer, gcd
+from sage.all import Integer, QQ, gcd
 
 from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 from gaknot.invariants.H1_branched_cover import BranchedCoverHomology
@@ -162,7 +162,9 @@ class InducedCompanionCharacters:
         ):
             raise TypeError("component_index must be an integer.")
         component_index = int(self.component_index)
-        component_count = len(self.source_character.homology.decomposition)
+        source_homology = self.source_character.homology
+        source_decomposition = source_homology.decomposition
+        component_count = len(source_decomposition)
         if component_index < 0 or component_index >= component_count:
             raise IndexError("component_index is outside the source homology.")
 
@@ -183,6 +185,18 @@ class InducedCompanionCharacters:
 
         if self.cover_degree <= 1:
             raise ValueError("cover_degree must be greater than one.")
+        if self.cover_degree != source_homology.cover_degree:
+            raise ValueError(
+                "cover_degree must match source_character.homology.cover_degree."
+            )
+        source_sign, source_cable = source_homology.knot.description[component_index]
+        if len(source_cable) > 1 and self.companion_knot.description != [
+            (source_sign, source_cable[:-1])
+        ]:
+            raise ValueError(
+                "companion_knot must match the source component with its "
+                "outermost cable removed."
+            )
         if self.winding <= 0:
             raise ValueError("winding must be positive for a GA-knot cable.")
         if self.h != gcd(self.cover_degree, self.winding):
@@ -216,11 +230,14 @@ class InducedCompanionCharacters:
         if (
             self.pattern_phase_orbit.cover_degree != self.cover_degree
             or self.pattern_phase_orbit.p != self.winding
+            or self.pattern_phase_orbit.q != source_cable[-1][1]
             or self.pattern_phase_orbit.orbit_length != self.cover_degree
+            or self.pattern_phase_orbit.generator_values
+            != tuple(self.source_character.restrict_to_layer(component_index, 0)[0])
         ):
             raise ValueError(
-                "pattern_phase_orbit has incompatible cover, winding, or "
-                "orbit-length metadata."
+                "pattern_phase_orbit has incompatible cover, winding, "
+                "orbit-length, or generator-value metadata."
             )
 
         if not isinstance(self.characters, tuple):
@@ -230,7 +247,7 @@ class InducedCompanionCharacters:
         for character in self.characters:
             if not isinstance(character, Character):
                 raise TypeError("characters must contain Character objects.")
-            if character.homology is not self.companion_homology:
+            if character.homology != self.companion_homology:
                 raise ValueError(
                     "Every induced character must use companion_homology "
                     "as its parent."
@@ -252,10 +269,16 @@ class InducedCompanionCharacters:
 
     @property
     def phase_arguments(self):
-        """Return the arguments of the closed-lift phases in companion order."""
+        """Return the arguments of the closed-lift phases in companion order.
 
+        Phases correspond to the unsigned positive outer pattern ``(p, q)``
+        regardless of the component sign.
+        """
         phases = self.pattern_phase_orbit.phase_arguments
-        return tuple(mod_one(sum(phases[j::self.h])) for j in range(self.h))
+        h_int = int(self.h)
+        return tuple(
+            QQ(mod_one(sum(phases[j::h_int], QQ(0)))) for j in range(h_int)
+        )
 
     def __len__(self):
         """Return the number ``h`` of induced characters."""

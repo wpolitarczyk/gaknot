@@ -24,7 +24,14 @@ from repeated copies of one layer are concatenated in copy order.  The
 ``[copy][coordinate]`` for the requested structural layer.
 """
 
-from sage.all import QQ, ZZ, Rational
+from sage.all import Integer, QQ
+
+from gaknot.invariants.H1_branched_cover import (
+    BranchedCoverHomology,
+    BranchedCoverHomologyElement,
+)
+from gaknot.invariants.torus_character import _validated_exact_rational
+from gaknot.utils.utility import mod_one
 
 
 class Character:
@@ -71,7 +78,7 @@ class Character:
         """
         # A character derives all coordinate counts and moduli from its parent;
         # accepting an unrelated object would make later flattening ambiguous.
-        if type(homology).__name__ != 'BranchedCoverHomology':
+        if not isinstance(homology, BranchedCoverHomology):
             raise TypeError(f"Expected a BranchedCoverHomology object, got {type(homology)}.")
             
         self._homology = homology
@@ -79,17 +86,23 @@ class Character:
         # used by ``homology.all_invariant_factors``.
         self._values = []
 
+        if not isinstance(nested_values, (list, tuple)):
+            raise TypeError(f"nested_values must be a list or tuple. Got {type(nested_values)}.")
+
+        decomposition = homology.decomposition
         # The outer list must retain even components whose homology happens to
         # be trivial; structural positions cannot be inferred from coordinates.
-        if len(nested_values) != len(homology.decomposition):
+        if len(nested_values) != len(decomposition):
             raise ValueError(
-                f"Input structure mismatch: Knot has {len(homology.decomposition)} connected sum components, "
+                f"Input structure mismatch: Knot has {len(decomposition)} connected sum components, "
                 f"but input list has {len(nested_values)} items."
             )
 
         # Descend in the same order used by the homology decomposition:
         # connected-sum components first, then outer-to-inner layers.
-        for c_idx, (comp_data, comp_values) in enumerate(zip(homology.decomposition, nested_values)):
+        for c_idx, (comp_data, comp_values) in enumerate(zip(decomposition, nested_values)):
+            if not isinstance(comp_values, (list, tuple)):
+                raise TypeError(f"Component {c_idx} values must be a list or tuple. Got {type(comp_values)}.")
             
             # A layer remains structurally present even if ``base_factors`` is
             # empty, so the caller must supply an explicit empty value list.
@@ -101,6 +114,10 @@ class Character:
                 )
 
             for l_idx, (layer, layer_values) in enumerate(zip(layers, comp_values)):
+                if not isinstance(layer_values, (list, tuple)):
+                    raise TypeError(
+                        f"Layer values in Component {c_idx}, Layer {l_idx} must be a list or tuple. Got {type(layer_values)}."
+                    )
                 
                 # One copy has one coordinate per base factor.  Satellite
                 # recursion may produce several identical copies, all written
@@ -124,15 +141,16 @@ class Character:
                     for modulus in base_factors:
                         raw_val = layer_values[val_ptr]
                         
-                        # Work in QQ so compatibility and reduction modulo one
-                        # are exact rather than floating-point computations.
+                        # Reject floats/booleans/strings and work in exact QQ.
                         try:
-                            rational_val = QQ(raw_val)
-                        except (TypeError, ValueError):
+                            rational_val = _validated_exact_rational(
+                                raw_val, f"Comp {c_idx}, Layer {l_idx}"
+                            )
+                        except TypeError as error:
                             raise TypeError(
                                 f"Invalid character value in Comp {c_idx}, Layer {l_idx}. "
-                                f"Value must be rational. Got {raw_val}."
-                            )
+                                f"Value must be an exact rational. Got {raw_val!r}."
+                            ) from error
 
                         # The relation m*g = 0 in Z/mZ must remain true after
                         # applying chi.  Thus m*chi(g) must lie in Z, which is
@@ -158,7 +176,7 @@ class Character:
                         # and chooses its unique representative in [0,1).  In
                         # particular, negative and greater-than-one inputs are
                         # normalized before becoming observable through values.
-                        normalized_val = rational_val - rational_val.floor()
+                        normalized_val = QQ(mod_one(rational_val))
                         self._values.append(normalized_val)
                         val_ptr += 1
 
@@ -183,12 +201,20 @@ class Character:
         Raises:
             IndexError: If either structural index is outside its valid range.
         """
+        if isinstance(component_index, bool) or not isinstance(component_index, (int, Integer)):
+            raise TypeError(f"component_index must be an integer. Got {type(component_index)}.")
+        if isinstance(layer_index, bool) or not isinstance(layer_index, (int, Integer)):
+            raise TypeError(f"layer_index must be an integer. Got {type(layer_index)}.")
+        component_index = int(component_index)
+        layer_index = int(layer_index)
+
+        decomposition = self._homology.decomposition
         # Validate the component before looking up its layer count so each
         # invalid hierarchy level receives a precise error message.
-        if component_index < 0 or component_index >= len(self._homology.decomposition):
+        if component_index < 0 or component_index >= len(decomposition):
             raise IndexError(f"Component index {component_index} out of range.")
             
-        target_component = self._homology.decomposition[component_index]
+        target_component = decomposition[component_index]
         if layer_index < 0 or layer_index >= len(target_component['layers']):
             raise IndexError(f"Layer index {layer_index} out of range for component {component_index}.")
 
@@ -196,7 +222,7 @@ class Character:
         # skipping every generator belonging to earlier components.
         current_idx = 0
         for c_idx in range(component_index):
-            comp = self._homology.decomposition[c_idx]
+            comp = decomposition[c_idx]
             current_idx += self._count_factors_in_component(comp)
             
         # Then skip earlier outer-to-inner layers of the selected component.
@@ -336,7 +362,7 @@ class Character:
         """
         # Coordinate values are meaningful only for homology elements, whose
         # constructor also guarantees the expected number of coordinates.
-        if type(element).__name__ != 'BranchedCoverHomologyElement':
+        if not isinstance(element, BranchedCoverHomologyElement):
             raise TypeError(f"Expected a BranchedCoverHomologyElement, got {type(element)}.")
             
         # Equal-looking coordinate lists from different covers must not be
@@ -351,12 +377,23 @@ class Character:
             raise ValueError("Character evaluation is only defined for torsion elements.")
 
         # Coordinate orders agree by construction, so evaluation is the exact
-        # dot product in QQ.  The final subtraction reduces its class modulo Z.
-        res = 0
+        # dot product in QQ.  Initialize at QQ(0) so trivial homology (no
+        # generators) still returns QQ(0) cleanly.
+        res = QQ(0)
         for chi_i, g_i in zip(self._values, element.values):
             res += chi_i * g_i
             
-        return res - res.floor()
+        return QQ(mod_one(res))
+
+    def __eq__(self, other):
+        """Compare parent homology and normalized character values."""
+        if not isinstance(other, Character):
+            return NotImplemented
+        return self._homology == other._homology and self._values == other._values
+
+    def __hash__(self):
+        """Return a hash consistent with ``__eq__``."""
+        return hash((self._homology, tuple(self._values)))
 
     def __repr__(self):
         """Return a concise representation of the normalized flat values."""
