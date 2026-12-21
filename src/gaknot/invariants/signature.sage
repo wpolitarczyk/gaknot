@@ -29,7 +29,7 @@ import itertools
 import matplotlib.pyplot as plt
 from pathlib import Path
 import warnings
-from sage.all import Integer, Rational
+from sage.all import Integer, RR, Rational
 from gaknot.utils.utility import mod_one
 
 
@@ -146,7 +146,7 @@ class SignatureFunction:
     def __mul__(self, number):
         """Multiply every jump weight by a real scalar ``number``."""
         if isinstance(number, bool) or not isinstance(
-            number, (int, float, Integer, Rational, numbers.Real)
+            number, (int, float, Integer, Rational, type(RR(0)), numbers.Real)
         ):
             return NotImplemented
         counter = Counter({k : number * v \

@@ -376,6 +376,9 @@ def test_iterated_cable_independent_values_and_counter():
         LT_signature_iterated_torus_knot([(2, 5), (2, 3)])
     )
 
-    # Raw counter prunes cancellations and matches single-layer torus knot:
+    # Raw counter matches single-layer torus knot and prunes cross-layer cancellations:
     counter = LT_signature_iterated_torus_knot_counter([(Integer(2), Integer(3))])
     assert counter == LT_signature_torus_knot(2, 3).jumps_counter
+    cancelling_counter = LT_signature_iterated_torus_knot_counter([(2, 3), (7, 6)])
+    assert all(weight != 0 for weight in cancelling_counter.values())
+    assert QQ(13) / 42 not in cancelling_counter

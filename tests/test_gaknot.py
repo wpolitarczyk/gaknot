@@ -308,8 +308,7 @@ def test_gaknot_alexander_polynomial_parametric(desc, expected_poly):
 
 # ``len`` counts connected-sum components rather than cable layers.  Integer
 # indexing returns a new one-component knot, while slicing returns a new knot
-# containing the selected components.  Lambdas keep the fixture table compact
-# while allowing each row to state a different public-container property.
+# containing the selected components.
 def test_gaknot_container_behavior():
     """The object behaves as a container of connected-sum components."""
     k1 = GeneralizedAlgebraicKnot([(1, [(2, 3)])])

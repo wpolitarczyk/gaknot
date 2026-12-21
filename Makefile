@@ -38,12 +38,12 @@ check_env:
 	fi
 
 # Rule to convert .sage to .py
-src/gaknot/%.py: src/gaknot/%.sage
+src/gaknot/%.py: src/gaknot/%.sage | check_env
 	sage --preparse "$<"
 	mv "$<.py" "$@"
 
 # Build target to ensure all .sage files are preparsed
-build: $(PY_FILES) | check_env
+build: $(PY_FILES)
 	@echo "Build complete: All .sage files preparsed to .py"
 
 # Install the package in editable mode for development

@@ -15,7 +15,7 @@ from collections import Counter
 
 import matplotlib
 import pytest
-from sage.all import QQ
+from sage.all import Integer, QQ, RR
 
 # Select the backend before importing pyplot or the package module that imports
 # it. ``force=True`` also makes this deterministic if Sage selected a backend.
@@ -514,6 +514,8 @@ def test_signature_function_validation_and_dunders():
 
     assert (sf == 0) is False
     assert (sf == None) is False  # noqa: E711
+    assert (Integer(-1) * sf) == (-sf)
+    assert (RR(0.5) * sf).jumps_counter == {0: 0.5, QQ(1) / 2: -0.5}
     with pytest.raises(TypeError):
         _ = sf + 0
     with pytest.raises(TypeError):
@@ -524,17 +526,29 @@ def test_signature_function_validation_and_dunders():
 
 
 def test_signature_plotter_extraticks_and_invalid_cols(tmp_path):
-    """Plotter applies extraticks without special_point and rejects invalid cols."""
+    """Plotter applies extraticks without special_point, flips edge labels, and rejects invalid cols."""
+    import matplotlib.pyplot as plt
+
     sf = SignatureFunction(values=[(QQ(1) / 4, 1), (QQ(3) / 4, -1)])
-    fig = SignaturePloter.plot(
+    fig_ticks = SignaturePloter.plot(
         sf,
         extraticks=[QQ(1) / 4, QQ(3) / 4],
+        save_path=tmp_path / "extraticks_only",
+    )
+    assert (tmp_path / "extraticks_only.png").is_file()
+    ticks = list(fig_ticks.axes[0].get_xticks())
+    assert 0.25 in ticks and 0.75 in ticks
+    plt.close(fig_ticks)
+
+    fig_edge = SignaturePloter.plot(
+        sf,
         special_point=(QQ(9) / 10, 0),
         special_label="edge",
-        save_path=tmp_path / "extraticks",
+        save_path=tmp_path / "extraticks_edge",
     )
-    assert (tmp_path / "extraticks.png").is_file()
-    assert len(fig.axes) == 1
+    assert (tmp_path / "extraticks_edge.png").is_file()
+    assert len(fig_edge.axes) == 1
+    plt.close(fig_edge)
 
     for bad_cols in (True, 1.0, float("nan"), float("inf"), "2"):
         with pytest.raises(ValueError, match="positive integer"):

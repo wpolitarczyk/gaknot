@@ -42,7 +42,7 @@ def mod_one(n):
     """
     result = n - floor(n)
     if result >= 1:
-        return type(result)(0)
+        return result.parent()(0) if hasattr(result, "parent") else type(result)(0)
     return result
 
 
