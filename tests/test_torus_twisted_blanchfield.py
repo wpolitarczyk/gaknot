@@ -502,3 +502,47 @@ def test_public_models_and_their_matrices_are_immutable(two_by_five_data):
         data.X[0, 0] = 42
     with pytest.raises(ValueError, match="immutable"):
         local.theta[0, 0] = 42
+    pairing = local.pairing
+    with pytest.raises(FrozenInstanceError):
+        pairing.a = 3
+    with pytest.raises(ValueError, match="immutable"):
+        pairing.matrix[0, 0] = 42
+
+
+def test_bezout_m_gt_n_even_m4_and_exact_guards():
+    """Cover m > n Bezout, even m=4, composite n=9, involution edge cases, and exact guards."""
+    from sage.all import RR
+
+    assert canonical_bezout_coefficients(3, 2) == (-1, 2)
+    assert canonical_bezout_coefficients(5, 4) == (-1, 4)
+    assert canonical_bezout_coefficients(7, 5) == (-2, 3)
+
+    # Even m = 4 and composite n = 9:
+    for m, n, b in ((4, 5, (1, 2, 3, 4)), (2, 9, (1, 8))):
+        data = YanagidaTorusData(m, n, b)
+        assert yanagida_adjoint(data.t ** n * data.psi) == data.psi
+        local = data.local_model(1)
+        pairing = local.pairing
+        assert yanagida_involution(pairing.symmetric_order) == pairing.symmetric_order
+        well_defined = (pairing.matrix * local.theta) / pairing.symmetric_order
+        assert all(is_regular_at(entry, local.root) for entry in well_defined.list())
+
+        # Involution edge cases:
+        f = data.t ** 2 + data.zeta * data.t
+        assert yanagida_involution(data.function_field.zero()) == 0
+        assert yanagida_involution(yanagida_involution(f)) == f
+
+    with pytest.raises(TypeError, match="rational-function field"):
+        yanagida_involution(Integer(3))
+    d25 = YanagidaTorusData(2, 5, (1, 4))
+    with pytest.raises(TypeError, match="exact"):
+        local_valuation(d25.t - 1, 1.0)
+    with pytest.raises(TypeError, match="exact"):
+        local_valuation(d25.t - 1, RR(1.0))
+
+    # YanagidaLocalPairing validation:
+    p25 = d25.local_model(2).pairing
+    with pytest.raises(ValueError, match="positive integer"):
+        YanagidaLocalPairing(0, p25.root, p25.presentation, p25.matrix, p25.order, p25.symmetric_order)
+    with pytest.raises(ValueError, match="square"):
+        YanagidaLocalPairing(2, p25.root, matrix(d25.function_field, 1, 2), p25.matrix, p25.order, p25.symmetric_order)

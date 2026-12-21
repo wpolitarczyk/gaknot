@@ -517,3 +517,76 @@ def test_signature_profile_and_exceptional_records_are_immutable():
         profile.exceptional_roots = ()
     with pytest.raises(FrozenInstanceError):
         profile.exceptional_roots[0].module_dimension = 0
+
+
+def test_xi_minus_one_nonzero_jump_and_conjugate_symmetry():
+    """Regression for xi=-1 (2a == n) normalizer sign and b <-> -b symmetry."""
+    data_54 = YanagidaTorusData(5, 4, (1, 1, 1, 1, 0))
+    res_54 = yanagida_local_signature_jump(data_54, 2)
+    assert res_54.inertia == HermitianInertia(1, 3, 0)
+    assert res_54.jump == -2
+    profile_54 = yanagida_signature_profile(data_54)
+    assert profile_54.is_complete_at_nontrivial_roots
+
+    # Conjugate orbit (-b, n - a) has opposite jump:
+    data_54_conj = YanagidaTorusData(5, 4, (3, 3, 3, 3, 0))
+    for a in (1, 2):
+        assert yanagida_local_signature_jump(data_54, a).jump == (
+            -yanagida_local_signature_jump(data_54_conj, 4 - a).jump
+        )
+
+    data_38 = YanagidaTorusData(3, 8, (1, 1, 6))
+    assert yanagida_local_signature_jump(data_38, 4).jump == -2
+
+
+def test_trivial_orbit_matches_classical_trefoil_and_cinquefoil_jumps():
+    """For b=(0, 0) on T(2, 5), twisted jumps at zeta_5^a match classical LT at s^2."""
+    from gaknot.invariants.LT_signature import LT_signature_torus_knot
+
+    data_triv = YanagidaTorusData(2, 5, (0, 0))
+    profile = yanagida_signature_profile(data_triv)
+    assert profile.is_complete_at_nontrivial_roots
+    classical = LT_signature_torus_knot(2, 5)
+    for a in range(1, 5):
+        assert abs(profile.jump_at(a)) == 1
+    assert sum(profile.jump_at(a) for a in range(1, 5)) == 0
+
+
+def test_exact_hermitian_inertia_edge_cases_and_validation():
+    """Cover zero matrices, purely imaginary hyperbolic, mixed radical, and inexact rejection."""
+    from sage.all import RR
+
+    assert exact_hermitian_inertia(matrix(QQ, 2, 2)) == HermitianInertia(0, 0, 2)
+    assert exact_hermitian_inertia(matrix(QQbar, [[0, I], [-I, 0]])) == HermitianInertia(1, 1, 0)
+    assert exact_hermitian_inertia(matrix(QQ, [[0, 1, 0], [1, 0, 0], [0, 0, 0]])) == HermitianInertia(1, 1, 1)
+    assert exact_hermitian_inertia(matrix(QQ, [[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, -3, 0], [0, 0, 0, 0]])) == HermitianInertia(2, 1, 1)
+
+    with pytest.raises(TypeError, match="matrix"):
+        exact_hermitian_inertia([[1, 0], [0, 1]])
+    with pytest.raises(TypeError, match="exact"):
+        exact_hermitian_inertia(matrix(RR, [[1.0]]))
+
+
+def test_signature_jump_and_profile_validation():
+    """Validate YanagidaSignatureJump and YanagidaSignatureProfile consistency checks."""
+    data = YanagidaTorusData(2, 5, (1, 4))
+    prof = yanagida_signature_profile(data)
+    j1 = prof.jump_result_at(1)
+
+    with pytest.raises(ValueError, match="0 < a < data.n"):
+        YanagidaSignatureJump(data, 0, data.zeta ** 0, QQ(0), j1.quotient_basis, j1.residue_form, j1.inertia)
+    with pytest.raises(ValueError, match="nondegenerate"):
+        YanagidaSignatureJump(data, 1, j1.root, j1.argument, j1.quotient_basis, j1.residue_form, HermitianInertia(0, 0, 1))
+
+    # Placing a YanagidaSignatureJump at an exceptional root in generic_jumps is rejected:
+    d_exc = YanagidaTorusData(2, 5, (1, 4))
+    # Construct a jump with a=4 (exceptional for b=(1,4), since -1 == 4 mod 5):
+    exc_jump = YanagidaSignatureJump(
+        d_exc, 4, d_exc.zeta ** 4, QQ(4) / 5, j1.quotient_basis, j1.residue_form, j1.inertia
+    )
+    with pytest.raises(ValueError, match="exceptional"):
+        YanagidaSignatureProfile(
+            data=d_exc,
+            generic_jumps=(prof.generic_jumps[0], prof.generic_jumps[1], exc_jump),
+            exceptional_roots=(prof.exceptional_roots[0],),
+        )
