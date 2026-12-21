@@ -196,9 +196,33 @@ twisted_alexander = character.twisted_alexander_polynomial()
 print(twisted_alexander)
 ```
 
-The twisted Alexander calculation is currently restricted to positive,
-single-summand torus knots, and the character must be defined on the
-`p`-fold cover of `T(p,q)`.
+For a positive torus knot `T(p,q)`, the method reads the cover degree `r`
+from the character. Every divisor `r >= 2` of `p` is supported. For example,
+the six-fold cover of `T(12,5)` has five generators of order five.
+
+```python
+knot = GeneralizedAlgebraicKnot.torus_knot(12, 5)
+cover = BranchedCoverHomology(knot, 6)
+chi = Character(cover, [[[QQ(1) / 5, QQ(2) / 5, 0, 0, 0]]])
+print(chi.twisted_alexander_polynomial())
+```
+
+The free rank for an arbitrary cyclic cover of a torus knot is
+`(gcd(r,p) - 1) * (gcd(r,q) - 1)`. When `r` divides `p`, the group is
+`(Z/qZ)^(r-1)` even if `r` has several prime factors.
+
+With $m=p/r$ and deck orbit $(a_0,\ldots,a_{r-1})$, the exterior
+representative extends [CKP23, Proposition 3.3](https://arxiv.org/pdf/1910.01368#page=11)
+by the geometric sum in the Fox derivative. See also
+[Morifuji and Tran, equation (3.1)](https://arxiv.org/pdf/2605.22308#page=5).
+
+$$
+\frac{(1-t^{mq})^r}{(1-t^q)\prod_{j=0}^{r-1}(t^m\zeta_q^{a_j}-1)}.
+$$
+
+For a nontrivial character this is the order of twisted first homology
+up to units. For the trivial character the method returns the torsion
+with a simple pole at $t=1$. Multiply by $t-1$ to recover the order.
 
 ### Conway--Kim--Politarczyk reconstruction data
 
@@ -224,7 +248,9 @@ print(ckp_data.exterior_twisted_alexander)
 print(zero_surgery_twisted_alexander_torus_knot(trefoil, character))
 ```
 
-The two root-multiplicity tuples record the complete divisor at the `q`-th
+The fields `ckp_data.r` and `ckp_data.m` record the cover degree and `p // r`.
+The zero-surgery representative is the exterior quotient times
+$(-1)^{r-1}/(t-1)$. The two root-multiplicity tuples cover all $(mq)$-th
 roots of unity. Positive multiplicities are zeros, negative values are poles,
 and zero means that numerator and denominator factors cancel. The distinction
 is important for the displayed rational representatives associated to trivial

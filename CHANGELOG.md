@@ -5,6 +5,13 @@ This file records user-visible changes to `gaknot`. The project follows
 documented public API that users may rely on, not the completion of every
 possible invariant for every generalized algebraic knot.
 
+## Unreleased
+
+- Extend twisted Alexander polynomials and the CKP matrices, Fox
+  determinants, zero-surgery representatives and root multiplicities to
+  characters on every cyclic cover of degree `r >= 2` dividing `p` for
+  positive torus knots `T(p,q)`.
+
 ## 1.0.0 - 2026-09-01
 
 Version 1.0.0 is the first stable release of the substantially rebuilt

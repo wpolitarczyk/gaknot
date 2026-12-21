@@ -263,6 +263,22 @@ def test_twisted_alexander_torus_knot_nontrivial(
     assert result == expected
 
 
+def test_double_cover_of_four_by_three_has_the_geometric_correction():
+    knot = GeneralizedAlgebraicKnot.torus_knot(4, 3)
+    character = Character(BranchedCoverHomology(knot, 2), [[[QQ(1) / 3]]])
+    expected = _parse_expected_representative(3, "(1+t^3)*(1-t^2)")
+    assert character.twisted_alexander_polynomial() == expected
+
+
+def test_divisor_cover_orbit_rejects_wrong_degree_and_dimension():
+    with pytest.raises(ValueError, match="degree divides 12"):
+        torus_character_orbit(12, 5, [0] * 4, cover_degree=5)
+    with pytest.raises(ValueError, match="exactly r-1=5 entries"):
+        torus_character_orbit(12, 5, [0] * 11, cover_degree=6)
+    with pytest.raises(ValueError, match="exactly r=6 entries"):
+        TorusCharacterOrbit(12, 5, [0] * 5, [0] * 12, cover_degree=6)
+
+
 # --- Character/knot domain association ---------------------------------------
 
 @pytest.mark.parametrize("character_value", [QQ(0), QQ(1) / 5])

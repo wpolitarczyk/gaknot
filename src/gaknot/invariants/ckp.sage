@@ -6,22 +6,20 @@ This module implements the finite calculations in Sections 3 and 5.1 of
 Anthony Conway, Min Hoon Kim, and Wojciech Politarczyk,
 *Non-slice linear combinations of iterated torus knots*.
 
-For a character on the ``p``-fold branched cover of ``T(p,q)``, Proposition
-3.2 conjugates the metabelian representation to the particularly transparent
-form
+For a character on the ``r``-fold branched cover of ``T(p,q)`` with
+``p=mr``, the conjugation in Proposition 3.2 gives
 
 .. math::
 
-    c_1 \longmapsto A_p(t)^q,
+    c_1 \longmapsto A_r(t)^q,
     \qquad
     c_2 \longmapsto
-        t\,\operatorname{diag}(\zeta_q^{a_0},\ldots,
-                               \zeta_q^{a_{p-1}}),
+        t^m\,\operatorname{diag}(\zeta_q^{a_0},\ldots,
+                               \zeta_q^{a_{r-1}}).
 
-where ``A_p(t)`` is the cyclic shift matrix satisfying
-``A_p(t)^p=t I``.  The relation ``c_1^p=c_2^q`` is then visible directly.
-The determinants in the Fox-calculus quotient give Proposition 3.3 for the
-knot exterior and Corollary 3.4 for zero-framed surgery.
+The shift satisfies ``A_r(t)^r=t I``, so both sides of the group relation
+are ``t^(mq) I``. For ``r=p`` the Fox determinants recover Proposition 3.3
+for the exterior and Corollary 3.4 for zero-framed surgery.
 
 The :class:`CKPTorusKnotData` record retains every one of these intermediate
 objects.  This is intentional: a paper-reconstruction notebook should be able
@@ -41,6 +39,7 @@ the exact matrix, polynomial, root-support, and cabling-level calculations on
 which that later layer will build.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 
 from sage.all import (
@@ -96,15 +95,11 @@ def _validate_positive_torus_character(knot, character):
         raise ValueError(
             "Character must be defined on the homology of the supplied knot."
         )
-    if homology.cover_degree != p:
-        raise ValueError(
-            f"Formula requires character on the {p}-fold cover "
-            f"(the first torus parameter). Got N={homology.cover_degree}, "
-            f"expected p={p}."
-        )
 
     generator_values = character.restrict_to_layer(0, 0)[0]
-    return torus_character_orbit(p, q, generator_values)
+    return torus_character_orbit(
+        p, q, generator_values, cover_degree=homology.cover_degree
+    )
 
 
 @dataclass(frozen=True)
@@ -159,19 +154,21 @@ class CKPTorusKnotData:
 
     Args:
         orbit: A :class:`TorusCharacterOrbit` encoding the character
-            ``chi_a`` on ``H_1(Sigma_p(T(p,q)))``.
+            ``chi_a`` on ``H_1(Sigma_r(T(p,q)))``.
 
     All matrices live in ``Q(zeta_q)(t)`` and are immutable.  The fields
     ``fox_numerator_determinant`` and ``fox_denominator_determinant`` are the
     two determinants in equation (12) of the paper.  Their quotient is the
-    fixed exterior representative from Proposition 3.3; multiplying by
-    ``(-1)^(p-1)/(t-1)`` gives the zero-surgery representative in Corollary
-    3.4.
+    exterior torsion representative. We use ``(-1)^(r-1)/(t-1)`` for the
+    surgery factor, agreeing with Corollary 3.4 at ``r=p``. For the trivial
+    character these are rational torsions with poles at 1.
     """
 
     orbit: TorusCharacterOrbit
     p: object = field(init=False)
     q: object = field(init=False)
+    r: object = field(init=False)
+    m: object = field(init=False)
     coefficient_field: object = field(init=False, repr=False)
     polynomial_ring: object = field(init=False, repr=False)
     function_field: object = field(init=False, repr=False)
@@ -194,24 +191,26 @@ class CKPTorusKnotData:
 
         p = self.orbit.p
         q = self.orbit.q
+        r = self.orbit.cover_degree
+        m = p // r
         coefficient_field = CyclotomicField(q)
         zeta = coefficient_field.gen()
         polynomial_ring = PolynomialRing(coefficient_field, "t")
         function_field = polynomial_ring.fraction_field()
         t = function_field.gen()
 
-        # This is A_p(t) from equation (8): it cyclically shifts the standard
+        # This is A_r(t) from equation (8): it cyclically shifts the standard
         # basis and multiplies the vector wrapping from the final coordinate
-        # back to the first by t.  Hence A^p=tI.
-        A = matrix(function_field, p, p)
-        for row in range(p - 1):
+        # back to the first by t.  Hence A^r=tI.
+        A = matrix(function_field, r, r)
+        for row in range(r - 1):
             A[row, row + 1] = 1
-        A[p - 1, 0] = t
+        A[r - 1, 0] = t
 
         # Proposition 3.2 gives these images after a simultaneous conjugation.
         # Conjugation does not change either determinant used by Fox calculus.
         c1_image = A ** q
-        c2_image = t * matrix.diagonal(
+        c2_image = t ** m * matrix.diagonal(
             function_field,
             [zeta ** coordinate for coordinate in self.orbit.a_values],
         )
@@ -219,45 +218,49 @@ class CKPTorusKnotData:
         # The torus-knot group has relator c1^p c2^(-q).  Check its image at
         # construction time so a convention error cannot contaminate the
         # subsequent determinant formulas.
-        identity = identity_matrix(function_field, p)
+        identity = identity_matrix(function_field, r)
         if c1_image ** p != c2_image ** q:
             raise ArithmeticError("The CKP matrices do not satisfy c1^p=c2^q.")
-        if A ** p != t * identity:
-            raise ArithmeticError("The shift matrix does not satisfy A^p=tI.")
+        if A ** r != t * identity:
+            raise ArithmeticError("The shift matrix does not satisfy A^r=tI.")
 
         # Fox differentiation of c1^p c2^(-q) with respect to c1 gives
-        # 1+c1+...+c1^(p-1).  Its determinant is equation (14).
-        fox_numerator_matrix = identity_matrix(function_field, p)
-        power = identity_matrix(function_field, p)
+        # 1+c1+...+c1^(p-1). Since gcd(q,r)=1, the permutation in c1
+        # is a single r-cycle, so det(I-c1)=1-t^q. The geometric sum
+        # has determinant det(I-c1^p)/det(I-c1), even for short orbits.
+        fox_numerator_matrix = identity
+        power = identity
         for _ in range(1, p):
-            power *= c1_image
-            fox_numerator_matrix += power
+            power = power * c1_image
+            fox_numerator_matrix = fox_numerator_matrix + power
         fox_numerator_determinant = fox_numerator_matrix.det()
-        expected_numerator = (1 - t ** q) ** (p - 1)
+        expected_numerator = (1 - t ** (m * q)) ** r / (1 - t ** q)
         if fox_numerator_determinant != expected_numerator:
             raise ArithmeticError(
-                "The Fox numerator determinant disagrees with equation (14)."
+                "The Fox numerator determinant disagrees with the geometric sum."
             )
 
         # Deleting the c2 column in the Fox formula contributes det(c2-I) in
-        # the denominator; diagonal form makes equation (13) immediate.
+        # the denominator. Its diagonal entries give the product below.
         fox_denominator_determinant = (c2_image - identity).det()
         expected_denominator = function_field.one()
         for coordinate in self.orbit.a_values:
-            expected_denominator *= t * zeta ** coordinate - 1
+            expected_denominator *= t ** m * zeta ** coordinate - 1
         if fox_denominator_determinant != expected_denominator:
             raise ArithmeticError(
-                "The Fox denominator determinant disagrees with equation (13)."
+                "The Fox denominator determinant disagrees with the diagonal product."
             )
 
         exterior = fox_numerator_determinant / fox_denominator_determinant
-        zero_surgery = (-1) ** (p - 1) * exterior / (t - 1)
+        zero_surgery = (-1) ** (r - 1) * exterior / (t - 1)
 
-        exterior_roots = self._root_divisor(p, q, self.orbit.a_values, False)
-        surgery_roots = self._root_divisor(p, q, self.orbit.a_values, True)
+        exterior_roots = self._root_divisor(m, q, self.orbit.a_values, False)
+        surgery_roots = self._root_divisor(m, q, self.orbit.a_values, True)
 
         object.__setattr__(self, "p", p)
         object.__setattr__(self, "q", q)
+        object.__setattr__(self, "r", r)
+        object.__setattr__(self, "m", m)
         object.__setattr__(self, "coefficient_field", coefficient_field)
         object.__setattr__(self, "polynomial_ring", polynomial_ring)
         object.__setattr__(self, "function_field", function_field)
@@ -299,23 +302,23 @@ class CKPTorusKnotData:
         )
 
     @staticmethod
-    def _root_divisor(p, q, a_values, zero_surgery):
-        r"""Return the divisor at every ``q``-th root of unity.
+    def _root_divisor(m, q, a_values, zero_surgery):
+        r"""Return the divisor at every ``mq``-th root of unity.
 
-        The numerator contributes ``p-1`` at every ``q``-th root.  A factor
-        ``t*zeta_q^a-1`` removes one copy at exponent ``-a``, and the surgery
-        factor ``t-1`` removes one additional copy at exponent zero.
+        At t=zeta_(mq)^k the numerator contributes r. The factor 1-t^q
+        removes one copy when m divides k. Each factor t^m*zeta_q^a-1
+        removes one when k=-a modulo q, and surgery removes one at 1.
         """
+        counts = Counter(a_values)
+        r = len(a_values)
         result = []
-        for exponent in range(q):
-            denominator_count = sum(
-                Integer(coordinate == (-exponent) % q)
-                for coordinate in a_values
-            )
-            multiplicity = p - 1 - denominator_count
+        for exponent in range(m * q):
+            multiplicity = r - counts[(-exponent) % q]
+            if exponent % m == 0:
+                multiplicity -= 1
             if zero_surgery and exponent == 0:
                 multiplicity -= 1
-            result.append(CKPRootMultiplicity(q, exponent, multiplicity))
+            result.append(CKPRootMultiplicity(m * q, exponent, multiplicity))
         return tuple(result)
 
     @property
@@ -367,7 +370,7 @@ def ckp_torus_knot_data(knot, character):
 
 
 def zero_surgery_twisted_alexander_torus_knot(knot, character):
-    r"""Return the fixed Corollary 3.4 representative for ``M_T(p,q)``."""
+    r"""Return the zero-surgery torsion representative for ``M_T(p,q)``."""
     return ckp_torus_knot_data(knot, character).zero_surgery_twisted_alexander
 
 

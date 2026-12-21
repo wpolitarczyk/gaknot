@@ -112,6 +112,14 @@ def test_h1_rejects_object_with_matching_type_name():
 # One-layer decompositions: cyclic covers of ordinary torus knots
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("p, q, r", [(4, 3, 6), (12, 5, 6), (4, 3, 12), (6, 5, 10)])
+def test_torus_cover_free_rank(p, q, r):
+    """Free rank counts common roots of Delta and t^r-1, including imprimitive roots."""
+    knot = GeneralizedAlgebraicKnot.torus_knot(p, q)
+    h1 = BranchedCoverHomology(knot, r)
+    assert h1.betti_number == (gcd(p, r) - 1) * (gcd(q, r) - 1)
+
+
 # The table covers finite cyclic groups, repeated cyclic factors, trivial
 # homology, a free group, and symmetry under exchanging the torus parameters.
 @pytest.mark.parametrize("p, q, n, expected_factors, expected_str", [

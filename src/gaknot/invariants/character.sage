@@ -272,13 +272,12 @@ class Character:
     def twisted_alexander_polynomial(self):
         """Compute the metabelian twisted Alexander polynomial for ``self``.
 
-        The formula is currently implemented only for positive, one-layer
-        torus knots.  This convenience method obtains the knot from the parent
-        homology and delegates the calculation; the target function performs
-        the remaining checks, including the required relation between the
-        cover degree and the torus-knot winding parameter.
+        For a positive torus knot T(p,q), the parent homology supplies
+        the cover degree r dividing p. For the trivial character this
+        returns the exterior torsion with a simple pole at t=1.
 
         Raises:
+            ValueError: If the cover degree does not divide p.
             NotImplementedError: If the branch knot is not a positive torus
                 knot supported by the current formula.
         """
