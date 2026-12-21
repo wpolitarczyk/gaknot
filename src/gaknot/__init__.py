@@ -119,6 +119,8 @@ from .invariants.torus_blanchfield import (
 )
 
 from .invariants.twisted_alexander import (
+    twisted_alexander_polynomial,
+    zero_surgery_twisted_alexander,
     twisted_alexander_iterated_torus_knot,
     zero_surgery_twisted_alexander_iterated_torus_knot,
 )
@@ -184,6 +186,8 @@ __all__ = [
     'ckp_cable_levels',
     'ckp_torus_knot_data',
     'zero_surgery_twisted_alexander_torus_knot',
+    'twisted_alexander_polynomial',
+    'zero_surgery_twisted_alexander',
     'twisted_alexander_iterated_torus_knot',
     'zero_surgery_twisted_alexander_iterated_torus_knot',
     'CyclotomicDiscriminantRepresentative',

@@ -442,35 +442,12 @@ def test_character_method_accepts_iterated_torus_knot():
     assert result == (1 - t**5) * (1 - t + t**2)**2 / (t - 1)**2
 
 
-def test_character_method_rejects_connected_sum():
-    # Connected sums are also outside the method's current implementation
-    # domain, even when every summand is itself a positive torus knot.
-    trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
-    cinquefoil = GeneralizedAlgebraicKnot.torus_knot(2, 5)
-    knot_sum = trefoil + cinquefoil
-    character = Character(
-        BranchedCoverHomology(knot_sum, 2),
-        [[[0]], [[0]]],
-    )
-
-    with pytest.raises(
-        NotImplementedError,
-        match="currently only implemented for positive torus knots",
-    ):
-        character.twisted_alexander_polynomial()
-
-
-def test_character_method_rejects_negative_torus_knot():
-    # Mirroring changes the sign stored in the knot description; the current
-    # convenience method deliberately declines that case.
-    knot = GeneralizedAlgebraicKnot.torus_knot(2, 3, sign=-1)
-    character = Character(BranchedCoverHomology(knot, 2), [[[0]]])
-
-    with pytest.raises(
-        NotImplementedError,
-        match="currently only implemented for positive torus knots",
-    ):
-        character.twisted_alexander_polynomial()
+def test_character_method_signed_sum_trivial_character():
+    knot = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+    character = Character(BranchedCoverHomology(knot, 2), [[[0]], [[0]]])
+    exterior = character.twisted_alexander_polynomial()
+    t = exterior.parent().gen()
+    assert exterior == (1+t+t**2)*(1+t+t**2+t**3+t**4)/(1-t)
 
 
 def test_character_method_supports_large_p_small_q():

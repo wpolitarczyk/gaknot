@@ -1,4 +1,4 @@
-"""Exterior torsion for positive torus knots and their iterated cables."""
+"""Metabelian Alexander torsion for signed sums of iterated torus knots."""
 
 from sage.all import CyclotomicField, Integer, PolynomialRing, QQ, gcd, lcm, prod
 
@@ -141,23 +141,32 @@ def twisted_alexander_iterated_torus_knot(knot, character):
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError("knot must be a GeneralizedAlgebraicKnot object.")
-    if not isinstance(character, Character):
-        raise TypeError("Expected a Character object.")
     if not knot.is_iterated_torus_knot():
         raise ValueError("Expected a single positive iterated torus knot.")
-    if character.homology.knot.description != knot.description:
-        raise ValueError("Character must be defined on the homology of the supplied knot.")
-    if knot.is_positive_torus_knot():
-        return twisted_alexander_torus_knot(knot, character)
-
-    return _cycle_torsion(character)
+    return twisted_alexander_polynomial(knot, character)
 
 
 def _cycle_torsion(character):
     order = lcm([value.denominator() for value in character.values] or [1])
+    knot = character.homology.knot
+    if knot.is_negative_torus_knot():
+        # Match the field of the positive CKP representative on divisor covers.
+        p, q = knot.description[0][1][0]
+        if p % character.homology.cover_degree == 0:
+            order = q
     field = CyclotomicField(order)
     t = PolynomialRing(field, "t").fraction_field().gen()
-    return _cable_torsion(character, t, field.gen(), order)
+    zeta = field.gen()
+    if len(knot) == 1:
+        return _cable_torsion(character, t, zeta, order)
+
+    # Deleting the common meridian column gives one block per summand.
+    # Each separate Fox quotient already divided by the meridian determinant.
+    factors = (
+        _cable_torsion(character.restrict_to_component(i), t, zeta, order)
+        for i in range(len(knot))
+    )
+    return _meridian_det(character, t) ** (len(knot) - 1) * prod(factors)
 
 
 def zero_surgery_twisted_alexander_iterated_torus_knot(knot, character):
@@ -165,3 +174,27 @@ def zero_surgery_twisted_alexander_iterated_torus_knot(knot, character):
     exterior = twisted_alexander_iterated_torus_knot(knot, character)
     t = exterior.parent().gen()
     return exterior / _meridian_det(character, t)
+
+
+def twisted_alexander_polynomial(knot, character):
+    r"""Return the exterior Fox quotient of a signed GA-knot in any cyclic degree.
+
+    The marking on an orientation-reversed mirror transports the positive
+    meridian, deck action and Smith basis. The recursion therefore uses the
+    same phase arguments on either sign. Keep all summands, even inverse pairs.
+    """
+    if not isinstance(knot, GeneralizedAlgebraicKnot):
+        raise TypeError("knot must be a GeneralizedAlgebraicKnot object.")
+    if not isinstance(character, Character):
+        raise TypeError("Expected a Character object.")
+    if character.homology.knot != knot:
+        raise ValueError("Character must be defined on the homology of the supplied knot.")
+    if knot.is_positive_torus_knot():
+        return twisted_alexander_torus_knot(knot, character)
+    return _cycle_torsion(character)
+
+
+def zero_surgery_twisted_alexander(knot, character):
+    """Fill the final exterior once, including for a connected sum."""
+    exterior = twisted_alexander_polynomial(knot, character)
+    return exterior / _meridian_det(character, exterior.parent().gen())
