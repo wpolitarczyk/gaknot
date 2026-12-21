@@ -4,7 +4,7 @@ import pytest
 from sage.all import QQ, CyclotomicField
 from gaknot import (
     BranchedCoverHomology, Character, GeneralizedAlgebraicKnot as Knot,
-    twisted_alexander_polynomial, zero_surgery_twisted_alexander,
+    twisted_alexander_h1_order, twisted_alexander_polynomial, zero_surgery_twisted_alexander,
 )
 
 
@@ -58,3 +58,31 @@ def test_signed_sum_odd_degree_no_smith_generators():
     exterior = chi.twisted_alexander_polynomial()
     t = exterior.parent().gen()
     assert exterior == (1-t+t**2)**2 / (t-1)
+
+
+@pytest.mark.parametrize("nonzero", range(4))
+def test_h1_order_counts_nonzero_restrictions(nonzero):
+    trefoil = Knot.torus_knot(2, 3)
+    knot = trefoil + (-trefoil) + trefoil
+    values = [[[QQ(1)/3 if i < nonzero else 0]] for i in range(3)]
+    chi = Character(BranchedCoverHomology(knot, 2), values)
+    exterior = twisted_alexander_h1_order(knot, chi)
+    surgery = twisted_alexander_h1_order(knot, chi, zero_surgery=True)
+    t = exterior.parent().gen()
+    # A single trefoil gives orders (t-1, 1) for a nonzero character
+    # and (Phi_3, Phi_3) for the trivial character.
+    trivial = (t**2+t+1)**(3-nonzero)
+    correction = (t-1)**max(nonzero-1, 0)
+    assert exterior == trivial * (t-1)**nonzero * correction
+    assert surgery == trivial * correction**2
+
+
+def test_free_rank_can_cancel_both_trivial_character_poles():
+    knot = Knot.torus_knot(2, 3)
+    chi = Character(BranchedCoverHomology(knot, 6), [[[0, 0]]])
+    assert zero_surgery_twisted_alexander(knot, chi) == 1
+    for filled in (False, True):
+        order = twisted_alexander_h1_order(knot, chi, zero_surgery=filled)
+        assert order == (order.parent().gen()-1)**2
+    with pytest.raises(TypeError, match="boolean"):
+        twisted_alexander_h1_order(knot, chi, zero_surgery="False")

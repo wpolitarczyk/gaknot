@@ -198,3 +198,22 @@ def zero_surgery_twisted_alexander(knot, character):
     """Fill the final exterior once, including for a connected sum."""
     exterior = twisted_alexander_polynomial(knot, character)
     return exterior / _meridian_det(character, exterior.parent().gen())
+
+
+def twisted_alexander_h1_order(knot, character, *, zero_surgery=False):
+    """Return the monic twisted H_1 order of the exterior or zero surgery.
+
+    A trivial character contributes H_0 of order t-1, and also H_2 of
+    that order after filling. Detect it from all coordinates because
+    cancellation may hide these factors in the torsion denominator.
+    """
+    if not isinstance(zero_surgery, bool):
+        raise TypeError("zero_surgery must be a boolean.")
+    torsion = zero_surgery_twisted_alexander if zero_surgery else twisted_alexander_polynomial
+    result = torsion(knot, character)
+    if not any(character.values):
+        t = result.parent().gen()
+        result *= (t - 1) ** (2 if zero_surgery else 1)
+    if result.denominator().degree() > 0:
+        raise ArithmeticError("Twisted H_1 order has an unexpected denominator.")
+    return result.numerator().monic()
