@@ -122,21 +122,21 @@ from sage.all import (
     gcd,
 )
 
+from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 from gaknot.invariants.algebraic_concordance import (
     AlgebraicCablingCoordinates,
+    CablingExpansionTerm,
+    _extract_coordinates_from_description,
+    _looks_like_coordinate_sequence,
     algebraic_cabling_coordinates,
     algebraic_concordance_invariants,
 )
 from gaknot.invariants.cyclotomic_discriminant import (
-    _is_integer,
     _validated_integer,
-    cabled_torus_seifert_matrix,
-    cyclotomic_discriminant_representative,
     cyclotomic_field_cached,
     cyclotomic_hermitian_scalar,
     cyclotomic_support,
     normalize_cabling_generator,
-    relative_prime_decomposition,
     seifert_matrix_primary_check,
 )
 from gaknot.invariants.torus_twisted_blanchfield import (
@@ -146,8 +146,25 @@ from gaknot.utils.utility import alexander_polynomial_torus_knot
 
 
 def laurent_involution(element):
-    r"""Apply the Laurent-polynomial involution :math:`f(t) \mapsto f(t^{-1})`."""
+    r"""Apply the Laurent-polynomial involution :math:`f(t) \mapsto \overline{f}(t^{-1})`.
+
+    Coefficients supporting ``.conjugate()`` are complex-conjugated alongside
+    inverting the indeterminate :math:`t \mapsto t^{-1}`.
+    """
+    if not hasattr(element, "parent"):
+        raise TypeError(
+            f"element must belong to an exact univariate LaurentPolynomialRing. Got {type(element)}."
+        )
     parent = element.parent()
+    if (
+        "LaurentPolynomial" not in type(parent).__name__
+        or not hasattr(parent, "ngens")
+        or parent.ngens() != 1
+        or not parent.is_exact()
+    ):
+        raise TypeError(
+            f"element must belong to an exact univariate LaurentPolynomialRing. Got {parent}."
+        )
     t = parent.gen()
     exponents = element.exponents()
     coefficients = element.coefficients()
@@ -159,6 +176,21 @@ def laurent_involution(element):
     return result
 
 
+def _laurent_shifted_quo_rem(dividend, divisor):
+    """Return ``(laurent_ring, min_div_exp, min_den_exp, quotient_poly, remainder_poly)``."""
+    laurent_ring = dividend.parent()
+    if divisor.parent() != laurent_ring:
+        raise TypeError("dividend and divisor must belong to the same Laurent ring.")
+    t = laurent_ring.gen()
+    poly_ring = PolynomialRing(laurent_ring.base_ring(), "t")
+    min_div_exp = Integer(min(dividend.exponents()))
+    min_den_exp = Integer(min(divisor.exponents()))
+    shifted_num = poly_ring(dividend * (t ** (-min_div_exp)))
+    shifted_den = poly_ring(divisor * (t ** (-min_den_exp)))
+    quotient_poly, remainder_poly = shifted_num.quo_rem(shifted_den)
+    return laurent_ring, min_div_exp, min_den_exp, quotient_poly, remainder_poly
+
+
 def _laurent_exact_quotient(dividend, divisor):
     r"""Divide two nonzero Laurent polynomials over ``ZZ`` or ``QQ`` exactly.
 
@@ -166,41 +198,33 @@ def _laurent_exact_quotient(dividend, divisor):
     minimum exponents, performs exact polynomial ``quo_rem``, and restores the
     Laurent shift.
     """
+    if dividend.parent() != divisor.parent():
+        raise TypeError("dividend and divisor must belong to the same Laurent ring.")
     if divisor.is_zero():
         raise ZeroDivisionError("Cannot divide by zero Laurent polynomial.")
     if dividend.is_zero():
         return dividend
 
-    laurent_ring = dividend.parent()
-    t = laurent_ring.gen()
-    poly_ring = PolynomialRing(laurent_ring.base_ring(), "t")
-
-    min_div_exp = Integer(min(dividend.exponents()))
-    min_den_exp = Integer(min(divisor.exponents()))
-
-    shifted_num = poly_ring(dividend * (t ** (-min_div_exp)))
-    shifted_den = poly_ring(divisor * (t ** (-min_den_exp)))
-
-    quotient_poly, remainder_poly = shifted_num.quo_rem(shifted_den)
+    laurent_ring, min_div_exp, min_den_exp, quotient_poly, remainder_poly = (
+        _laurent_shifted_quo_rem(dividend, divisor)
+    )
     if not remainder_poly.is_zero():
         raise ArithmeticError(
             f"Laurent division was not exact: remainder={remainder_poly}."
         )
+    t = laurent_ring.gen()
     return laurent_ring(quotient_poly) * (t ** (min_div_exp - min_den_exp))
 
 
 def _laurent_is_divisible_by(dividend, divisor):
     """Return whether ``divisor`` divides ``dividend`` in their Laurent ring."""
+    if dividend.parent() != divisor.parent():
+        raise TypeError("dividend and divisor must belong to the same Laurent ring.")
     if dividend.is_zero():
         return True
-    laurent_ring = dividend.parent()
-    t = laurent_ring.gen()
-    poly_ring = PolynomialRing(laurent_ring.base_ring(), "t")
-    min_div_exp = Integer(min(dividend.exponents()))
-    min_den_exp = Integer(min(divisor.exponents()))
-    shifted_num = poly_ring(dividend * (t ** (-min_div_exp)))
-    shifted_den = poly_ring(divisor * (t ** (-min_den_exp)))
-    _, rem = shifted_num.quo_rem(shifted_den)
+    if divisor.is_zero():
+        return False
+    _, _, _, _, rem = _laurent_shifted_quo_rem(dividend, divisor)
     return rem.is_zero()
 
 
@@ -217,6 +241,8 @@ def _substitute_laurent_power(laurent_poly, M):
 
 def _evaluate_laurent_at_unit(laurent_poly, z):
     r"""Evaluate a Laurent polynomial at an invertible element ``z``."""
+    if z.is_zero():
+        raise ZeroDivisionError("Cannot evaluate Laurent polynomial at zero.")
     parent = z.parent()
     result = parent.zero()
     for exp, coeff in zip(laurent_poly.exponents(), laurent_poly.coefficients()):
@@ -233,6 +259,9 @@ def _laurent_mod_cyclotomic_at_root(numerator_laurent, cofactor_laurent, d):
     :math:`\Phi_d(t)` using the extended Euclidean algorithm in :math:`\mathbb Q[t]`,
     and maps the reduced residue polynomial to :math:`F_d = \mathbb Q(\zeta_d)`.
     """
+    d = _validated_integer(d, "d")
+    if d < 3:
+        raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
     poly_ring = PolynomialRing(QQ, "t")
     t_poly = poly_ring.gen()
     phi_d = poly_ring(cyclotomic_polynomial(d))
@@ -390,9 +419,16 @@ class YanagidaOrdinaryTorusBlanchfield:
 
 
 @lru_cache(maxsize=None)
+def _cached_yanagida_torus_blanchfield(p, q):
+    """Internal cached constructor for :class:`YanagidaOrdinaryTorusBlanchfield`."""
+    return YanagidaOrdinaryTorusBlanchfield(p, q)
+
+
 def yanagida_torus_blanchfield(p, q):
     """Return cached :class:`YanagidaOrdinaryTorusBlanchfield` for ``T(p,q)``."""
-    return YanagidaOrdinaryTorusBlanchfield(p, q)
+    p = _validated_integer(p, "p")
+    q = _validated_integer(q, "q")
+    return _cached_yanagida_torus_blanchfield(p, q)
 
 
 @dataclass(frozen=True)
@@ -724,13 +760,6 @@ def yanagida_satellite_blanchfield_blocks(
     returns the reduced Witt representative
     :func:`yanagida_reduced_witt_blocks`.
     """
-    from gaknot.core.gaknot import GeneralizedAlgebraicKnot
-    from gaknot.invariants.algebraic_concordance import (
-        CablingExpansionTerm,
-        _extract_coordinates_from_description,
-        _looks_like_coordinate_sequence,
-    )
-
     if reduce_witt:
         return yanagida_reduced_witt_blocks(knot_or_terms)
 

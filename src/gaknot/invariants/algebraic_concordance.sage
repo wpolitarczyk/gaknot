@@ -74,6 +74,7 @@ from gaknot.invariants.cyclotomic_discriminant import (
     relative_prime_decomposition,
 )
 from gaknot.invariants.signature import SignatureFunction
+from gaknot.utils.utility import validated_exact_rational
 
 
 ALGEBRAIC_CONCORDANCE_CRITERION_VERSION = "levine-landherr-hasse-v1"
@@ -375,9 +376,7 @@ class AlgebraicCablingCoordinates:
 
     def __add__(self, other):
         if not isinstance(other, AlgebraicCablingCoordinates):
-            raise TypeError(
-                "Can only add another AlgebraicCablingCoordinates object."
-            )
+            return NotImplemented
         combined = dict(self.coordinates)
         for triple, coeff in other.coordinates:
             combined[triple] = combined.get(triple, Integer(0)) + coeff
@@ -390,11 +389,14 @@ class AlgebraicCablingCoordinates:
             expanded_terms=(),
         )
 
+    def __radd__(self, other):
+        if other == 0 and not isinstance(other, bool):
+            return self
+        return NotImplemented
+
     def __sub__(self, other):
         if not isinstance(other, AlgebraicCablingCoordinates):
-            raise TypeError(
-                "Can only subtract another AlgebraicCablingCoordinates object."
-            )
+            return NotImplemented
         return self + (-other)
 
     def __mul__(self, scalar):
@@ -467,17 +469,17 @@ def _looks_like_coordinate_sequence(seq):
         return False
     left, right = first_item
     if (
-        _is_integer(left)
+        not isinstance(left, (list, tuple))
         and isinstance(right, (list, tuple))
         and len(right) == 3
-        and all(_is_integer(x) for x in right)
+        and not any(isinstance(x, (list, tuple)) for x in right)
     ):
         return True
     if (
-        _is_integer(right)
+        not isinstance(right, (list, tuple))
         and isinstance(left, (list, tuple))
         and len(left) == 3
-        and all(_is_integer(x) for x in left)
+        and not any(isinstance(x, (list, tuple)) for x in left)
     ):
         return True
     return False
@@ -564,9 +566,9 @@ class SignatureJumpWitness:
     midpoint_value: Integer
 
     def __post_init__(self):
-        arg = QQ(self.argument)
-        if not (0 <= arg < 1):
-            raise ValueError("Witness argument must lie in [0, 1).")
+        arg = validated_exact_rational(self.argument, "argument")
+        if not (0 < arg < 1):
+            raise ValueError("Witness argument must lie in (0, 1).")
         half_jump = _validated_integer(self.half_jump, "half_jump")
         if half_jump == 0:
             raise ValueError("Signature witness must have a nonzero half_jump.")
@@ -618,6 +620,54 @@ class PrimaryConcordanceComponent:
             raise TypeError(
                 "discriminant must be a CyclotomicDiscriminantRepresentative or None."
             )
+        candidate_primes = tuple(
+            _validated_integer(p, "candidate_prime")
+            for p in self.candidate_primes
+        )
+        inert_primes = tuple(
+            _validated_integer(p, "inert_prime") for p in self.inert_primes
+        )
+        split_primes = tuple(
+            _validated_integer(p, "split_prime") for p in self.split_primes
+        )
+        ramified_primes = tuple(
+            _validated_integer(p, "ramified_prime")
+            for p in self.ramified_primes
+        )
+        obstruction_primes = tuple(
+            _validated_integer(ell, "obstruction_prime")
+            for ell in self.obstruction_primes
+        )
+        for p in (
+            candidate_primes
+            + inert_primes
+            + split_primes
+            + ramified_primes
+            + obstruction_primes
+        ):
+            if not is_prime(p):
+                raise ValueError(f"Prime entry must be prime. Got {p}.")
+
+        valuations_by_prime = tuple(
+            (
+                _validated_integer(ell, "valuation prime"),
+                _validated_integer(val, "valuation"),
+            )
+            for ell, val in self.valuations_by_prime
+        )
+        inert_parities = tuple(
+            (
+                _validated_integer(ell, "inert prime"),
+                _validated_integer(par, "inert parity"),
+            )
+            for ell, par in self.inert_parities
+        )
+        for ell, par in inert_parities:
+            if not is_prime(ell):
+                raise ValueError(f"Inert prime must be prime. Got {ell}.")
+            if par not in (0, 1):
+                raise ValueError(f"Inert parity must be 0 or 1. Got {par}.")
+
         object.__setattr__(self, "d", d)
         object.__setattr__(self, "signed_rank_sum", signed_rank_sum)
         object.__setattr__(self, "reduced_rank", reduced_rank)
@@ -626,48 +676,14 @@ class PrimaryConcordanceComponent:
             "contributing_coordinates",
             tuple(self.contributing_coordinates),
         )
-        object.__setattr__(
-            self,
-            "candidate_primes",
-            tuple(Integer(p) for p in self.candidate_primes),
-        )
-        object.__setattr__(
-            self,
-            "inert_primes",
-            tuple(Integer(p) for p in self.inert_primes),
-        )
-        object.__setattr__(
-            self,
-            "split_primes",
-            tuple(Integer(p) for p in self.split_primes),
-        )
-        object.__setattr__(
-            self,
-            "ramified_primes",
-            tuple(Integer(p) for p in self.ramified_primes),
-        )
-        object.__setattr__(
-            self,
-            "valuations_by_prime",
-            tuple(
-                (Integer(ell), Integer(val))
-                for ell, val in self.valuations_by_prime
-            ),
-        )
+        object.__setattr__(self, "candidate_primes", candidate_primes)
+        object.__setattr__(self, "inert_primes", inert_primes)
+        object.__setattr__(self, "split_primes", split_primes)
+        object.__setattr__(self, "ramified_primes", ramified_primes)
+        object.__setattr__(self, "valuations_by_prime", valuations_by_prime)
         object.__setattr__(self, "term_valuations", tuple(self.term_valuations))
-        object.__setattr__(
-            self,
-            "inert_parities",
-            tuple(
-                (Integer(ell), Integer(par))
-                for ell, par in self.inert_parities
-            ),
-        )
-        object.__setattr__(
-            self,
-            "obstruction_primes",
-            tuple(Integer(ell) for ell in self.obstruction_primes),
-        )
+        object.__setattr__(self, "inert_parities", inert_parities)
+        object.__setattr__(self, "obstruction_primes", obstruction_primes)
 
 
 @dataclass(frozen=True)
@@ -745,12 +761,19 @@ class AlgebraicConcordanceResult:
 
         parity_done = bool(self.parity_stage_completed)
         obstructions = tuple(
-            (Integer(d), Integer(ell)) for d, ell in self.obstruction_pairs
+            (_validated_integer(d, "d"), _validated_integer(ell, "ell"))
+            for d, ell in self.obstruction_pairs
         )
         parities = tuple(
-            ((Integer(d), Integer(ell)), Integer(p))
+            (
+                (_validated_integer(d, "d"), _validated_integer(ell, "ell")),
+                _validated_integer(p, "parity"),
+            )
             for (d, ell), p in self.tested_parities
         )
+        for (_, _), p in parities:
+            if p not in (0, 1):
+                raise ValueError(f"Tested parity must be 0 or 1. Got {p}.")
         expected_obstructions = tuple(
             pair for pair, parity in parities if parity != 0
         )
@@ -758,6 +781,32 @@ class AlgebraicConcordanceResult:
             raise ValueError(
                 "obstruction_pairs must match the nonzero entries of tested_parities."
             )
+
+        tested_indices = tuple(
+            _validated_integer(d, "tested_cyclotomic_index")
+            for d in self.tested_cyclotomic_indices
+        )
+        candidate_primes = tuple(
+            _validated_integer(p, "candidate_prime")
+            for p in self.candidate_primes
+        )
+        primary_components = tuple(self.primary_components)
+        for comp in primary_components:
+            if not isinstance(comp, PrimaryConcordanceComponent):
+                raise TypeError(
+                    "primary_components must contain PrimaryConcordanceComponent objects."
+                )
+        discriminants = None
+        if self.discriminants is not None:
+            discriminants = tuple(
+                (_validated_integer(d, "d"), rep)
+                for d, rep in self.discriminants
+            )
+            for _, rep in discriminants:
+                if not isinstance(rep, CyclotomicDiscriminantRepresentative):
+                    raise TypeError(
+                        "discriminants values must be CyclotomicDiscriminantRepresentative objects."
+                    )
 
         if not sig_zero:
             if not isinstance(self.signature_witness, SignatureJumpWitness):
@@ -768,7 +817,7 @@ class AlgebraicConcordanceResult:
                 raise ValueError(
                     "parity_stage_completed must be False when signature is nonzero."
                 )
-            if self.algebraic_order != Infinity or self.is_algebraically_slice:
+            if self.algebraic_order is not Infinity or self.is_algebraically_slice:
                 raise ValueError(
                     "Nonzero signature requires algebraic_order=Infinity and "
                     "is_algebraically_slice=False."
@@ -776,6 +825,15 @@ class AlgebraicConcordanceResult:
             if self.reason != "nonzero_signature":
                 raise ValueError(
                     "Nonzero signature requires reason='nonzero_signature'."
+                )
+            if (
+                tested_indices
+                or parities
+                or primary_components
+                or discriminants is not None
+            ):
+                raise ValueError(
+                    "Nonzero-signature certificate cannot carry parity or discriminant data."
                 )
         else:
             if self.signature_witness is not None:
@@ -819,39 +877,21 @@ class AlgebraicConcordanceResult:
             "is_algebraically_slice",
             bool(self.is_algebraically_slice),
         )
-        if self.algebraic_order != Infinity:
+        if self.algebraic_order is not Infinity:
             object.__setattr__(
                 self,
                 "algebraic_order",
                 _validated_integer(self.algebraic_order, "algebraic_order"),
             )
         object.__setattr__(self, "signature_is_zero", sig_zero)
-        object.__setattr__(
-            self,
-            "tested_cyclotomic_indices",
-            tuple(Integer(d) for d in self.tested_cyclotomic_indices),
-        )
-        object.__setattr__(
-            self,
-            "candidate_primes",
-            tuple(Integer(p) for p in self.candidate_primes),
-        )
+        object.__setattr__(self, "tested_cyclotomic_indices", tested_indices)
+        object.__setattr__(self, "candidate_primes", candidate_primes)
         object.__setattr__(self, "parity_stage_completed", parity_done)
         object.__setattr__(self, "tested_parities", parities)
         object.__setattr__(self, "obstruction_pairs", obstructions)
-        object.__setattr__(
-            self,
-            "primary_components",
-            tuple(self.primary_components),
-        )
-        if self.discriminants is not None:
-            object.__setattr__(
-                self,
-                "discriminants",
-                tuple(
-                    (Integer(d), rep) for d, rep in self.discriminants
-                ),
-            )
+        object.__setattr__(self, "primary_components", primary_components)
+        if discriminants is not None:
+            object.__setattr__(self, "discriminants", discriminants)
 
     @property
     def supported_cyclotomic_indices(self):
@@ -1109,7 +1149,7 @@ class AlgebraicConcordanceLatticeResult:
       :math:`[L:A] = 2^s`, and :math:`\dim_{\mathbb F_2}(A/2L) = r - s`.
     """
 
-    level: object
+    level: Integer
     generators: tuple
     jump_arguments: tuple = field(repr=False)
     jump_matrix: object = field(repr=False)
@@ -1125,6 +1165,36 @@ class AlgebraicConcordanceLatticeResult:
     mod_2_kernel_dimension: Integer = Integer(0)
     slice_lattice_basis_matrix: object = field(default=None, repr=False)
     slice_lattice_vectors: tuple = field(default=(), repr=False)
+
+    def __post_init__(self):
+        level = _validated_integer(self.level, "level")
+        if level < 1:
+            raise ValueError(f"level must be >= 1. Got {level}.")
+        sig_rank = _validated_integer(
+            self.signature_kernel_rank, "signature_kernel_rank"
+        )
+        par_rank = _validated_integer(self.parity_rank, "parity_rank")
+        slice_rank = _validated_integer(
+            self.slice_lattice_rank, "slice_lattice_rank"
+        )
+        slice_index = _validated_integer(
+            self.slice_lattice_index, "slice_lattice_index"
+        )
+        mod2_dim = _validated_integer(
+            self.mod_2_kernel_dimension, "mod_2_kernel_dimension"
+        )
+        if sig_rank < 0 or par_rank < 0 or slice_rank != sig_rank or mod2_dim != sig_rank - par_rank:
+            raise ValueError("Inconsistent lattice rank invariants.")
+        if slice_index != Integer(2) ** par_rank:
+            raise ValueError(
+                f"slice_lattice_index must equal 2^{par_rank}. Got {slice_index}."
+            )
+        object.__setattr__(self, "level", level)
+        object.__setattr__(self, "signature_kernel_rank", sig_rank)
+        object.__setattr__(self, "parity_rank", par_rank)
+        object.__setattr__(self, "slice_lattice_rank", slice_rank)
+        object.__setattr__(self, "slice_lattice_index", slice_index)
+        object.__setattr__(self, "mod_2_kernel_dimension", mod2_dim)
 
 
 def _vector_to_coordinates(generators, column_vector):
@@ -1156,12 +1226,14 @@ def algebraic_concordance_lattice(generators_or_level):
                 "generators_or_level must be an integer level N or a sequence "
                 "of (M, p, q) triples."
             )
-        normalized = sorted(
-            {
-                normalize_cabling_generator(*triple)
-                for triple in generators_or_level
-            }
-        )
+        normalized_set = set()
+        for triple in generators_or_level:
+            if not isinstance(triple, (list, tuple)) or len(triple) != 3:
+                raise ValueError(
+                    "Each generator must be a triple (M, p, q)."
+                )
+            normalized_set.add(normalize_cabling_generator(*triple))
+        normalized = sorted(normalized_set)
         generators = tuple(normalized)
         level = (
             Integer(lcm([M * p * q for M, p, q in generators]))
@@ -1227,14 +1299,15 @@ def algebraic_concordance_lattice(generators_or_level):
 
     # Verify saturation of the integer kernel basis when r > 0.
     if r > 0:
-        snf_diag = [ B_rows.elementary_divisors()[i] for i in range(int(r)) ]
+        snf_diag = B_rows.elementary_divisors()[: int(r)]
         if any(div != 1 for div in snf_diag):
             raise ArithmeticError(
                 f"Integer kernel basis is not saturated: elementary divisors {snf_diag}."
             )
 
+    supports_by_gen = {t: frozenset(cyclotomic_support(*t)) for t in generators}
     supported_ds = sorted(
-        {d for t in generators for d in cyclotomic_support(*t)}
+        {d for t in generators for d in supports_by_gen[t]}
     )
     primes = sorted(
         {ell for t in generators for ell in generator_prime_divisors(*t)}
@@ -1254,7 +1327,7 @@ def algebraic_concordance_lattice(generators_or_level):
             [
                 [
                     cyclotomic_scalar_valuation(*t, d, ell)
-                    if d in cyclotomic_support(*t)
+                    if d in supports_by_gen[t]
                     else 0
                     for t in generators
                 ]
