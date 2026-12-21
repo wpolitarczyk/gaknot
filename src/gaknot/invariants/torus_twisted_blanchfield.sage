@@ -194,9 +194,12 @@ def yanagida_involution(value):
         or not hasattr(value, "numerator")
         or not hasattr(value, "denominator")
         or not hasattr(function_field, "ring")
+        or not hasattr(function_field, "ngens")
+        or function_field.ngens() != 1
+        or not function_field.is_exact()
     ):
         raise TypeError(
-            "value must belong to a univariate rational-function field."
+            "value must belong to an exact univariate rational-function field."
         )
     if value.is_zero():
         return function_field.zero()
@@ -226,10 +229,16 @@ def yanagida_adjoint(matrix_value):
 
 def _validated_exact_root(root):
     """Reject inexact floating-point or non-scalar root values."""
-    if isinstance(root, (bool, float, complex, str)) or root is None:
-        raise TypeError("root must be an exact number.")
-    if hasattr(root, "parent") and not root.parent().is_exact():
-        raise TypeError("root must belong to an exact ring or field.")
+    if (
+        isinstance(root, (bool, float, complex, str, list, tuple, dict))
+        or root is None
+    ):
+        raise TypeError("root must be an exact scalar number.")
+    if hasattr(root, "parent"):
+        if not root.parent().is_exact():
+            raise TypeError("root must belong to an exact ring or field.")
+    elif not isinstance(root, int):
+        raise TypeError("root must be an exact scalar number.")
     return root
 
 
@@ -276,6 +285,7 @@ def is_regular_at(value, root):
 
 def is_local_unit(value, root):
     """Return whether ``value`` is invertible in the local ring at ``root``."""
+    _validated_exact_root(root)
     return not value.is_zero() and local_valuation(value, root) == 0
 
 

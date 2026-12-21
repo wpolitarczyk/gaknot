@@ -297,10 +297,14 @@ class YanagidaSignatureJump:
         a = _validated_integer(self.a, "a")
         if a <= 0 or a >= self.data.n:
             raise ValueError("a must satisfy 0 < a < data.n.")
+        if any((-coord) % self.data.n == a for coord in self.data.b):
+            raise ValueError(f"Root a={a} is exceptional, not generic.")
         if self.argument != QQ(a) / self.data.n:
             raise ValueError("argument must equal a / data.n.")
         if self.root != self.data.zeta ** a:
             raise ValueError("root must equal data.zeta ** a.")
+        if not hasattr(self.quotient_basis, "nrows") or not hasattr(self.residue_form, "nrows"):
+            raise TypeError("quotient_basis and residue_form must be Sage matrices.")
         if not isinstance(self.inertia, HermitianInertia):
             raise TypeError("inertia must be a HermitianInertia object.")
         if self.inertia.nullity != 0:
