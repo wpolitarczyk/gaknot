@@ -1,3 +1,5 @@
+"""Shared algebraic, Alexander-polynomial, and legacy Sage import utilities."""
+
 import importlib
 import os
 import sys
@@ -93,10 +95,14 @@ def import_sage(module_name, package=None, path=''):
         package - use only if module is used as a part of a package
     Return:
         module
+    Raises:
+        EnvironmentError: If ``sage`` is required for preparsing and not on PATH.
+        FileNotFoundError: If neither the ``.sage`` nor ``.py`` file exists.
+        subprocess.CalledProcessError: If ``sage --preparse`` fails.
     Examples:
 
         from utility import import_sage
-         # equivalent to import module_name as my_prefered_shortcut}
+         # equivalent to import module_name as my_prefered_shortcut
         my_prefered_shortcut = import_sage('module_name')
     """
     
