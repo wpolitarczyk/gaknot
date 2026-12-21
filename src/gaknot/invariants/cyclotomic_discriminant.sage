@@ -573,8 +573,10 @@ def is_totally_positive_in_real_subfield(element):
             f"element must be an exact rational or cyclotomic field element. Got {type(element)}."
         )
     parent = element.parent()
-    if not parent.is_exact():
-        raise TypeError("element must belong to an exact ring.")
+    if not parent.is_exact() or "CyclotomicField" not in type(parent).__name__:
+        raise TypeError(
+            f"element must belong to an exact rational or CyclotomicField. Got {parent}."
+        )
     if element.is_zero() or element != element.conjugate():
         return False
     embeddings = parent.embeddings(QQbar)

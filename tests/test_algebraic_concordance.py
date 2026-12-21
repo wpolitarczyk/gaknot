@@ -650,7 +650,10 @@ def test_algebraic_concordance_validation_and_edge_cases():
 
     # Coordinate arithmetic, sum(), and error guards:
     assert sum([r30, r30]) == 2 * r30
+    assert r30 + 0 == r30
     assert (r30 * 0).is_empty
+    with pytest.raises(TypeError):
+        _ = 0.0 + r30
     with pytest.raises(TypeError, match="integer"):
         _ = r30 * True
     with pytest.raises(TypeError, match="integer"):

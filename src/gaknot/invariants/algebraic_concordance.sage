@@ -375,6 +375,8 @@ class AlgebraicCablingCoordinates:
         )
 
     def __add__(self, other):
+        if _is_integer(other) and other == 0:
+            return self
         if not isinstance(other, AlgebraicCablingCoordinates):
             return NotImplemented
         combined = dict(self.coordinates)
@@ -390,7 +392,7 @@ class AlgebraicCablingCoordinates:
         )
 
     def __radd__(self, other):
-        if other == 0 and not isinstance(other, bool):
+        if _is_integer(other) and other == 0:
             return self
         return NotImplemented
 
@@ -609,17 +611,26 @@ class PrimaryConcordanceComponent:
         reduced_rank = _validated_integer(self.reduced_rank, "reduced_rank")
         if d < 3:
             raise ValueError("d must be >= 3.")
-        if signed_rank_sum % 2 != 0 or reduced_rank % 2 != 0:
+        if reduced_rank < 0 or signed_rank_sum % 2 != 0 or reduced_rank % 2 != 0:
             raise ValueError(
-                f"Primary component at d={d} must have even rank on the signature kernel."
+                f"Primary component at d={d} must have nonnegative even rank on the signature kernel."
             )
-        if self.discriminant is not None and not isinstance(
-            self.discriminant,
-            CyclotomicDiscriminantRepresentative,
-        ):
-            raise TypeError(
-                "discriminant must be a CyclotomicDiscriminantRepresentative or None."
+        if abs(signed_rank_sum) > reduced_rank:
+            raise ValueError(
+                f"abs(signed_rank_sum)={abs(signed_rank_sum)} cannot exceed reduced_rank={reduced_rank}."
             )
+        if self.discriminant is not None:
+            if not isinstance(
+                self.discriminant,
+                CyclotomicDiscriminantRepresentative,
+            ):
+                raise TypeError(
+                    "discriminant must be a CyclotomicDiscriminantRepresentative or None."
+                )
+            if self.discriminant.d != d:
+                raise ValueError(
+                    f"discriminant.d={self.discriminant.d} must match component d={d}."
+                )
         candidate_primes = tuple(
             _validated_integer(p, "candidate_prime")
             for p in self.candidate_primes
@@ -655,6 +666,9 @@ class PrimaryConcordanceComponent:
             )
             for ell, val in self.valuations_by_prime
         )
+        for ell, _ in valuations_by_prime:
+            if not is_prime(ell):
+                raise ValueError(f"Valuation prime must be prime. Got {ell}.")
         inert_parities = tuple(
             (
                 _validated_integer(ell, "inert prime"),
@@ -667,6 +681,12 @@ class PrimaryConcordanceComponent:
                 raise ValueError(f"Inert prime must be prime. Got {ell}.")
             if par not in (0, 1):
                 raise ValueError(f"Inert parity must be 0 or 1. Got {par}.")
+        if obstruction_primes != tuple(
+            ell for ell, par in inert_parities if par != 0
+        ):
+            raise ValueError(
+                "obstruction_primes must match nonzero entries of inert_parities."
+            )
 
         object.__setattr__(self, "d", d)
         object.__setattr__(self, "signed_rank_sum", signed_rank_sum)
@@ -802,10 +822,14 @@ class AlgebraicConcordanceResult:
                 (_validated_integer(d, "d"), rep)
                 for d, rep in self.discriminants
             )
-            for _, rep in discriminants:
+            for d_rep, rep in discriminants:
                 if not isinstance(rep, CyclotomicDiscriminantRepresentative):
                     raise TypeError(
                         "discriminants values must be CyclotomicDiscriminantRepresentative objects."
+                    )
+                if rep.d != d_rep:
+                    raise ValueError(
+                        f"discriminants key d={d_rep} does not match rep.d={rep.d}."
                     )
 
         if not sig_zero:
@@ -1183,7 +1207,13 @@ class AlgebraicConcordanceLatticeResult:
         mod2_dim = _validated_integer(
             self.mod_2_kernel_dimension, "mod_2_kernel_dimension"
         )
-        if sig_rank < 0 or par_rank < 0 or slice_rank != sig_rank or mod2_dim != sig_rank - par_rank:
+        if (
+            sig_rank < 0
+            or par_rank < 0
+            or par_rank > sig_rank
+            or slice_rank != sig_rank
+            or mod2_dim != sig_rank - par_rank
+        ):
             raise ValueError("Inconsistent lattice rank invariants.")
         if slice_index != Integer(2) ** par_rank:
             raise ValueError(

@@ -450,12 +450,16 @@ def test_cyclotomic_discriminant_helpers_and_validation():
         cyclotomic_prime_power_valuation_term(6, 2, 4)
 
     # is_totally_positive_in_real_subfield on exact rationals, mixed-sign, and inexact:
+    from fractions import Fraction
+
     assert is_totally_positive_in_real_subfield(Integer(2)) is True
     assert is_totally_positive_in_real_subfield(Integer(0)) is False
     assert is_totally_positive_in_real_subfield(Integer(-2)) is False
     assert is_totally_positive_in_real_subfield(QQ(3) / 4) is True
+    assert is_totally_positive_in_real_subfield(Fraction(3, 4)) is True
     F5 = cyclotomic_field_cached(5)
     z5 = F5.gen()
+    assert is_totally_positive_in_real_subfield(3 + z5 + z5 ** (-1)) is True
     assert is_totally_positive_in_real_subfield(z5 + z5 ** (-1)) is False
     for bad_elem in (RR(1.0), 1.0, True):
         with pytest.raises(TypeError):
