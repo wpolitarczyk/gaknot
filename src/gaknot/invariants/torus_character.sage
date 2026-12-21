@@ -209,6 +209,10 @@ class TorusCharacterOrbit:
     a_values: tuple = _DERIVE_ORBIT
     cover_degree: object = None
 
+    def __setstate__(self, state):
+        """Revalidate saved orbits, defaulting pre-divisor covers to degree p."""
+        self.__init__(**state)
+
     def __post_init__(self):
         p = _validated_torus_parameter(self.p, "p")
         q = _validated_torus_parameter(self.q, "q")

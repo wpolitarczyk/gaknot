@@ -16,10 +16,11 @@ source-layer order, formal signs, substitution powers, and root moduli used by
 the proof's root-separation argument.
 """
 
+import pickle
 from dataclasses import FrozenInstanceError
 
 import pytest
-from sage.all import QQ, identity_matrix, matrix
+from sage.all import QQ, dumps, identity_matrix, loads, matrix
 
 from gaknot import (
     BranchedCoverHomology,
@@ -297,6 +298,7 @@ def test_divisor_cover_root_tables_at_all_tenth_roots(values):
         assert [root.exponent for root in roots] == list(range(10))
         for root in roots:
             assert root.modulus == 10
+            assert root.root_order == (zeta10 ** root.exponent).multiplicative_order()
             assert root.multiplicity == local_valuation(polynomial, zeta10 ** root.exponent)
 
 
@@ -550,6 +552,34 @@ def test_ckp_root_kind_immutability_and_noncancelling_levels(two_by_five_data):
     # Mixed p within one component is rejected:
     with pytest.raises(ValueError, match="same first parameter p"):
         GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 2), (2, 5)]).ckp_cable_levels()
+
+
+def _legacy_orbit(a_values):
+    """Recreate the four-field pickle state used before divisor covers."""
+    orbit = object.__new__(TorusCharacterOrbit)
+    vars(orbit).update(p=2, q=5, generator_values=(QQ(1) / 5,), a_values=a_values)
+    return orbit
+
+
+@pytest.mark.parametrize("dump, load", [(pickle.dumps, pickle.loads), (dumps, loads)])
+def test_legacy_orbit_restores_full_cover(dump, load, two_by_five_data):
+    restored = load(dump(_legacy_orbit((4, 1))))
+    assert restored == two_by_five_data.orbit
+    data = CKPTorusKnotData(restored)
+    assert data.exterior_twisted_alexander == two_by_five_data.exterior_twisted_alexander
+    assert data.zero_surgery_twisted_alexander == two_by_five_data.zero_surgery_twisted_alexander
+
+
+def test_legacy_orbit_rejects_inconsistent_smith_values():
+    payload = pickle.dumps(_legacy_orbit((0, 0)))
+    with pytest.raises(ValueError, match="disagree with the Smith"):
+        pickle.loads(payload)
+
+
+def test_saved_proper_divisor_orbit_preserves_degree():
+    orbit = TorusCharacterOrbit(6, 5, (QQ(1) / 5,), cover_degree=2)
+    assert loads(dumps(orbit)) == orbit
+    assert pickle.loads(pickle.dumps(orbit)) == orbit
 
 
 def test_ckp_orbit_must_agree_with_smith_values():

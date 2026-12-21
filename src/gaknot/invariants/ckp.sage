@@ -137,7 +137,7 @@ class CKPRootMultiplicity:
 
     @property
     def root_order(self):
-        """Return the multiplicative order of ``zeta_q^exponent``."""
+        """Return the multiplicative order of ``zeta_modulus^exponent``."""
         if self.exponent == 0:
             return Integer(1)
         return self.modulus // gcd(self.modulus, self.exponent)
@@ -332,7 +332,7 @@ class CKPTorusKnotData:
 
     @property
     def exterior_zero_support(self):
-        """Return roots occurring with positive multiplicity in Proposition 3.3."""
+        """Return zeros of the divisor-cover extension of Proposition 3.3."""
         return tuple(
             root
             for root in self.exterior_root_multiplicities
@@ -341,7 +341,7 @@ class CKPTorusKnotData:
 
     @property
     def zero_surgery_zero_support(self):
-        """Return roots occurring with positive multiplicity in Corollary 3.4."""
+        """Return zeros of the divisor-cover extension of Corollary 3.4."""
         return tuple(
             root
             for root in self.zero_surgery_root_multiplicities

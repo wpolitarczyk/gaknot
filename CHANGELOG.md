@@ -7,6 +7,8 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+- Restore saved torus character orbits from earlier releases with cover
+  degree `p` and revalidate their Smith coordinates on load.
 - Check sliceness verdicts against the complete primary evidence and verify
   local signature jumps against exact Hermitian inertia.
 - Reject inconsistent homology decompositions, character orbits and ordered
