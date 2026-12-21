@@ -22,16 +22,14 @@ inner layer produces ``chi_i`` in the same structural Smith bases.
 
 For a standard ``(p,q)`` cable, the infection curve is the core ``eta`` of the
 complementary solid torus and ``w=p``.  The phase in the same companion term is
-the source character evaluated on
+the value on a closed lift of the axis. Write x=q_Q(mu_Q^(-p) eta).
+The lift starting on sheet j closes after n/h traversals and has class
 
-``t_Q^(i-1) q_Q(mu_Q^(-p) eta)``.
+    sum_{k=0}^{n/h-1} t_Q^(j+kp) x.
 
-The class without the deck translate is the distinguished torus-pattern
-Alexander-module generator.  This module obtains its exact Smith coordinates
-from :func:`torus_pattern_phase_orbit` and attaches the resulting ``h`` phase
-arguments to the transported characters.  Thus the two ordered tuples have
-the same index: ``characters[j]`` and ``phase_arguments[j]`` belong to the
-same summand of Theorem 4.19.
+The sheets visited are precisely those congruent to j modulo h. Keep
+the full raw orbit for inspection and pair each cycle sum with the
+companion character from the same starting sheet.
 """
 
 from dataclasses import dataclass, field
@@ -41,6 +39,7 @@ from sage.all import Integer, gcd
 from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 from gaknot.invariants.H1_branched_cover import BranchedCoverHomology
 from gaknot.invariants.character import Character
+from gaknot.utils.utility import mod_one
 from gaknot.invariants.torus_character import (
     TorusPatternPhaseOrbit,
     torus_pattern_phase_orbit,
@@ -78,10 +77,9 @@ def outer_torus_pattern_phase_orbit(
     its unique homology copy, and checks that independently computed Smith
     factors agree with the structural homology layer.
 
-    The default returns the complete orbit of length equal to the branched
-    cover degree.  Passing ``gcd(n,p)`` gives exactly the phases required by
-    the nondivisible branch of Theorem 4.19; passing ``n`` gives the phases in
-    the divisible branch.
+    The default returns all single-sheet evaluations. A shorter orbit
+    gives a prefix only. Companion substitutions need the full orbit
+    summed over the cycles of the meridian.
     """
 
     if not isinstance(character, Character):
@@ -218,7 +216,7 @@ class InducedCompanionCharacters:
         if (
             self.pattern_phase_orbit.cover_degree != self.cover_degree
             or self.pattern_phase_orbit.p != self.winding
-            or self.pattern_phase_orbit.orbit_length != self.h
+            or self.pattern_phase_orbit.orbit_length != self.cover_degree
         ):
             raise ValueError(
                 "pattern_phase_orbit has incompatible cover, winding, or "
@@ -254,9 +252,10 @@ class InducedCompanionCharacters:
 
     @property
     def phase_arguments(self):
-        r"""Return ``chi(t_Q^j q_Q(mu_Q^(-w) eta))`` for ``j=0,...,h-1``."""
+        """Return the arguments of the closed-lift phases in companion order."""
 
-        return self.pattern_phase_orbit.phase_arguments
+        phases = self.pattern_phase_orbit.phase_arguments
+        return tuple(mod_one(sum(phases[j::self.h])) for j in range(self.h))
 
     def __len__(self):
         """Return the number ``h`` of induced characters."""
@@ -419,7 +418,6 @@ def induced_companion_characters(character, component_index=0):
     pattern_phase_orbit = outer_torus_pattern_phase_orbit(
         character,
         component_index,
-        orbit_length=h,
     )
     return InducedCompanionCharacters(
         source_character=character,

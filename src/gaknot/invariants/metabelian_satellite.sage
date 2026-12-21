@@ -61,7 +61,7 @@ three branches.  The caller supplies the phase arguments and, in the final
 branch, the lower-cover companion profiles.  For standard torus cables in the
 GA-knot model, :func:`induced_companion_characters` performs the separate
 topological step: it supplies both the lower-cover characters ``chi_i`` and
-the values on ``t_Q^(i-1)q_Q(mu_Q^{-w} eta)``.  Keeping that coordinate
+the values on the closed lifts of the axis.  Keeping that coordinate
 calculation outside this algebraic layer makes the assumptions visible and
 also allows this function to accept profiles obtained by other methods.
 
@@ -732,7 +732,8 @@ def theorem_4_19_signature_jumps(
         winding: The signed winding number ``w=lk(eta,P)``.
         phase_arguments: Rational arguments of the roots of unity multiplying
             the companion variables.  The divisible branch requires ``n``
-            arguments; the nondivisible branch requires ``h=gcd(n,w)``.
+            arguments; the nondivisible branch requires ``h=gcd(n,w)``
+            closed-lift arguments, each already summed over ``n/h`` sheets.
         ordinary_companion_signature: The classical ``SignatureFunction`` of
             ``K`` used only when ``n`` divides a nonzero ``w``.
         metabelian_companion_profiles: The ``h`` lower-cover profiles used only

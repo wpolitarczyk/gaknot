@@ -50,6 +50,7 @@ from gaknot import (
     IteratedTorusMetabelianSignatureFunctionResult,
     IteratedTorusMetabelianSignatureResult,
     NondivisibleIteratedTorusMetabelianSignatureResult,
+    SignatureJumpGap,
     TorusCharacterOrbit,
     TwistedSignatureJumpProfile,
     iterated_torus_metabelian_signature_function,
@@ -492,6 +493,20 @@ def test_equivalent_knot_instance_is_accepted_structurally():
 # One nondivisible outer stage with computed lower-cover profiles
 # ---------------------------------------------------------------------------
 
+def test_four_cover_companion_jumps_match_the_fox_support():
+    # For trivial inner characters the companion factor is det(I-M+M^2)
+    # with M=A^2 diag(z^-1,z,z^-1,z), z a primitive fifth root.
+    # Its zeros solve z^(+/-2) t = exp(+/-2 pi i/3).
+    knot, homology, _ = _nondivisible_double_cable_character()
+    character = Character(homology, [[[QQ(1) / 5], [0, 0]]])
+    pattern = TwistedSignatureJumpProfile(
+        cover_degree=4,
+        unresolved=tuple(SignatureJumpGap(QQ(i) / 5, "pattern root") for i in (1, 4)),
+    )
+    result = iterated_torus_nondivisible_signature_jumps(knot, character, pattern)
+    assert [15 * x for x, jump in result.total_profile.known_jumps if jump] == [1, 4, 11, 14]
+
+
 def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     r"""Trace all data through the nondivisible branch of Theorem 4.19.
 
@@ -499,13 +514,13 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     the outer ``(2,5)`` pattern from the four-cover fixture leaves the trefoil
     in its double cover.  Character transport produces, in theorem order,
 
-    ``chi_1=(1/3), phase_1=4/5`` and
-    ``chi_2=(2/3), phase_2=1/5``.
+    ``chi_1=(1/3), phase_1=3/5`` and
+    ``chi_2=(2/3), phase_2=2/5``.
 
     The two characters give Yanagida orbit vectors ``(2,1)`` and ``(1,2)``.
     Both trefoil calculations have only Yanagida's unresolved root ``t=1``;
-    the outer phase substitutions move those gaps to arguments ``1/5`` and
-    ``4/5``, respectively.  The synthetic jump at ``1/7`` represents a
+    the outer phase substitutions move those gaps to arguments ``2/5`` and
+    ``3/5``, respectively.  The synthetic jump at ``1/7`` represents a
     separately computed outer-pattern contribution and must pass through
     unchanged.  Checking each intermediate record makes a phase permutation,
     character reuse, or silently discarded coverage gap visible immediately.
@@ -551,7 +566,7 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
         [QQ(1) / 3],
         [QQ(2) / 3],
     ]
-    assert result.phase_arguments == (QQ(4) / 5, QQ(1) / 5)
+    assert result.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
     assert len(result.companion_results) == 2
     assert all(
         companion.cable_sequence == ((2, 3),)
@@ -586,7 +601,7 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     assert theorem_result.h == 2
 
     # Here the substitution exponent is w/h=1.  Pulling the root-zero gaps
-    # back by phases 4/5 and 1/5 therefore sends them to 1/5 and 4/5.  Build
+    # back by phases 3/5 and 2/5 therefore sends them to 2/5 and 3/5.  Build
     # the expected summands from the raw profiles to verify the association,
     # not merely the unordered set of final gap locations.
     expected_summands = tuple(
@@ -603,15 +618,15 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     assert result.companion_summands == expected_summands
     assert [
         summand.unresolved_arguments for summand in result.companion_summands
-    ] == [(QQ(1) / 5,), (QQ(4) / 5,)]
+    ] == [(QQ(2) / 5,), (QQ(3) / 5,)]
 
     # Only the explicitly supplied pattern jump is known.  The two companion
     # gaps remain unresolved in the total instead of being treated as zeros.
     assert result.total_profile.known_jumps == ((QQ(1) / 7, 2),)
-    assert result.unresolved_arguments == (QQ(1) / 5, QQ(4) / 5)
+    assert result.unresolved_arguments == (QQ(2) / 5, QQ(3) / 5)
     assert not result.is_complete
-    with pytest.raises(NotImplementedError, match="argument 1/5"):
-        result.total_profile.jump_at(QQ(1) / 5)
+    with pytest.raises(NotImplementedError, match="argument 2/5"):
+        result.total_profile.jump_at(QQ(2) / 5)
 
 
 def test_nondivisible_result_is_an_immutable_diagnostic_record():

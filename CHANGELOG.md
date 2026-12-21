@@ -7,6 +7,10 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+- Correct the nondivisible cabling formula for metabelian signature jumps.
+  Transport now sums the full meridian cycles in `phase_arguments` and
+  retains all single-sheet evaluations in `pattern_phase_orbit`.
+
 ## 1.1.0 - 2026-11-14
 
 ### Mathematical functionality

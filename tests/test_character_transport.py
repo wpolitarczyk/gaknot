@@ -80,8 +80,11 @@ def test_two_induced_characters_are_the_two_deck_translated_copies():
     assert transport.pattern_phase_orbit.smith_coordinates == (
         (-1,),
         (-4,),
+        (-1,),
+        (1,),
     )
-    assert transport.phase_arguments == (QQ(4) / 5, QQ(1) / 5)
+    assert transport.pattern_phase_orbit == source.outer_torus_pattern_phase_orbit()
+    assert transport.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
     assert [character.values for character in transport] == [
         [QQ(1) / 3],
         [QQ(2) / 3],
@@ -97,7 +100,20 @@ def test_two_induced_characters_are_the_two_deck_translated_copies():
         [QQ(1) / 3],
         [QQ(2) / 3],
     ]
-    assert via_method.phase_arguments == (QQ(4) / 5, QQ(1) / 5)
+    assert via_method.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
+
+
+def test_coprime_winding_sums_the_entire_orbit_even_when_sheets_differ():
+    knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (3, 5)])
+    source = Character(
+        BranchedCoverHomology(knot, 5),
+        [[[0, QQ(1) / 3, 0, 0], []]],
+    )
+    transport = source.induced_companion_characters()
+    # The unique lift visits all five sheets. Multiplying the first
+    # argument by five would give 2/3 instead of the full deck norm.
+    assert transport.pattern_phase_orbit.phase_arguments[0] == QQ(1) / 3
+    assert transport.phase_arguments == (0,)
 
 
 def test_outer_pattern_phase_api_can_return_the_complete_deck_orbit():
@@ -107,8 +123,8 @@ def test_outer_pattern_phase_api_can_return_the_complete_deck_orbit():
     project's fixed Smith basis, the distinguished element and its first
     three translates have coordinates ``-1,-4,-1,1``.  A character taking the
     Smith generator to ``1/5`` therefore gives phases
-    ``4/5,1/5,4/5,1/5``.  Induced transport needs only the first ``h=2`` of
-    these, whereas the standalone API deliberately exposes the full orbit.
+    ``4/5,1/5,4/5,1/5``.  Induced transport sums entries two apart
+    to obtain the two closed-lift phases.
     """
 
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 5)

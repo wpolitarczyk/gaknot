@@ -28,8 +28,8 @@ different orbit conventions.
 The second public factory, :func:`torus_pattern_phase_orbit`, uses the same
 companion and Smith bases for an arbitrary cyclic-cover degree.  It evaluates
 a character on the class of ``mu^(-p) eta`` for the standard ``(p,q)`` cable
-and on its deck translates.  These exact ``Q/Z`` values are the phase
-arguments in BCP-II, Theorem 4.19, including its nondivisible-winding branch.
+and on its deck translates.  The companion phase arguments are sums of
+these exact ``Q/Z`` values over the cycles of the meridian.
 """
 
 from dataclasses import dataclass
@@ -209,8 +209,8 @@ class TorusPatternPhaseOrbit:
     ``smith_coordinates[j]`` gives ``x_j`` in precisely the one-copy Smith
     order used by :class:`BranchedCoverHomology`.  Evaluating
     ``generator_values`` on that tuple produces ``phase_arguments[j]`` in
-    ``Q/Z``.  These are the arguments of the roots of unity occurring in the
-    companion terms of BCP-II, Theorem 4.19.
+    ``Q/Z``.  Each entry describes one sheet. A closed lift can traverse
+    several sheets before returning to its starting point.
 
     The class is intentionally more general than :class:`TorusCharacterOrbit`:
     the cover degree need not equal ``p``, the Smith factors need not all be
@@ -516,9 +516,8 @@ def torus_pattern_phase_orbit(
         generator_values: Character values on one copy of the pattern layer,
             in the sorted Smith order exposed by ``BranchedCoverHomology``.
         orbit_length: Number of consecutive translates beginning with
-            ``x_0``.  The default returns the full ``cover_degree``-term orbit;
-            Theorem 4.19's nondivisible branch requests only
-            ``gcd(cover_degree,p)`` terms.
+            ``x_0``.  The default returns the full ``cover_degree``-term orbit
+            needed to compute all companion cycle sums.
 
     Returns:
         An immutable :class:`TorusPatternPhaseOrbit` containing the Smith

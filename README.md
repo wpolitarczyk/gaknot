@@ -263,16 +263,20 @@ transport = four_cover_character.induced_companion_characters()
 print(transport.h)                   # 2
 print(transport.lower_cover_degree)  # 2
 print([chi.values for chi in transport])  # [[1/3], [2/3]]
-print(transport.phase_arguments)     # (4/5, 1/5)
+print(transport.phase_arguments)     # (3/5, 2/5)
 ```
 
 Entry `j` of the returned record is the paper's character `chi_(j+1)`, namely
 the restriction to `t_Q^j iota_n(H_1(Sigma_(n/h)(K)))`. Copy order is
 lexicographic across successive cabling layers, so the same operation also
 handles a companion with several deeper satellite layers. For the standard
-torus-cable infection curve, `phase_arguments[j]` is the exact value
-`chi(t_Q^j q_Q(mu_Q^(-w) eta))` paired with the transported character at the
-same index. The underlying `pattern_phase_orbit` also records the Smith
+torus-cable infection curve, put `a = transport.pattern_phase_orbit.phase_arguments`.
+Each `a[j]` evaluates the character on `t_Q^j q_Q(mu_Q^(-w) eta)`.
+The corrected phase `transport.phase_arguments[j]` is the fractional part of `sum(a[j::h])`,
+paired with the character at the same index. The closed lift visits all
+`n/h` sheets in that cycle, even when their values repeat. In this example
+the two sums are `8/5` and `2/5` before reduction modulo one.
+The underlying `pattern_phase_orbit` also records the Smith
 coordinates of every distinguished deck translate, making the basis and
 cyclic starting-point conventions auditable.
 
@@ -398,7 +402,7 @@ nondivisible = iterated_torus_nondivisible_signature_jumps(
 
 print([chi.values for chi in nondivisible.induced_characters])
 # [[1/3], [2/3]]
-print(nondivisible.phase_arguments)  # (4/5, 1/5)
+print(nondivisible.phase_arguments)  # (3/5, 2/5)
 print(nondivisible.satellite_result.case)  # metabelian_companion
 ```
 
