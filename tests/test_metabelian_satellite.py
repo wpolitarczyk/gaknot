@@ -23,7 +23,7 @@ unsupported root ``t=1`` remain visible.
 from dataclasses import FrozenInstanceError
 
 import pytest
-from sage.all import QQ
+from sage.all import Integer, QQ
 
 from gaknot import (
     AveragedTwistedSignatureFunction,
@@ -715,3 +715,73 @@ def test_theorem_419_result_and_nested_profiles_are_immutable():
         result.case = "ordinary_companion"
     with pytest.raises(FrozenInstanceError):
         result.total_profile.cover_degree = 3
+
+
+def test_exact_sage_float_rejection_gap_types_and_result_consistency():
+    """Reject RR/RDF, non-string gap reason, unbalanced companion, and inconsistent results."""
+    from sage.all import RDF, RR
+
+    for bad_arg in (RR(0.25), RDF(0.25)):
+        with pytest.raises(TypeError, match="exact rational"):
+            SignatureJumpGap(bad_arg, "gap")
+        with pytest.raises(TypeError, match="exact rational"):
+            TwistedSignatureJumpProfile(known_jumps=((bad_arg, 1),))
+
+    for bad_weight in (RR(1.0), RDF(1.0), QQ(1) / 2):
+        with pytest.raises(TypeError, match="integer"):
+            TwistedSignatureJumpProfile(known_jumps=((QQ(1) / 4, bad_weight),))
+
+    with pytest.raises(TypeError, match="string"):
+        SignatureJumpGap(0, 123)
+    with pytest.raises(ValueError, match="nonempty"):
+        SignatureJumpGap(0, "   ")
+
+    # Integer(0) return types on empty lookups and AveragedTwistedSignatureFunction.__call__:
+    prof = TwistedSignatureJumpProfile(
+        known_jumps=((QQ(1) / 4, 1), (QQ(3) / 4, -1)),
+        cover_degree=2,
+    )
+    assert isinstance(prof.known_jump_at(QQ(1) / 2), Integer)
+    avg = averaged_signature_from_representable_profile(prof)
+    assert isinstance(avg.root_one_jump, Integer)
+    assert isinstance(avg(QQ(1) / 2), Integer)
+    assert avg(QQ(1) / 2) == 2
+
+    # Unbalanced ordinary_companion_signature is rejected:
+    unbalanced = SignatureFunction(values=[(QQ(1) / 4, 1)])
+    with pytest.raises(ValueError, match="total_sign_jump"):
+        theorem_4_19_signature_jumps(
+            prof, 2, 2, phase_arguments=(0, 0), ordinary_companion_signature=unbalanced
+        )
+
+    # Negative winding in divisible and nondivisible branches:
+    classical = SignatureFunction(values=[(QQ(1) / 3, -1), (QQ(2) / 3, 1)])
+    neg_div = theorem_4_19_signature_jumps(
+        prof, 2, -4, phase_arguments=(0, 0), ordinary_companion_signature=classical
+    )
+    assert neg_div.case == "ordinary_companion"
+    assert neg_div.total_profile.cover_degree == 2
+
+    # Theorem419SignatureResult rejects cover_degree=1 and mismatched total_profile:
+    with pytest.raises(ValueError, match="greater than one"):
+        Theorem419SignatureResult(
+            cover_degree=1,
+            winding=0,
+            h=1,
+            case="winding_zero",
+            phase_arguments=(),
+            pattern_profile=TwistedSignatureJumpProfile(cover_degree=1),
+            companion_summands=(),
+            total_profile=TwistedSignatureJumpProfile(cover_degree=1),
+        )
+    with pytest.raises(ValueError, match="total_profile"):
+        Theorem419SignatureResult(
+            cover_degree=2,
+            winding=0,
+            h=1,
+            case="winding_zero",
+            phase_arguments=(),
+            pattern_profile=prof,
+            companion_summands=(),
+            total_profile=TwistedSignatureJumpProfile(cover_degree=2),
+        )

@@ -505,6 +505,11 @@ def test_four_cover_companion_jumps_match_the_fox_support():
     )
     result = iterated_torus_nondivisible_signature_jumps(knot, character, pattern)
     assert [15 * x for x, jump in result.total_profile.known_jumps if jump] == [1, 4, 11, 14]
+    assert result.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
+    assert not result.is_complete
+    assert set(result.unresolved_arguments) == {
+        QQ(1) / 5, QQ(2) / 5, QQ(3) / 5, QQ(4) / 5
+    }
 
 
 def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
@@ -809,3 +814,56 @@ def test_end_to_end_formula_rejects_connected_sum():
 
     with pytest.raises(NotImplementedError, match="one positive"):
         iterated_torus_metabelian_signature_jumps(knot_sum, character)
+
+
+def test_nondivisible_asymmetric_characters_exponent_gt_1_and_order_checks():
+    """Cover asymmetric inner characters, w/h > 1, n/h >= 3, and result validation."""
+    # Asymmetric inner characters on T(2,3; 2,5) at N=4:
+    knot_23_25 = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+    h1_4 = BranchedCoverHomology(knot_23_25, 4)
+    asym_char = Character(h1_4, [[[QQ(1) / 5], [QQ(1) / 3, 0]]])
+    pattern_4 = TwistedSignatureJumpProfile(cover_degree=4)
+    res_asym = iterated_torus_nondivisible_signature_jumps(knot_23_25, asym_char, pattern_4)
+    assert res_asym.companion_results[0].orbit.generator_values != (
+        res_asym.companion_results[1].orbit.generator_values
+    )
+
+    # Swapping companion_results without swapping characters is caught:
+    with pytest.raises(ValueError, match="transport.characters"):
+        NondivisibleIteratedTorusMetabelianSignatureResult(
+            cable_sequence=res_asym.cable_sequence,
+            transport=res_asym.transport,
+            pattern_profile=res_asym.pattern_profile,
+            companion_results=(res_asym.companion_results[1], res_asym.companion_results[0]),
+            satellite_result=res_asym.satellite_result,
+        )
+
+    # h = 1 with exponent w/h = 3 > 1: T(2,3; 3,5) at N=2
+    knot_23_35 = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (3, 5)])
+    chi_2 = Character(BranchedCoverHomology(knot_23_35, 2), [[[], [QQ(1) / 3]]])
+    res_exp3 = iterated_torus_nondivisible_signature_jumps(
+        knot_23_35, chi_2, TwistedSignatureJumpProfile(cover_degree=2)
+    )
+    assert res_exp3.transport.h == 1
+    assert res_exp3.satellite_result.winding == 3
+
+    # n/h = 3 >= 3: T(3,4; 2,5) at N=6 (h=2, lower_cover_degree=3)
+    knot_34_25 = GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 4), (2, 5)])
+    h1_6 = BranchedCoverHomology(knot_34_25, 6)
+    chi_6 = Character(h1_6, [[[QQ(1) / 5], [QQ(1) / 2, QQ(1) / 2, 0, 0]]])
+    res_nh3 = iterated_torus_nondivisible_signature_jumps(
+        knot_34_25, chi_6, TwistedSignatureJumpProfile(cover_degree=6)
+    )
+    assert res_nh3.transport.lower_cover_degree == 3
+    assert len(res_nh3.companion_results) == 2
+
+    # IteratedTorusMetabelianSignatureFunctionResult validates character_order against orbit:
+    knot_23 = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    chi_23 = Character(BranchedCoverHomology(knot_23, 2), [[[QQ(1) / 3]]])
+    fn_res = iterated_torus_metabelian_signature_function(knot_23, chi_23)
+    with pytest.raises(ValueError, match="character_order"):
+        IteratedTorusMetabelianSignatureFunctionResult(
+            jump_result=fn_res.jump_result,
+            character_order=9,
+            signature_function=fn_res.signature_function,
+        )
