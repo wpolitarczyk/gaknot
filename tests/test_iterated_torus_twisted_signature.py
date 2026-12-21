@@ -889,11 +889,13 @@ def test_nondivisible_asymmetric_characters_exponent_gt_1_and_order_checks():
     jump_res = iterated_torus_metabelian_signature_jumps(knot_23_25, chi_23_25)
     with pytest.raises(ValueError, match="relatively prime"):
         replace(jump_res, cable_sequence=((2, 4),))
+    empty_pattern = TwistedSignatureJumpProfile(cover_degree=2)
+    mismatched_sat = replace(
+        jump_res.satellite_result,
+        pattern_profile=empty_pattern,
+        total_profile=sum(
+            jump_res.satellite_result.companion_summands, empty_pattern
+        ),
+    )
     with pytest.raises(ValueError, match="yanagida_profile"):
-        replace(
-            jump_res,
-            satellite_result=replace(
-                jump_res.satellite_result,
-                pattern_profile=TwistedSignatureJumpProfile(cover_degree=2),
-            ),
-        )
+        replace(jump_res, satellite_result=mismatched_sat)
