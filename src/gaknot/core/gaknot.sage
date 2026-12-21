@@ -22,9 +22,10 @@ visible summands rather than being simplified away.  Preserving that data is
 important to downstream invariants that decompose calculations by summand and
 satellite layer.
 
-The object owns a normalized nested-list copy of its input and returns fresh
-copies through ``description``.  Callers may therefore use lists or tuples at
-construction time without subsequently being able to mutate the stored knot.
+The object owns a normalized immutable nested-tuple copy of its input and
+returns fresh list copies through ``description``.  Callers may therefore use
+lists or tuples at construction time without subsequently being able to mutate
+the stored knot.
 """
 
 from sage.all import Integer, gcd
@@ -70,13 +71,16 @@ class GeneralizedAlgebraicKnot:
         # Validate the complete hierarchy before publishing a partially
         # initialized object.
         self.__class__.verify_description(desc)
-        # Normalize every accepted container spelling to owned lists.  Cable
-        # pairs themselves are immutable tuples, while both surrounding list
-        # levels are recreated to prevent aliasing the caller's input.
-        self._desc = [
-            (sign, [(p, q) for p, q in knot_desc])
+        # Normalize every accepted container spelling to immutable nested tuples
+        # of Sage ``Integer`` values so neither caller input nor internal
+        # attributes can be mutated, and exact Sage division is preserved.
+        self._desc = tuple(
+            (
+                Integer(sign),
+                tuple((Integer(p), Integer(q)) for p, q in knot_desc),
+            )
             for sign, knot_desc in desc
-        ]
+        )
 
 
     # ------------------------------------------------------------------
@@ -117,21 +121,24 @@ class GeneralizedAlgebraicKnot:
             
             sign, knot_desc = element
 
+            # Signs encode a summand or its concordance inverse; arbitrary
+            # integer coefficients and booleans/floats are rejected.
+            if isinstance(sign, bool) or not isinstance(sign, (int, Integer)):
+                raise TypeError(f"Sign at index {i} must be an integer (1 or -1). Got {type(sign)}.")
+            if sign not in (1, -1):
+                raise ValueError(f"Sign at index {i} must be 1 or -1. Got {sign}.")
+
+            # Retain the same explicit list/tuple contract at the cable level
+            # before inspecting its length.
+            if not isinstance(knot_desc, (list, tuple)):
+                raise TypeError(f"Knot description at index {i} must be a list or tuple.")
+
             # The model has no empty-knot summand: even an ordinary torus knot
             # requires one cable pair.
             if len(knot_desc) == 0:
                 raise ValueError(
                     f"Knot description at index {i} must contain at least one cabling pair."
                 )
-
-            # Signs encode a summand or its concordance inverse; arbitrary
-            # integer coefficients are not part of this representation.
-            if sign not in (1, -1):
-                raise ValueError(f"Sign at index {i} must be 1 or -1. Got {sign}.")
-
-            # Retain the same explicit list/tuple contract at the cable level.
-            if not isinstance(knot_desc, (list, tuple)):
-                raise TypeError(f"Knot description at index {i} must be a list or tuple.")
 
             # Walk from the base torus knot to successive outer cable patterns.
             for j, cable_pair in enumerate(knot_desc):
@@ -141,8 +148,13 @@ class GeneralizedAlgebraicKnot:
                 p, q = cable_pair
                 
                 # Sage calculations frequently supply ``Integer`` objects, so
-                # accept them alongside ordinary Python integers.
-                if not isinstance(p, (int, Integer)) or not isinstance(q, (int, Integer)):
+                # accept them alongside ordinary Python integers (excluding bool).
+                if (
+                    isinstance(p, bool)
+                    or isinstance(q, bool)
+                    or not isinstance(p, (int, Integer))
+                    or not isinstance(q, (int, Integer))
+                ):
                     raise TypeError(f"Parameters p and q must be integers. Got {type(p)}, {type(q)} at index {i}, {j}.")
                     
                 # Positive torus-knot patterns in this model require both
@@ -187,7 +199,7 @@ class GeneralizedAlgebraicKnot:
         outermost cabling pattern.  It is copied before being incorporated into
         the object's normalized description.
         """
-        return cls([(sign, list(cable_sequence))])
+        return cls([(sign, cable_sequence)])
 
     def cable(self, p, q):
         """Return the ``(p,q)``-cable of a one-summand knot.
@@ -217,8 +229,7 @@ class GeneralizedAlgebraicKnot:
         iterated summand, changes sign for concordance inverses, and adds the
         functions of connected-sum components.
         """
-        # Import locally to keep the core description model independent of the
-        # heavier signature machinery until the invariant is requested.
+        # Import locally to avoid circular imports with invariant modules.
         from gaknot.invariants.LT_signature import LT_signature_generalized_algebraic_knot
         return LT_signature_generalized_algebraic_knot(self.description)
 
@@ -231,8 +242,7 @@ class GeneralizedAlgebraicKnot:
         precise ``(2,q)`` cabling hypotheses and the returned contribution
         record.
         """
-        # Keep the core description class lightweight until this specialized
-        # invariant is requested, following the same pattern as ``signature``.
+        # Import locally to avoid circular imports with invariant modules.
         from gaknot.invariants.casson_gordon import casson_gordon_invariant
         return casson_gordon_invariant(self, character_parameters)
 
@@ -263,7 +273,10 @@ class GeneralizedAlgebraicKnot:
     def alexander_polynomial(self):
         """Return the normalized Alexander polynomial over ``ZZ[t]``.
 
-        For a cable ``K_(p,q)``, the implementation uses
+        Normalized here means the unique polynomial in ``ZZ[t]`` with
+        ``Delta(0) = 1``, positive leading coefficient, and even degree ``2g``.
+        For a cable ``K_(p,q)`` (where ``p`` is the longitudinal winding
+        number), the implementation uses
 
         ``Delta_{K_(p,q)}(t) = Delta_{T(p,q)}(t) * Delta_K(t^p)``.
 
@@ -413,11 +426,23 @@ class GeneralizedAlgebraicKnot:
         Component order and all cable parameters remain unchanged.
         """
         new_knot_desc = [(-sign, knot_desc) for sign, knot_desc in self.description]
-        return GeneralizedAlgebraicKnot(new_knot_desc)
+        return type(self)(new_knot_desc)
 
     def __sub__(self, other):
         """Return the connected sum of ``self`` with the inverse of ``other``."""
+        if not isinstance(other, GeneralizedAlgebraicKnot):
+            raise TypeError("Can only subtract another GeneralizedAlgebraicKnot.")
         return self + (-other)
+
+    def __eq__(self, other):
+        """Return structural equality (preserving component order and signs)."""
+        if not isinstance(other, GeneralizedAlgebraicKnot):
+            return NotImplemented
+        return self._desc == other._desc
+
+    def __hash__(self):
+        """Return a hash consistent with structural equality."""
+        return hash(self._desc)
 
 
     # ------------------------------------------------------------------
@@ -441,20 +466,20 @@ class GeneralizedAlgebraicKnot:
         try:
             # Integer access preserves the outer component pair and constructs
             # a new independent one-summand object around it.
-            if isinstance(i, (int, Integer)):
-                return GeneralizedAlgebraicKnot([self._desc[int(i)]])
+            if not isinstance(i, bool) and isinstance(i, (int, Integer)):
+                return type(self)([self._desc[int(i)]])
             
             # Slicing delegates Python's start/stop/step semantics to the
-            # stored list, then validates the resulting structural description.
+            # stored tuple, then validates the resulting structural description.
             elif isinstance(i, slice):
-                return GeneralizedAlgebraicKnot(self._desc[i])
+                return type(self)(self._desc[i])
                 
             else:
                 raise TypeError(f"Invalid argument type: {type(i)}")
                 
         except IndexError:
-            # Replace the raw list error with domain context about summands.
-            raise IndexError(f"Knot index out of range. The knot has {len(self)} summand(s).")
+            # Replace the raw tuple error with domain context about summands.
+            raise IndexError(f"Knot index out of range. The knot has {len(self)} summand(s).") from None
     
 
     # ------------------------------------------------------------------
@@ -496,6 +521,6 @@ class GeneralizedAlgebraicKnot:
         Unlike ``str``, this representation exposes the enclosing class and
         the explicit signed nested description.
         """
-        return f"GeneralizedAlgebraicKnot({self.description})"
+        return f"{type(self).__name__}({self.description})"
 
     
