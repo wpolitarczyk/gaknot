@@ -1,3 +1,5 @@
+"""Metabelian twisted Alexander polynomials for positive torus knots."""
+
 from gaknot.invariants.ckp import ckp_torus_knot_data
 
 
@@ -11,21 +13,25 @@ def twisted_alexander_torus_knot(knot, character):
 
     Twisted Alexander polynomials are intrinsically defined only up to
     multiplication by units in the Laurent polynomial ring.  This function
-    fixes that ambiguity by returning exactly the representative displayed in
-    Proposition 3.3, with numerator (1 - t^q)^(p-1) and the ordered product in
-    the denominator.  It performs no additional rescaling by a unit.
-    
-    Formula from Conway-Kim-Politarczyk, Proposition 3.3:
-    Delta(t) = (1 - t^q)^(p-1) / prod_{j=0}^{p-1} (t * zeta_q^{a_j} - 1)
-    
+    fixes that ambiguity by returning the element in ``Frac(Q(zeta_q)[t])``
+    equal to the Proposition 3.3 expression
+    ``(1 - t^q)^(p-1) / prod_{j=0}^{p-1} (t * zeta_q^{a_j} - 1)`` with no
+    additional rescaling by a unit (Sage simplifies common factors automatically).
+
     Args:
         knot: A GeneralizedAlgebraicKnot object representing T(p,q).
         character: A Character object defined on the p-fold branched cover of
                    the same knot.
-        
+
     Returns:
         The fixed Proposition 3.3 representative as a rational function over
         the q-th cyclotomic field.
+
+    Raises:
+        TypeError: If ``knot`` or ``character`` has the wrong type.
+        ValueError: If ``knot`` is not a positive torus knot or ``character``
+            is defined on the wrong cover.
+        NotImplementedError: If ``knot`` is a negative torus knot.
     """
     # Build the Proposition 3.2 matrices first and obtain the polynomial as
     # the quotient of their two Fox determinants.  This keeps the historical

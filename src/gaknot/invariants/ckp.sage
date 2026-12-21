@@ -80,19 +80,19 @@ def _validate_positive_torus_character(knot, character):
         raise TypeError(
             "knot must be a GeneralizedAlgebraicKnot object."
         )
+    if not isinstance(character, Character):
+        raise TypeError(f"Expected a Character object, got {type(character)}.")
     if knot.is_negative_torus_knot():
         raise NotImplementedError(
-            "Twisted Alexander polynomial for negative torus knots not yet implemented."
+            "CKP invariants for negative torus knots are not yet implemented."
         )
     if not knot.is_positive_torus_knot():
         raise ValueError("Knot must be a positive torus knot T(p,q).")
-    if not isinstance(character, Character):
-        raise TypeError(f"Expected a Character object, got {type(character)}.")
 
     _, cable_description = knot.description[0]
     p, q = cable_description[0]
     homology = character.homology
-    if homology.knot.description != knot.description:
+    if homology.knot != knot:
         raise ValueError(
             "Character must be defined on the homology of the supplied knot."
         )
@@ -103,7 +103,10 @@ def _validate_positive_torus_character(knot, character):
             f"expected p={p}."
         )
 
-    generator_values = character.restrict_to_layer(0, 0)[0]
+    restricted = character.restrict_to_layer(0, 0)
+    if len(restricted) != 1:
+        raise ValueError("Expected a single-copy torus-knot layer.")
+    generator_values = restricted[0]
     return torus_character_orbit(p, q, generator_values)
 
 
@@ -145,7 +148,7 @@ class CKPRootMultiplicity:
 
     @property
     def kind(self):
-        """Classify the divisor coefficient as ``zero``, ``pole``, or neither."""
+        """Classify the divisor coefficient as ``zero``, ``pole``, or ``cancelled``."""
         if self.multiplicity > 0:
             return "zero"
         if self.multiplicity < 0:
@@ -216,14 +219,12 @@ class CKPTorusKnotData:
             [zeta ** coordinate for coordinate in self.orbit.a_values],
         )
 
-        # The torus-knot group has relator c1^p c2^(-q).  Check its image at
-        # construction time so a convention error cannot contaminate the
-        # subsequent determinant formulas.
+        # Check the shift-matrix identity A^p = tI and relator c1^p = c2^q.
         identity = identity_matrix(function_field, p)
-        if c1_image ** p != c2_image ** q:
-            raise ArithmeticError("The CKP matrices do not satisfy c1^p=c2^q.")
         if A ** p != t * identity:
             raise ArithmeticError("The shift matrix does not satisfy A^p=tI.")
+        if c1_image ** p != c2_image ** q:
+            raise ArithmeticError("The CKP matrices do not satisfy c1^p=c2^q.")
 
         # Fox differentiation of c1^p c2^(-q) with respect to c1 gives
         # 1+c1+...+c1^(p-1).  Its determinant is equation (14).
@@ -309,8 +310,11 @@ class CKPTorusKnotData:
         result = []
         for exponent in range(q):
             denominator_count = sum(
-                Integer(coordinate == (-exponent) % q)
-                for coordinate in a_values
+                (
+                    Integer(coordinate == (-exponent) % q)
+                    for coordinate in a_values
+                ),
+                Integer(0),
             )
             multiplicity = p - 1 - denominator_count
             if zero_surgery and exponent == 0:
@@ -441,26 +445,48 @@ class CKPCableLevel:
         if not isinstance(self.signed_multiplicities, tuple):
             raise TypeError("signed_multiplicities must be a tuple.")
 
-        if any(term.p != self.p for term in self.terms):
-            raise ValueError("Every level term must use the level's common p.")
+        normalized_multiplicities = []
+        for idx, entry in enumerate(self.signed_multiplicities):
+            if not isinstance(entry, (tuple, list)) or len(entry) != 2:
+                raise TypeError(f"signed_multiplicities[{idx}] must be a pair (q, coeff).")
+            q_val, coeff_val = entry
+            if (
+                isinstance(q_val, bool)
+                or isinstance(coeff_val, bool)
+                or not isinstance(q_val, (int, Integer))
+                or not isinstance(coeff_val, (int, Integer))
+            ):
+                raise TypeError(f"signed_multiplicities[{idx}] entries must be integers.")
+            normalized_multiplicities.append((Integer(q_val), Integer(coeff_val)))
+        normalized_multiplicities = tuple(normalized_multiplicities)
 
-        # ``signed_multiplicities`` is derived data, but the dataclass remains
-        # publicly constructible.  Verify that it is the sorted collection of
-        # the expanded terms so the formal-cancellation predicate can never
-        # report an answer inconsistent with ``terms``.
+        seen_sources = set()
         expected_by_q = {}
         for term in self.terms:
+            if term.p != self.p:
+                raise ValueError("Every level term must use the level's common p.")
+            if term.root_modulus != (self.p ** (self.s + 1)) * term.q:
+                raise ValueError(
+                    "Each term's root_modulus must equal p^(s+1) * q."
+                )
+            source_key = (term.source_component, term.source_layer)
+            if source_key in seen_sources:
+                raise ValueError(
+                    f"Duplicate source (component, layer) {source_key} in level."
+                )
+            seen_sources.add(source_key)
             expected_by_q[term.q] = (
                 expected_by_q.get(term.q, Integer(0)) + term.sign
             )
         expected_multiplicities = tuple(
             (q, expected_by_q[q]) for q in sorted(expected_by_q)
         )
-        if self.signed_multiplicities != expected_multiplicities:
+        if normalized_multiplicities != expected_multiplicities:
             raise ValueError(
                 "signed_multiplicities must be the sorted signed collection "
                 "of terms."
             )
+        object.__setattr__(self, "signed_multiplicities", normalized_multiplicities)
 
     @property
     def is_formally_zero(self):
@@ -477,10 +503,24 @@ def ckp_cable_levels(knot):
     r"""Return all nonempty CKP ``s``-levels of a GA-knot description.
 
     Every cabling pair must have the same first parameter ``p``, as in the
-    family ``T(p,q_1; ...; p,q_l)`` studied in Section 5.  If a component has
-    length at most ``s``, its contribution to level ``s`` is the unknot and is
-    omitted.  Levels at and above the maximum cable length are therefore
+    family ``T(p,q_1; ...; p,q_l)`` studied in Section 5.  Levels are indexed
+    from the outermost layer (``s = 0``, ``source_layer = len(sequence) - 1``)
+    inward (``source_layer = len(sequence) - 1 - s``), with
+    ``substitution_power = p^s`` and ``root_modulus = p^(s+1) * q``.  If a
+    component has length at most ``s``, its contribution to level ``s`` is the
+    unknot and is omitted.  Levels at and above the maximum cable length are
     implicitly empty and are not returned.
+
+    Args:
+        knot: A :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` whose
+            cabling pairs all share one common first parameter ``p``.
+
+    Returns:
+        A tuple of :class:`CKPCableLevel` objects ordered by ``s = 0, 1, ...``.
+
+    Raises:
+        TypeError: If ``knot`` is not a ``GeneralizedAlgebraicKnot``.
+        ValueError: If the cabling pairs do not share a single ``p``.
     """
     from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 
