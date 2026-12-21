@@ -1,20 +1,20 @@
 import importlib
 import os
 import sys
-import math
 import logging
 import subprocess
 import shutil
 
-from sage.all import ZZ, PolynomialRing, floor
+from sage.all import ZZ, Integer, PolynomialRing, floor, gcd
+
 
 def mod_one(n):
-    r"""calculates the fractional part of the argument
+    r"""Return the fractional part of ``n`` in the half-open interval ``[0, 1)``.
 
-    Argument:
-        a number
-    Return:
-        the fractional part of the argument
+    Exact rational inputs (such as Sage ``QQ``/``ZZ``) are recommended so
+    exactness is preserved; floating-point inputs near ``0`` from below are
+    clamped to ``0`` rather than returning ``1.0``.
+
     Examples:
         sage: mod_one(9 + 3/4)
         3/4
@@ -23,32 +23,65 @@ def mod_one(n):
         sage: mod_one(-3/4)
         1/4
     """
-    return n - floor(n)
+    result = n - floor(n)
+    if result >= 1:
+        return type(result)(0)
+    return result
+
+
+def _validate_torus_parameters(p, q):
+    """Validate that ``p`` and ``q`` are coprime positive integers."""
+    if (
+        isinstance(p, bool)
+        or isinstance(q, bool)
+        or not isinstance(p, (int, Integer))
+        or not isinstance(q, (int, Integer))
+    ):
+        raise TypeError(f"Parameters p and q must be integers. Got {type(p)}, {type(q)}.")
+
+    p_int = Integer(p)
+    q_int = Integer(q)
+    if p_int < 1 or q_int < 1:
+        raise ValueError(f"Parameters p and q must be >= 1. Got ({p}, {q}).")
+    if gcd(p_int, q_int) != 1:
+        raise ValueError(f"Parameters p and q must be relatively prime. Got gcd({p}, {q}) != 1.")
+    return p_int, q_int
 
 
 def alexander_polynomial_torus_knot(p, q):
-    """Computes the Alexander polynomial of the torus knot T(p,q)."""
+    """Compute the normalized Alexander polynomial of the torus knot ``T(p,q)``.
+
+    Returns the unique representative in ``ZZ[t]`` with ``Delta(0) = 1``,
+    positive leading coefficient, and degree ``(p - 1)(q - 1)``.
+    """
+    p_int, q_int = _validate_torus_parameters(p, q)
     R = PolynomialRing(ZZ, 't')
     t = R.gen()
-    num = (t**(p*q) - 1) * (t - 1)
-    den = (t**p - 1) * (t**q - 1)
-    return num // den
+    num = (t**(p_int * q_int) - 1) * (t - 1)
+    den = (t**p_int - 1) * (t**q_int - 1)
+    q_poly, rem = num.quo_rem(den)
+    if rem != 0:
+        raise ValueError(f"Non-exact division in Alexander polynomial for ({p}, {q}).")
+    return q_poly
 
 
 def alexander_polynomial_iterated_knot(desc):
-    """
-    Computes the Alexander polynomial for an iterated torus knot.
-    Using the formula: Delta_{K_{p,q}}(t) = Delta_{T_{p,q}}(t) * Delta_K(t^p)
+    """Compute the normalized Alexander polynomial for an iterated torus knot.
+
+    Uses ``Delta_{K_(p,q)}(t) = Delta_{T(p,q)}(t) * Delta_K(t^p)`` where ``p``
+    is the longitudinal winding number.  An empty ``desc`` returns ``1`` (the
+    Alexander polynomial of the unknot).
     """
     R = PolynomialRing(ZZ, 't')
     t = R.gen()
     poly = R(1)
-    
+
     for p, q in desc:
-        Delta_pq = alexander_polynomial_torus_knot(p, q)
+        p_int, q_int = _validate_torus_parameters(p, q)
+        Delta_pq = alexander_polynomial_torus_knot(p_int, q_int)
         # Evaluate the companion's polynomial at t^p and multiply by the pattern's polynomial
-        poly = poly(t**p) * Delta_pq
-        
+        poly = poly(t**p_int) * Delta_pq
+
     return poly
 
 
@@ -67,19 +100,14 @@ def import_sage(module_name, package=None, path=''):
         my_prefered_shortcut = import_sage('module_name')
     """
     
-    sage_cmd = shutil.which("sage")
-    if not sage_cmd:
-        raise EnvironmentError("The 'sage' executable not found in PATH.")
-
-    sage_name = module_name + ".sage"
-    python_name = module_name + ".sage.py"
-    # Ensure the destination has the .py extension
-    module_py_dest = module_name + ".py"
-
     logging.info("\n\nimport_sage called with arguments:" +
                  "\n\tmodule_name: " + module_name +
                  "\n\tpackage: " + str(package) +
                  "\n\tpath: " + path)
+
+    sage_name = module_name + ".sage"
+    python_name = module_name + ".sage.py"
+    module_py_dest = module_name + ".py"
 
     if package is not None:
         path_from_package_name = package.replace('.', os.sep)
@@ -92,22 +120,20 @@ def import_sage(module_name, package=None, path=''):
     logging.debug(f"Checking for sage file at: {sage_path}")
 
     if os.path.isfile(sage_path):
+        sage_cmd = shutil.which("sage")
+        if not sage_cmd:
+            raise EnvironmentError("The 'sage' executable not found in PATH.")
         try:
-            # shell=True with quotes handles the "My Drive" space
-            cmd = f'{sage_cmd} --preparse "{sage_path}"'
-            subprocess.run(cmd, shell=True, check=True)
-            
+            subprocess.run([sage_cmd, "--preparse", sage_path], check=True)
             if os.path.exists(python_path):
-                if os.path.exists(module_py_path):
-                    os.remove(module_py_path)
-                shutil.move(python_path, module_py_path)
-                
+                os.replace(python_path, module_py_path)
         except subprocess.CalledProcessError as e:
             logging.error(f"Sage preparse failed for {sage_path}: {e}")
+            raise
     elif os.path.isfile(module_py_path):
         logging.info(f"Using already preparsed file: {module_py_path}")
     else:
-        logging.error(f"Neither {sage_path} nor {module_py_path} found.")
+        raise FileNotFoundError(f"Neither {sage_path} nor {module_py_path} found.")
 
     # Standardize the module name for importlib
     full_module_name = f"{package}.{module_name}" if package else module_name
@@ -115,31 +141,5 @@ def import_sage(module_name, package=None, path=''):
     if full_module_name in sys.modules:
         return importlib.reload(sys.modules[full_module_name])
     return importlib.import_module(full_module_name, package=package)
-
-def parse_sage(module_name):
-
-    sage_cmd = shutil.which("sage")
-    if not sage_cmd:
-        raise EnvironmentError("The 'sage' executable was not found. Please ensure SageMath is installed and in your PATH.")
-
-    dir = os.path.dirname(__file__)
-
-    sage_name = os.path.abspath(os.path.join(dir, module_name + ".sage"))
-    python_name = os.path.abspath(os.path.join(dir, module_name + ".sage.py"))
-    module_name = os.path.abspath(os.path.join(dir, module_name + ".py"))
-
-    if os.path.isfile(sage_name):
-        try:
-            # The key is to ensure sage_path is treated as a single string
-            subprocess.run([sage_cmd, '--preparse', sage_name], check=True)
-            
-            # Check if the .sage.py file was actually created before moving
-            if os.path.exists(python_name):
-                # Use shutil.move which is safer than shell 'mv'
-                shutil.move(python_name, module_name + ".py")
-        except subprocess.CalledProcessError as e:
-            logging.error(f"Sage preparse failed: {e}")
-    else:
-        logging.info("sage file not found: " + str(sage_name))
 
         
