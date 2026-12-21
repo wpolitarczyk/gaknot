@@ -70,7 +70,7 @@ gaknot/
 |   |-- core/          # GeneralizedAlgebraicKnot data model
 |   |-- invariants/    # Signatures, homology, characters, genus bounds, etc.
 |   |-- utils/         # Shared algebraic and build utilities
-|   `-- legacy/        # Historical code and notebooks
+|   `-- legacy/        # Historical code and notebooks (archive; not built or packaged)
 |-- tests/             # Pytest correctness and regression tests
 |-- notebooks/         # Ordered, executable SageMath tutorials
 |-- benchmarks/        # Performance measurements, separate from tests
@@ -122,10 +122,12 @@ With Sage available on `PATH`, install the project in editable mode:
 make install
 ```
 
-This preparses the `.sage` files and runs
-`sage -pip install -e ".[test,notebooks]"`. Imports must be made from a Python interpreter
-that has access to Sage, such as the interpreter in the active Conda
-environment or `sage -python`.
+This preparses the active `.sage` files (excluding `src/gaknot/legacy/`) and
+runs `sage -pip install -e ".[test,notebooks]"`. Because `.py` modules are
+generated from `.sage` sources, `make install` (or `make build` before
+`sage -pip install`) is the supported installation path. Imports must be made
+from a Python interpreter that has access to Sage, such as the interpreter in
+the active Conda environment or `sage -python`.
 
 ## Usage
 
