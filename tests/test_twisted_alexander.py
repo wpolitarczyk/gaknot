@@ -468,6 +468,31 @@ def test_character_method_supports_large_p_small_q():
     direct_result = twisted_alexander_torus_knot(knot, character)
 
     assert method_result == direct_result
+    t = method_result.parent().gen()
+    assert method_result == (t + 1) ** 6 / (t - 1)
+
+
+def test_twisted_alexander_parent_proper_divisor_order_and_type_errors():
+    """Verify parent ring, composite-q proper-divisor order, unnormalized inputs, and TypeErrors."""
+    from sage.all import CyclotomicField
+
+    knot_2_9 = GeneralizedAlgebraicKnot.torus_knot(2, 9)
+    chi_order3 = Character(BranchedCoverHomology(knot_2_9, 2), [[[QQ(1) / 3]]])
+    res_2_9 = twisted_alexander_torus_knot(knot_2_9, chi_order3)
+    expected_parent = CyclotomicField(9)["t"].fraction_field()
+    assert res_2_9.parent() == expected_parent
+
+    # Unnormalized coordinate QQ(6)/5 == QQ(1)/5 gives the same twisted Alexander polynomial:
+    knot_2_5 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+    h1_2_5 = BranchedCoverHomology(knot_2_5, 2)
+    assert twisted_alexander_torus_knot(knot_2_5, Character(h1_2_5, [[[QQ(6) / 5]]])) == (
+        twisted_alexander_torus_knot(knot_2_5, Character(h1_2_5, [[[QQ(1) / 5]]]))
+    )
+
+    with pytest.raises(TypeError, match="GeneralizedAlgebraicKnot"):
+        twisted_alexander_torus_knot([(1, [(2, 3)])], chi_order3)
+    with pytest.raises(TypeError, match="Character"):
+        twisted_alexander_torus_knot(knot_2_5, None)
 
 
 def test_character_method_rejects_wrong_cover_degree():

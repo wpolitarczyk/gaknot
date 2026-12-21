@@ -212,20 +212,24 @@ def test_ckp_and_yanagida_use_the_same_global_matrix_conventions():
     Equality here prevents the two independently useful APIs from silently
     adopting transposed shifts or inverse character orbits.
     """
-    orbit = TorusCharacterOrbit(
-        p=3,
-        q=4,
-        generator_values=(QQ(0), QQ(1) / 4),
-        a_values=(0, 1, 3),
-    )
+    from gaknot import torus_character_orbit
+
+    orbit = torus_character_orbit(3, 4, (QQ(0), QQ(1) / 4))
     ckp = CKPTorusKnotData(orbit)
-    yanagida = YanagidaTorusData(3, 4, (0, 1, 3))
+    yanagida = YanagidaTorusData(3, 4, orbit.a_values)
 
     assert ckp.A == yanagida.C
     assert ckp.c1_image == yanagida.X
     assert ckp.c2_image == yanagida.Y
     assert ckp.zero_surgery_twisted_alexander == (
         yanagida.zero_surgery_twisted_alexander_order
+    )
+
+    # Also cross-check even p = 2 where (-1)^(p-1) = -1:
+    ckp_even = two_by_five_data()
+    yanagida_even = YanagidaTorusData(2, 5, (4, 1))
+    assert ckp_even.zero_surgery_twisted_alexander == (
+        yanagida_even.zero_surgery_twisted_alexander_order
     )
 
 
@@ -438,3 +442,49 @@ def test_public_level_record_checks_derived_multiplicities():
             terms=(term,),
             signed_multiplicities=((2, 0),),
         )
+    with pytest.raises(ValueError, match="root_modulus"):
+        CKPCableLevel(
+            s=1,
+            p=3,
+            substitution_power=3,
+            terms=(term,),
+            signed_multiplicities=((2, 1),),
+        )
+    with pytest.raises(TypeError, match="integers"):
+        CKPCableLevel(
+            s=0,
+            p=3,
+            substitution_power=1,
+            terms=(term,),
+            signed_multiplicities=((2, True),),
+        )
+
+
+def test_ckp_root_kind_immutability_and_noncancelling_levels():
+    """Cover CKPRootMultiplicity.kind, c1/c2 immutability, depth >= 3, and non-zero levels."""
+    assert CKPRootMultiplicity(4, 2, 1).kind == "zero"
+    assert CKPRootMultiplicity(4, 2, 1).root_order == 2
+    assert CKPRootMultiplicity(4, 0, -1).kind == "pole"
+    assert CKPRootMultiplicity(4, 1, 0).kind == "cancelled"
+
+    data = two_by_five_data()
+    with pytest.raises(ValueError, match="immutable"):
+        data.c1_image[0, 0] = 0
+    with pytest.raises(ValueError, match="immutable"):
+        data.c2_image[0, 0] = 0
+
+    # Negative knot with non-Character raises TypeError (type checks precede shape checks).
+    with pytest.raises(TypeError, match="Character"):
+        ckp_torus_knot_data(GeneralizedAlgebraicKnot.torus_knot(2, 3, sign=-1), None)
+
+    # Depth-3 non-cancelling levels:
+    k3 = GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 2), (3, 4), (3, 5)])
+    levels = k3.ckp_cable_levels()
+    assert len(levels) == 3
+    assert all(not level.is_formally_zero for level in levels)
+    assert levels[2].substitution_power == 9
+    assert levels[2].root_moduli == (54,)
+
+    # Mixed p within one component is rejected:
+    with pytest.raises(ValueError, match="common first cabling parameter"):
+        GeneralizedAlgebraicKnot.iterated_torus_knot([(3, 2), (2, 5)]).ckp_cable_levels()
