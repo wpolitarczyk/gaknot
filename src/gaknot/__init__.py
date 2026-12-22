@@ -140,14 +140,18 @@ from .invariants.twisted_alexander import (
     zero_surgery_twisted_alexander_iterated_torus_knot,
 )
 from .invariants.twisted_sliceness import (
+    PrimeObstructionRecord,
     SquareCertificate,
     SubspaceSearchResult,
     SurgeryOrderCache,
+    TwistedSlicenessResult,
     VerdictTable,
     odd_part,
     odd_part_and_root,
     search_passing_subspace,
     square_certificate,
+    twisted_sliceness_obstruction,
+    twisted_sliceness_obstructions,
 )
 
 # Keep a lightweight public version string available even when the package is
@@ -229,14 +233,18 @@ __all__ = [
     'zero_surgery_twisted_alexander',
     'twisted_alexander_iterated_torus_knot',
     'zero_surgery_twisted_alexander_iterated_torus_knot',
+    'PrimeObstructionRecord',
     'SquareCertificate',
     'SubspaceSearchResult',
     'SurgeryOrderCache',
+    'TwistedSlicenessResult',
     'VerdictTable',
     'odd_part',
     'odd_part_and_root',
     'search_passing_subspace',
     'square_certificate',
+    'twisted_sliceness_obstruction',
+    'twisted_sliceness_obstructions',
     'CyclotomicDiscriminantRepresentative',
     'RelativePrimeDecomposition',
     'SeifertMatrixPrimaryCheck',
