@@ -218,18 +218,22 @@ The free rank for an arbitrary cyclic cover of a torus knot is
 `(gcd(r,p) - 1) * (gcd(r,q) - 1)`. When `r` divides `p`, the group is
 `(Z/qZ)^(r-1)` even if `r` has several prime factors.
 
-When $r$ divides $p$, set $m=p/r$. With deck orbit $(a_0,\ldots,a_{r-1})$, the exterior
-representative extends [CKP23, Proposition 3.3](https://arxiv.org/pdf/1910.01368#page=11)
-by the geometric sum in the Fox derivative. See also
+When $r$ divides $p$, set $m=p/r$ and write $a_j$ for the integer deck
+exponents modulo $q$. The geometric sum in the Fox derivative extends
+the exterior torsion formula of [CKP23, Proposition 3.3](https://arxiv.org/pdf/1910.01368#page=11)
+from $r=p$ to every divisor cover. See also
 [Morifuji and Tran, equation (3.1)](https://arxiv.org/pdf/2605.22308#page=5).
 
 $$
 \frac{(1-t^{mq})^r}{(1-t^q)\prod_{j=0}^{r-1}(t^m\zeta_q^{a_j}-1)}.
 $$
 
-For a nontrivial character this divisor-cover formula gives the order of twisted first homology
-up to units. For the trivial character the method returns the torsion
-with a simple pole at $t=1$. Multiply by $t-1$ to recover the order.
+For a nontrivial character the Fox quotient above gives the order of
+twisted first homology up to Laurent units. **For the trivial character**,
+multiply the exterior torsion by $t-1$ to recover that order. The analogous
+correction for the zero-surgery quotient in CKP23, Corollary 3.4, is
+$(t-1)^2$. The function `twisted_alexander_h1_order` applies these corrections
+automatically.
 
 ### Conway--Kim--Politarczyk reconstruction data
 
@@ -351,6 +355,12 @@ $$
 \tau_{P(K)}(t)=\tau_P(t)\det(Y-I)\prod_{j=0}^{h-1}\tau_{K,\chi_j}(u_j).
 $$
 
+For proofs of the twisted Alexander cabling formulas, see
+[Section 3, *Cabling and closed lifts*](notes/ga-torsion.tex#L131)
+of the mathematical note. Proposition 2 proves the homology splitting
+for every cyclic cover degree and explains why each companion character
+is paired with the product around its entire meridian cycle.
+
 The determinant cancels the pattern's Fox denominator. Each companion
 contributes its **torsion**, so for a trivial restriction the order of
 twisted first homology is divided by $u_j-1$ up to units. This factor
@@ -385,10 +395,17 @@ J = K + (-K)
 coords = [[QQ(1)/2, 0]]
 chi = Character(BranchedCoverHomology(J, 3), [coords, coords])
 print(chi.restrict_to_component(1).values)          # [1/2, 0]
+print([part.values for part in chi.iter_component_characters()])
+# [[1/2, 0], [1/2, 0]]
 print(twisted_alexander_polynomial(J, chi))         # (t-1)^3, expanded
 print(zero_surgery_twisted_alexander(J, chi))       # (t-1)^2, expanded
 print(twisted_alexander_h1_order(J, chi, zero_surgery=True))
 ```
+
+Use `chi.restrict_to_component(i)` for one zero-based summand or
+`chi.iter_component_characters()` to visit all summands in their original
+order. The iterator indexes the coordinates in one linear pass, preserving
+empty layers and the order of repeated companion copies.
 
 For a negative summand the Smith generators and sheet labels are transported
 by reflection to the orientation-reversed mirror. In this marking the
@@ -396,11 +413,20 @@ character coordinates stay unchanged. For $r$ summands the exterior
 representative is $D^{r-1}\prod_i E_i$ with $D=(-1)^{n-1}(t-1)$.
 Zero surgery divides this result by $D$ once.
 
-`twisted_alexander_h1_order` returns the monic polynomial for the exterior
-by default. For the trivial character it accounts for the $t-1$ factor of
-$H_0$ and, after filling, the additional factor of $H_2$. Those factors
-can cancel in the torsion even when the character is trivial.
-See the [mathematical note](notes/ga-torsion.tex) for proofs.
+`twisted_alexander_h1_order` returns the monic first-homology order $P_X$
+of the exterior by default. Pass `zero_surgery=True` for the order $P_M$
+after filling. For $J=K_1\#\cdots\#K_r$, let $k$ count the **nontrivial
+character restrictions** and put $a=\max(k-1,0)$. Up to Laurent units,
+
+$$
+P_X(J)\doteq D^a\prod_i P_X(K_i),\qquad
+P_M(J)\doteq D^{2a}\prod_i P_M(K_i).
+$$
+
+Thus when at most one restriction is nontrivial, the component orders
+multiply directly. The correction depends on the characters because the
+$H_0$ and $H_2$ factors can cancel in the torsion. See Propositions 3 and 4
+in [Section 4, *Signed sums and homology orders*](notes/ga-torsion.tex#L188).
 
 ### Metabelian signature jumps of common-`p` iterated torus knots
 
