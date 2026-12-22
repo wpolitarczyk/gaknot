@@ -141,10 +141,12 @@ from .invariants.twisted_alexander import (
 )
 from .invariants.twisted_sliceness import (
     SquareCertificate,
+    SubspaceSearchResult,
     SurgeryOrderCache,
     VerdictTable,
     odd_part,
     odd_part_and_root,
+    search_passing_subspace,
     square_certificate,
 )
 
@@ -228,10 +230,12 @@ __all__ = [
     'twisted_alexander_iterated_torus_knot',
     'zero_surgery_twisted_alexander_iterated_torus_knot',
     'SquareCertificate',
+    'SubspaceSearchResult',
     'SurgeryOrderCache',
     'VerdictTable',
     'odd_part',
     'odd_part_and_root',
+    'search_passing_subspace',
     'square_certificate',
     'CyclotomicDiscriminantRepresentative',
     'RelativePrimeDecomposition',

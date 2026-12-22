@@ -22,11 +22,16 @@ IMPLEMENTATION-PLAN-twisted-sliceness.md:
   so odd(P_chi) = odd(prod_i odd(P_(chi_i))).
 * VerdictTable stores the square verdict once per cyclic character
   subgroup and deck orbit (note, Section 7, "Orbit reductions").
+* search_passing_subspace decides one prime without a linking matrix
+  (Corollary 5): if the knot is slice, the order-q characters vanishing on
+  the metabolizer contain a subspace of dimension at least ceil(kappa/e),
+  invariant under the deck action, all of whose lines pass. The prime is
+  obstructed when no such subspace exists.
 """
 
 from dataclasses import dataclass
 
-from sage.all import CyclotomicField, Integer, QQ, divisors, lcm, prod
+from sage.all import CyclotomicField, GF, Integer, QQ, VectorSpace, divisors, inverse_mod, lcm, prod
 from sage.rings.polynomial.polynomial_ring import PolynomialRing_generic
 
 from gaknot.invariants.character import Character
@@ -35,6 +40,7 @@ from gaknot.invariants.finite_characters import (
     PrimaryCharacterSpace,
     canonical_generator,
     deck_orbit,
+    projective_points,
     subgroup_key,
 )
 from gaknot.invariants.twisted_alexander import twisted_alexander_h1_order
@@ -395,6 +401,11 @@ class VerdictTable:
         return self._space
 
     @property
+    def deck(self):
+        """Return the DeckAction used for orbit reduction, or None."""
+        return self._deck
+
+    @property
     def evaluations(self):
         """Return the number of odd parts computed, one per orbit met."""
         return len(self._odd_parts)
@@ -440,3 +451,207 @@ class VerdictTable:
         """
         key = self._evaluate(character)
         return self._odd_parts[self._representatives[key]]
+
+
+# ----------------------------------------------------------------------
+# Step 6: search for a passing subspace without a linking matrix
+# ----------------------------------------------------------------------
+
+class _SearchLimitReached(Exception):
+    """Internal signal that the node budget of a subspace search is spent."""
+
+
+def _normalized_line(entries, prime):
+    """Scale an F_q vector, given by integer entries, so its first nonzero entry is one."""
+    for entry in entries:
+        if entry % prime:
+            unit = inverse_mod(entry, prime)
+            return tuple(int((x * unit) % prime) for x in entries)
+    raise ValueError("The zero vector spans no line.")
+
+
+def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5):
+    r"""Find a subspace of ``F_q^rank`` of dimension ``>= target`` with all lines passing.
+
+    Args:
+        prime: The prime ``q``.
+        rank: The dimension of the ambient space.
+        passing: A set of normalized line representatives (integer tuples).
+        target: The required dimension, at least one.
+        dual: An optional F_q matrix ``G``; if given, the subspace must be
+            invariant under ``x -> x G``.
+        limit: The maximal number of search nodes.
+
+    Returns:
+        ``(witness, nodes)`` where ``witness`` is the echelonized subspace or
+        None, and ``nodes`` counts the visited search nodes.
+
+    Raises:
+        _SearchLimitReached: More than ``limit`` nodes would be visited.
+
+    The search is complete. Order the passing lines. A subspace ``U`` all of
+    whose lines pass is reached by adding, at each step, the least passing
+    line of ``U`` outside the current subspace ``W``; these lines increase,
+    so it suffices to try lines after the last one added. In invariant mode
+    each step adds the cyclic submodule of the new line; every invariant
+    subspace is a sum of cyclic submodules, and the same argument applies.
+    A subspace reached again is explored again only from an earlier start.
+    Every new vector of an extension is checked, never only a basis,
+    because the square condition is not linear (note, Section 6).
+    """
+    space = VectorSpace(GF(prime), rank)
+    order = sorted(passing)
+    best_start = {}
+    nodes = 0
+
+    def extend(subspace, vector):
+        generators = list(subspace.basis()) + [vector]
+        if dual is not None:
+            image = vector
+            for _ in range(rank):
+                image = image * dual
+                generators.append(image)
+        return space.subspace(generators)
+
+    def new_lines_pass(old, new):
+        for element in new:
+            if element.is_zero() or element in old:
+                continue
+            if _normalized_line([int(x) for x in element], prime) not in passing:
+                return False
+        return True
+
+    def explore(subspace, start):
+        nonlocal nodes
+        nodes += 1
+        if nodes > limit:
+            raise _SearchLimitReached()
+        if subspace.dimension() >= target:
+            return subspace
+        for index in range(start, len(order)):
+            vector = space(list(order[index]))
+            if vector in subspace:
+                continue
+            larger = extend(subspace, vector)
+            key = tuple(tuple(int(x) for x in row) for row in larger.basis_matrix().rows())
+            if best_start.get(key, len(order) + 1) <= index + 1:
+                continue
+            best_start[key] = index + 1
+            if not new_lines_pass(subspace, larger):
+                continue
+            found = explore(larger, index + 1)
+            if found is not None:
+                return found
+        return None
+
+    witness = explore(space.subspace([]), 0)
+    return witness, nodes
+
+
+@dataclass(frozen=True)
+class SubspaceSearchResult:
+    """Outcome of the search of Corollary 5 for one prime.
+
+    ``witness`` is the echelon basis, as integer tuples, of a subspace of
+    order-``q`` characters of dimension at least ``target_dimension`` all of
+    whose lines pass (and which is deck invariant when ``invariant``), or
+    None. The prime is obstructed exactly when the search was complete and
+    found no witness. A witness does not show that a metabolizer passes:
+    the search ignores isotropy and higher-order characters.
+    """
+
+    prime: Integer
+    rank: Integer
+    half_rank: Integer
+    exponent: Integer
+    target_dimension: Integer
+    invariant: bool
+    witness: object
+    nodes: int
+    complete: bool
+    passing_lines: tuple
+    failing_lines: tuple
+
+    @property
+    def obstructed(self):
+        """Return whether no admissible subspace exists for this prime."""
+        return self.complete and self.witness is None
+
+    @property
+    def reason(self):
+        """Return a short explanation of the outcome."""
+        if not self.complete:
+            return "search limit reached"
+        if self.witness is not None:
+            kind = "an invariant" if self.invariant else "a"
+            return f"{kind} subspace of dimension {len(self.witness)} passes"
+        if not self.passing_lines:
+            return f"every order-{self.prime} character fails the square test"
+        return (
+            f"no {'invariant ' if self.invariant else ''}subspace of dimension "
+            f">= {self.target_dimension} has all lines passing"
+        )
+
+
+def search_passing_subspace(table, *, invariant=True, limit=10**5):
+    r"""Decide one prime by Corollary 5 of the note, without a linking matrix.
+
+    Every order-``q`` line of ``H_q`` is evaluated through ``table``, whose
+    deck orbits keep the number of twisted computations small. Then search
+    for a subspace of dimension at least ``ceil(kappa/e)``, invariant under
+    the dual deck action when ``invariant`` is true, all of whose lines pass.
+
+    Args:
+        table: A VerdictTable; it must carry a deck action when
+            ``invariant`` is true.
+        invariant: Require deck invariance, as Theorem 1 allows.
+        limit: The maximal number of search nodes; beyond it the result is
+            incomplete and not an obstruction.
+
+    Returns:
+        A :class:`SubspaceSearchResult`.
+
+    Raises:
+        TypeError: ``table`` is not a VerdictTable.
+        ValueError: Invariance is requested without a deck action, the
+            limit is not a positive integer, or ``|H_q|`` is not a square
+            (then no metabolizer exists, which callers report directly).
+    """
+    if not isinstance(table, VerdictTable):
+        raise TypeError(f"Expected a VerdictTable, got {type(table)}.")
+    if isinstance(limit, bool) or not isinstance(limit, (int, Integer)) or limit < 1:
+        raise ValueError(f"limit must be a positive integer, got {limit!r}.")
+    if invariant and table.deck is None:
+        raise ValueError("An invariant search needs a VerdictTable with a deck action.")
+    space = table.space
+    kappa = space.half_rank
+    target = (kappa + space.exponent - 1) // space.exponent
+
+    passing, failing = [], []
+    for vector in projective_points(space):
+        line = tuple(int(x) for x in vector)
+        (passing if table.passes_vector(vector) else failing).append(line)
+
+    dual = table.deck.order_q_dual_matrix(space) if invariant else None
+    try:
+        witness, nodes = _search_subspace(
+            space.prime, space.rank, set(passing), target, dual, limit
+        )
+        complete = True
+    except _SearchLimitReached:
+        witness, nodes, complete = None, int(limit), False
+    if witness is not None:
+        witness = tuple(tuple(int(x) for x in row) for row in witness.basis_matrix().rows())
+    return SubspaceSearchResult(
+        prime=space.prime,
+        rank=Integer(space.rank),
+        half_rank=kappa,
+        exponent=space.exponent,
+        target_dimension=Integer(target),
+        invariant=bool(invariant),
+        witness=witness,
+        nodes=nodes,
+        complete=complete,
+        passing_lines=tuple(passing),
+        failing_lines=tuple(failing),
+    )
