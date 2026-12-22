@@ -2,8 +2,10 @@ from .core.gaknot import GeneralizedAlgebraicKnot
 from .invariants.H1_branched_cover import BranchedCoverHomology
 from .invariants.character import Character, character_from_flat_values
 from .invariants.finite_characters import (
+    DeckAction,
     PrimaryCharacterSpace,
     character_order,
+    deck_action,
     homology_order,
     primary_character_spaces,
 )
@@ -151,8 +153,10 @@ __all__ = [
     'BranchedCoverHomology',
     'Character',
     'character_from_flat_values',
+    'DeckAction',
     'PrimaryCharacterSpace',
     'character_order',
+    'deck_action',
     'homology_order',
     'primary_character_spaces',
     'InducedCompanionCharacters',
