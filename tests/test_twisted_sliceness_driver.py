@@ -49,7 +49,7 @@ def test_hkl_is_obstructed_and_verifies(hkl_result):
     assert isinstance(three, PrimeObstructionRecord)
     assert not three.nonsquare_order and three.search_complete
     assert (three.half_rank, three.exponent, three.target_dimension) == (1, 1, 1)
-    assert three.tested_lines == 4 and three.evaluations == 4
+    assert three.tested_lines == three.total_lines == 4 and three.evaluations == 4
     assert [line for line, _ in three.certificates] == list(three.failing_lines)
     assert all(not cert.is_square for _, cert in three.certificates)
     assert result.verify() is True
