@@ -59,6 +59,7 @@ from gaknot.invariants.character import Character
 from gaknot.invariants.finite_characters import (
     DeckAction,
     PrimaryCharacterSpace,
+    StructuralLinkingForm,
     canonical_generator,
     deck_action,
     deck_orbit,
@@ -906,6 +907,11 @@ class SubgroupSearchResult:
     for, out of ``total_subgroups``. When ``candidates_exist`` is false, no
     invariant subgroup of order ``q^half_rank`` exists at all, so ``H_1`` has
     no invariant metabolizer and no square verdict was needed.
+
+    With a supplied linking form (``uses_linking_form``), candidates must
+    also have a metabolizer as annihilator. A witness is then a genuine
+    invariant metabolizer all of whose characters at this prime pass; its
+    generators, in structural coordinates, are ``metabolizer``.
     """
 
     prime: Integer
@@ -919,6 +925,8 @@ class SubgroupSearchResult:
     failing_subgroups: tuple
     total_subgroups: int
     candidates_exist: bool = True
+    uses_linking_form: bool = False
+    metabolizer: object = None
 
     @property
     def obstructed(self):
@@ -931,6 +939,18 @@ class SubgroupSearchResult:
         kind = "invariant " if self.invariant else ""
         if not self.complete:
             return "subgroup search limit reached"
+        if self.uses_linking_form:
+            if self.witness is not None:
+                return (
+                    f"an {kind}metabolizer of the supplied linking form has every "
+                    f"order-{self.prime}-power character passing"
+                )
+            if not self.candidates_exist:
+                return f"the supplied linking form has no {kind}metabolizer"
+            return (
+                f"no {kind}metabolizer of the supplied linking form has every "
+                "character passing"
+            )
         if self.witness is not None:
             article = "an" if self.invariant else "a"
             return (
@@ -948,7 +968,8 @@ class SubgroupSearchResult:
         )
 
 
-def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None):
+def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None,
+                            linking_form=None):
     r"""Decide one prime by the exact condition of Corollary 5.
 
     If the knot is slice, the characters of ``H_q`` passing the square test,
@@ -965,17 +986,35 @@ def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None):
         invariant: Require deck invariance, as Theorem 1 allows.
         limit: The node budget; beyond it the result is incomplete.
         accept: Optional predicate on complete candidate subgroups, given as
-            frozensets of numerator tuples; used by the linking-form filter.
+            frozensets of numerator tuples.
+        linking_form: Optional StructuralLinkingForm on ``table``'s homology
+            group. Candidates must then have a metabolizer as annihilator
+            (note, Section 6); this prunes candidates and turns a witness
+            into a genuine metabolizer (plan Step 8).
 
     Returns:
         A :class:`SubgroupSearchResult`.
 
     Raises:
-        TypeError: ``table`` is not a VerdictTable.
-        ValueError: As for :func:`search_passing_subspace`.
+        TypeError: ``table`` or ``linking_form`` has the wrong type.
+        ValueError: As for :func:`search_passing_subspace`, or the form
+            lives on another homology group.
     """
     if not isinstance(table, VerdictTable):
         raise TypeError(f"Expected a VerdictTable, got {type(table)}.")
+    if linking_form is not None:
+        if not isinstance(linking_form, StructuralLinkingForm):
+            raise TypeError(
+                f"Expected a StructuralLinkingForm or None, got {type(linking_form)}."
+            )
+        if linking_form.homology is not table.space.homology:
+            raise ValueError("The linking form lives on a different homology group.")
+        is_metabolic = linking_form.metabolizer_test(table.space)
+        if accept is None:
+            accept = is_metabolic
+        else:
+            extra = accept
+            accept = lambda group: extra(group) and is_metabolic(group)
     if isinstance(limit, bool) or not isinstance(limit, (int, Integer)) or limit < 1:
         raise ValueError(f"limit must be a positive integer, got {limit!r}.")
     if invariant and table.deck is None:
@@ -998,12 +1037,14 @@ def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None):
     deck_rows = table.deck.numerator_matrix(space) if invariant else None
     target = int(space.prime ** kappa)
     exists = True
-    if invariant:
+    if invariant or linking_form is not None:
         # Group theory first: without an invariant subgroup of order q^kappa
-        # there is no invariant metabolizer.
+        # (with a metabolizer as annihilator, given a form) there is no
+        # invariant metabolizer.
         try:
             some, _, _ = _search_subgroup(
-                moduli, target, lambda x: True, candidates, deck_rows, None, limit
+                moduli, target, lambda x: True, candidates, deck_rows,
+                accept if linking_form is not None else None, limit,
             )
             exists = some is not None
         except _SearchLimitReached:
@@ -1030,6 +1071,11 @@ def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None):
         failing_subgroups=tuple(sorted(k for k, ok in verdicts.items() if not ok)),
         total_subgroups=len(candidates),
         candidates_exist=exists,
+        uses_linking_form=linking_form is not None,
+        metabolizer=(
+            None if group is None or linking_form is None
+            else linking_form.annihilator(space, sorted(group))[0]
+        ),
     )
 
 
@@ -1139,6 +1185,16 @@ class PrimeObstructionRecord:
         return len(self.passing_lines) + len(self.failing_lines)
 
 
+def _uses_form(record):
+    """Return whether a record's outcome rests on a supplied linking form."""
+    search = record.subgroup_search
+    return (
+        search is not None and search.uses_linking_form and search.obstructed
+        and not record.nonsquare_order
+        and not (record.search_complete and record.witness is None)
+    )
+
+
 @dataclass(frozen=True)
 class TwistedSlicenessResult:
     r"""The twisted Alexander sliceness test of one GA-knot in one degree.
@@ -1148,6 +1204,10 @@ class TwistedSlicenessResult:
     (Theorem 1 of the note) obstructs 2-solvability, hence sliceness. An
     inconclusive result is not evidence of sliceness; it never says
     ``slice``.
+
+    When a linking form was supplied (``linking_form``), an obstruction that
+    uses it holds only if the form is the linking form of the cover; the
+    ``repr`` says so.
     """
 
     knot: object
@@ -1156,6 +1216,7 @@ class TwistedSlicenessResult:
     primes: tuple
     verdict: str
     criterion_version: str
+    linking_form: object = None
 
     @property
     def is_obstructed(self):
@@ -1182,6 +1243,8 @@ class TwistedSlicenessResult:
         if self.is_obstructed:
             primes = ", ".join(str(q) for q in self.obstructing_primes)
             meaning = f"obstructed at q = {primes}: not 2-solvable, hence not slice"
+            if all(_uses_form(r) for r in self.primes if r.obstructed):
+                meaning += ", if the supplied linking form is correct"
         else:
             meaning = "inconclusive: no obstruction found (not evidence of sliceness)"
         return (
@@ -1281,6 +1344,11 @@ class TwistedSlicenessResult:
         if search.invariant:
             deck = deck if deck is not None else deck_action(homology)
             deck_rows = deck.numerator_matrix(space)
+        accept = None
+        if search.uses_linking_form:
+            if self.linking_form is None:
+                raise ValueError(f"The record of {record.prime} needs the supplied linking form.")
+            accept = self.linking_form.transported_to(homology).metabolizer_test(space)
         limit = max(search.nodes, DEFAULT_SEARCH_LIMIT)
         try:
             group, _, _ = _search_subgroup(
@@ -1289,7 +1357,7 @@ class TwistedSlicenessResult:
                 lambda x: _canonical_numerators(x, moduli) not in failing,
                 _cyclic_subgroup_numerators(moduli),
                 deck_rows,
-                None,
+                accept,
                 limit,
             )
         except _SearchLimitReached:
@@ -1337,7 +1405,7 @@ def _format_line(line):
     return "(" + ", ".join(str(x) for x in line) + ")"
 
 
-def _decide_prime(space, cache, deck, invariant, limit, log, exact=False):
+def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linking_form=None):
     q = space.prime
     log.write(
         f"prime {q}: rank {space.rank}, |H_q| = {q}^{space.order_exponent}, "
@@ -1388,9 +1456,11 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False):
     )
     obstructed, reason = result.obstructed, result.reason
     subgroup_search, subgroup_certificates = None, ()
-    if exact and space.exponent > 1 and not result.obstructed:
+    if ((exact and space.exponent > 1) or linking_form is not None) and not result.obstructed:
         level = space.exponent
-        subgroup_search = search_passing_subgroup(table, invariant=invariant, limit=limit)
+        subgroup_search = search_passing_subgroup(
+            table, invariant=invariant, limit=limit, linking_form=linking_form
+        )
         if subgroup_search.obstructed:
             subgroup_certificates = tuple(
                 (key, cache.full_certificate(space.character([Integer(k) for k in key], level=level)))
@@ -1403,6 +1473,9 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False):
             f"of {subgroup_search.total_subgroups} cyclic subgroups, {subgroup_search.nodes} "
             f"search nodes: {'obstructed' if obstructed else 'not obstructed'}, {reason}"
         )
+        if subgroup_search.metabolizer is not None:
+            generators = ", ".join(_format_line(g) for g in subgroup_search.metabolizer)
+            log.write(f"  surviving metabolizer generated by {generators}")
     return PrimeObstructionRecord(
         **common,
         nonsquare_order=False,
@@ -1430,6 +1503,7 @@ def twisted_sliceness_obstruction(
     primes=None,
     require_invariance=True,
     exact_subgroups=False,
+    linking_form=None,
     search_limit=DEFAULT_SEARCH_LIMIT,
     log_path=None,
     log_mode="w",
@@ -1459,6 +1533,12 @@ def twisted_sliceness_obstruction(
             subgroup of characters of order exactly ``q^kappa``, testing
             characters of every order (Step 7). This can only add
             obstructions.
+        linking_form: Optional verified StructuralLinkingForm of this knot
+            and degree. Every prime the subspace search leaves open is then
+            searched for an invariant metabolizer whose characters all pass
+            (Step 8). An obstruction found this way holds only if the form
+            is correct; a survivor is a genuine invariant metabolizer, and
+            the verdict stays inconclusive.
         search_limit: Node budget of each subspace search. A prime whose
             search runs out is recorded as incomplete, never as obstructed.
         log_path: Optional destination of a deterministic UTF-8 log.
@@ -1480,6 +1560,10 @@ def twisted_sliceness_obstruction(
         raise TypeError("require_invariance must be a bool.")
     if not isinstance(exact_subgroups, bool):
         raise TypeError("exact_subgroups must be a bool.")
+    if linking_form is not None and not isinstance(linking_form, StructuralLinkingForm):
+        raise TypeError(
+            f"linking_form must be a StructuralLinkingForm or None, got {type(linking_form)}."
+        )
     if isinstance(search_limit, bool) or not isinstance(search_limit, (int, Integer)) or search_limit < 1:
         raise ValueError(f"search_limit must be a positive integer, got {search_limit!r}.")
     homology = BranchedCoverHomology(knot, degree)
@@ -1488,15 +1572,25 @@ def twisted_sliceness_obstruction(
     order = homology_order(homology)
     cache = SurgeryOrderCache(degree)
     deck = deck_action(homology)
+    if linking_form is not None:
+        linking_form = linking_form.transported_to(homology)
+        if not linking_form.is_deck_invariant(deck):
+            raise ValueError(
+                "The supplied linking form is not invariant under the deck "
+                "transformation, so it is not the linking form of the cover."
+            )
     with _TextLog(log_path, log_mode) as log:
         log.write(f"twisted sliceness test {CRITERION_VERSION}")
         log.write(f"knot {knot}, cover degree {degree}, |H_1| = {order} = {order.factor()}")
         log.write(f"deck-invariant subspaces required: {require_invariance}")
         if exact_subgroups:
             log.write("exact subgroup search for higher exponents: True")
+        if linking_form is not None:
+            log.write("supplied linking form: used to require metabolizers")
         records = tuple(
             _decide_prime(
-                spaces[q], cache, deck, require_invariance, search_limit, log, exact_subgroups
+                spaces[q], cache, deck, require_invariance, search_limit, log,
+                exact_subgroups, linking_form,
             )
             for q in selected
         )
@@ -1509,6 +1603,7 @@ def twisted_sliceness_obstruction(
         primes=records,
         verdict=verdict,
         criterion_version=CRITERION_VERSION,
+        linking_form=linking_form,
     )
 
 

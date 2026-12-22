@@ -802,14 +802,37 @@ characters of dimension between $\lceil \kappa/e \rceil$ and $\kappa$ has
 every line passing the square test, where $|H_q| = q^{2\kappa}$ and $q^e$ is
 the exponent of $H_q$. With `exact_subgroups=True`, primes of higher exponent
 are also searched for a deck-invariant subgroup of characters of order exactly
-$q^\kappa$, testing characters of every order. Characters are grouped into deck and Galois orbits so that each orbit
-costs one twisted computation, and a line is evaluated only when the search
-reaches it, so a witness found early leaves most lines untouched. An obstructed
-record stores the full order
+$q^\kappa$, testing characters of every order. Characters are grouped into
+deck and Galois orbits so that each orbit costs one twisted computation, and a
+line is evaluated only when the search reaches it, so a witness found early
+leaves most lines untouched. An obstructed record stores the full order
 certificate of every failing line, and `verify()` recomputes these orders and
 reruns the search. An obstruction shows that the knot is not 2-solvable, hence
-not slice. An `inconclusive` result is not evidence of sliceness, because the
-search ignores the linking form.
+not slice. An `inconclusive` result is not evidence of sliceness.
+
+By default the search ignores the linking form, because gaknot does not
+compute linking forms of GA-knots. If you know the form, pass it on the
+structural basis of $H_1$ as a `StructuralLinkingForm`. Candidate character
+groups must then annihilate an isotropic subgroup of the right order, and an
+`inconclusive` record names the surviving metabolizer. The driver checks that
+the form is well defined, symmetric, nonsingular and deck-invariant, but it
+cannot check that it is the true linking form, so an obstruction that needs
+the form is reported as conditional:
+
+```python
+from gaknot import BranchedCoverHomology, StructuralLinkingForm
+
+H = BranchedCoverHomology(T25 + (-T25), 2)
+form = StructuralLinkingForm.diagonal(H, [1, -1])  # lambda + (-lambda)
+result = twisted_sliceness_obstruction(T25 + (-T25), 2, linking_form=form)
+print(result.verdict)                                   # inconclusive
+print(result.record(5).subgroup_search.metabolizer)     # ((1, 4),)
+
+wrong = StructuralLinkingForm.diagonal(H, [1, 1])
+print(twisted_sliceness_obstruction(T25 + (-T25), 2, linking_form=wrong))
+# ... obstructed at q = 5: not 2-solvable, hence not slice,
+#     if the supplied linking form is correct)
+```
 
 ### Plotting signature functions
 

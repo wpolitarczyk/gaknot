@@ -40,7 +40,20 @@ whose first nonzero numerator is one.
 from dataclasses import dataclass, field
 from itertools import product as cartesian_product
 
-from sage.all import GF, Integer, QQ, VectorSpace, ZZ, gcd, inverse_mod, is_prime, lcm, matrix, prod
+from sage.all import (
+    GF,
+    Integer,
+    QQ,
+    VectorSpace,
+    ZZ,
+    gcd,
+    identity_matrix,
+    inverse_mod,
+    is_prime,
+    lcm,
+    matrix,
+    prod,
+)
 
 from gaknot.invariants.H1_branched_cover import (
     BranchedCoverHomology,
@@ -752,3 +765,235 @@ def deck_orbits(space, deck, characters):
         seen.update(_primary_values(space, member) for member in orbit)
         orbits.append(orbit)
     return tuple(orbits)
+
+
+# ----------------------------------------------------------------------
+# Linking forms supplied on the structural basis (plan Step 8)
+# ----------------------------------------------------------------------
+
+class StructuralLinkingForm:
+    r"""A linking form on ``H_1(Sigma_n K)``, supplied on the structural basis.
+
+    ``lambda(e_i, e_j) = pairing[i, j]`` modulo one, for the structural
+    generators ``e_i`` of order ``d_i``. The constructor checks that the
+    pairing is well defined (each entry is killed by ``d_i`` and ``d_j``),
+    symmetric, and nonsingular. It cannot check that the form is the linking
+    form of the branched cover: gaknot does not compute linking forms of
+    general GA-knots, so the caller must supply a verified one. The twisted
+    sliceness test also checks deck invariance, which every linking form of
+    ``Sigma_n K`` has.
+
+    The diagonal Casson--Gordon forms of ``PrimeDiagonalLinkingForm`` are
+    not converted automatically: they are given on other generators, and on
+    the structural generator a summand's self-pairing may differ by the
+    square of an unknown unit. When two summands share a prime, that unit
+    changes which structural subgroups are isotropic.
+
+    Elements of ``H_q`` are handled in the numerator coordinates of
+    :class:`PrimaryCharacterSpace`: ``c_j`` modulo ``q^exponents[j]``
+    stands for the element with structural coordinate
+    ``c_j * d_i / q^exponents[j]`` at ``i = indices[j]``.
+    """
+
+    def __init__(self, homology, pairing):
+        """Validate and store a pairing matrix.
+
+        Args:
+            homology: A finite BranchedCoverHomology.
+            pairing: A square matrix, or list of rows, of rationals.
+
+        Raises:
+            TypeError: An argument has the wrong type.
+            ValueError: The size is wrong, or the pairing is not well
+                defined, not symmetric, or singular.
+        """
+        homology = _validated_finite_homology(homology)
+        factors = [Integer(d) for d in homology.all_invariant_factors]
+        size = len(factors)
+        try:
+            values = matrix(QQ, pairing)
+        except (TypeError, ValueError, ArithmeticError) as error:
+            raise TypeError("The linking pairing must be a matrix of rationals.") from error
+        if values.dimensions() != (size, size):
+            raise ValueError(
+                f"Expected a {size} x {size} pairing, got {values.nrows()} x {values.ncols()}."
+            )
+        values = values.apply_map(lambda x: QQ(mod_one(x)))
+        for i in range(size):
+            for j in range(size):
+                entry = values[i, j]
+                if not (entry * factors[i]).is_integer() or not (entry * factors[j]).is_integer():
+                    raise ValueError(
+                        f"lambda(e_{i}, e_{j}) = {entry} is not killed by the orders "
+                        f"{factors[i]} and {factors[j]}; the pairing is not well defined."
+                    )
+        if values != values.transpose():
+            raise ValueError("The linking pairing is not symmetric modulo one.")
+        # x -> lambda(x, -) is an isomorphism H -> Hom(H, Q/Z) exactly when the
+        # images of the generators, written in ⊕ Z/d_j, generate the whole group.
+        rows = [[Integer(values[i, j] * factors[j]) for j in range(size)] for i in range(size)]
+        rows += [[factors[i] if i == j else 0 for j in range(size)] for i in range(size)]
+        if size and any(d != 1 for d in matrix(ZZ, rows).elementary_divisors()[:size]):
+            raise ValueError("The linking pairing is singular.")
+        values.set_immutable()
+        self._homology = homology
+        self._pairing = values
+
+    @classmethod
+    def diagonal(cls, homology, numerators):
+        """Return the form with ``lambda(e_i, e_i) = numerators[i] / d_i`` and no cross terms."""
+        homology = _validated_finite_homology(homology)
+        factors = [Integer(d) for d in homology.all_invariant_factors]
+        if not isinstance(numerators, (list, tuple)) or len(numerators) != len(factors):
+            raise ValueError(f"Expected {len(factors)} numerators.")
+        size = len(factors)
+        pairing = [
+            [QQ(numerators[i]) / factors[i] if i == j else QQ(0) for j in range(size)]
+            for i in range(size)
+        ]
+        return cls(homology, pairing)
+
+    @property
+    def homology(self):
+        """Return the homology group the form lives on."""
+        return self._homology
+
+    @property
+    def pairing(self):
+        """Return the immutable pairing matrix, with entries in ``[0, 1)``."""
+        return self._pairing
+
+    def __repr__(self):
+        return f"StructuralLinkingForm({self._homology.knot}, n={self._homology.cover_degree})"
+
+    def transported_to(self, homology):
+        """Return the same pairing on another copy of the same homology group.
+
+        BranchedCoverHomology compares by identity. Structural coordinates
+        depend only on the knot and the degree, so the pairing carries over
+        to a group computed separately for the same data.
+
+        Raises:
+            TypeError: The argument is not a BranchedCoverHomology.
+            ValueError: It belongs to another knot or degree, or has other
+                structural factors.
+        """
+        if not isinstance(homology, BranchedCoverHomology):
+            raise TypeError(f"Expected a BranchedCoverHomology object, got {type(homology)}.")
+        if homology is self._homology:
+            return self
+        same = (
+            homology.knot == self._homology.knot
+            and homology.cover_degree == self._homology.cover_degree
+            and list(homology.all_invariant_factors) == list(self._homology.all_invariant_factors)
+        )
+        if not same:
+            raise ValueError("The linking form belongs to another knot or cover degree.")
+        return StructuralLinkingForm(homology, self._pairing)
+
+    def pair(self, x, y):
+        """Return ``lambda(x, y)`` in ``[0, 1)`` for structural coordinate vectors or elements."""
+        x = list(x.values) if isinstance(x, BranchedCoverHomologyElement) else list(x)
+        y = list(y.values) if isinstance(y, BranchedCoverHomologyElement) else list(y)
+        size = self._pairing.nrows()
+        if len(x) != size or len(y) != size:
+            raise ValueError(f"Expected vectors of length {size}.")
+        total = sum(
+            (Integer(x[a]) * self._pairing[a, b] * Integer(y[b])
+             for a in range(size) for b in range(size) if x[a] and y[b]),
+            QQ(0),
+        )
+        return QQ(mod_one(total))
+
+    def is_deck_invariant(self, deck):
+        """Return whether ``lambda(s x, s y) = lambda(x, y)`` for the deck generator ``s``."""
+        if not isinstance(deck, DeckAction):
+            raise TypeError(f"Expected a DeckAction, got {type(deck)}.")
+        if deck.homology is not self._homology:
+            raise ValueError("The deck action belongs to a different homology group.")
+        S = deck.matrix.change_ring(QQ)
+        image = S.transpose() * self._pairing * S
+        return all(
+            QQ(mod_one(image[i, j] - self._pairing[i, j])) == 0
+            for i in range(image.nrows()) for j in range(image.ncols())
+        )
+
+    def _validated_space(self, space):
+        if not isinstance(space, PrimaryCharacterSpace):
+            raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
+        if space.homology is not self._homology:
+            raise ValueError("The character space belongs to a different homology group.")
+        return space
+
+    def _structural(self, space, coordinates):
+        """Return the structural vector of the element of ``H_q`` with numerator coordinates."""
+        factors = [Integer(d) for d in self._homology.all_invariant_factors]
+        vector_ = [Integer(0)] * len(factors)
+        for index, valuation, c in zip(space.indices, space.exponents, coordinates):
+            modulus = space.prime ** valuation
+            vector_[index] = (Integer(c) * (factors[index] // modulus)) % factors[index]
+        return tuple(vector_)
+
+    def annihilator(self, space, characters):
+        r"""Return generators and the order of ``L = {y in H_q : chi(y) = 0 for all chi}``.
+
+        Args:
+            space: The PrimaryCharacterSpace of the characters.
+            characters: Numerator tuples at level ``space.exponent``.
+
+        Returns:
+            ``(generators, order)``: structural coordinate vectors generating
+            ``L``, and ``|L|``. For the annihilator ``Xi`` of a metabolizer,
+            this recovers the metabolizer by finite duality (note, Section 6).
+        """
+        space = self._validated_space(space)
+        q = space.prime
+        top = q ** space.exponent
+        moduli = [q ** e for e in space.exponents]
+        factors = [Integer(d) for d in self._homology.all_invariant_factors]
+        weights = [factors[i] // m for i, m in zip(space.indices, moduli)]
+        rank = space.rank
+        # chi_k(c) = sum_j k_j w_j c_j / m_j, so chi_k kills c exactly when
+        # sum_j k_j w_j (top / m_j) c_j = 0 modulo top.
+        rows = [
+            [(Integer(k[j]) * weights[j] * (top // moduli[j])) % top for j in range(rank)]
+            for k in characters
+        ]
+        rows += [[top if i == j else 0 for j in range(rank)] for i in range(rank)]
+        reduced = [row for row in matrix(ZZ, rows).echelon_form().rows() if not row.is_zero()]
+        system = matrix(ZZ, reduced).augment(top * identity_matrix(ZZ, len(reduced)))
+        kernel = system.right_kernel_matrix()
+        lattice = matrix(ZZ, [list(row)[:rank] for row in kernel.rows()]).echelon_form()
+        basis = [row for row in lattice.rows() if not row.is_zero()]
+        index = abs(matrix(ZZ, basis).determinant())
+        order = prod(moduli, Integer(1)) // index
+        generators = []
+        for row in basis:
+            element = self._structural(space, [Integer(c) % m for c, m in zip(row, moduli)])
+            if any(element) and element not in generators:
+                generators.append(element)
+        return tuple(generators), Integer(order)
+
+    def is_isotropic(self, generators):
+        """Return whether ``lambda`` vanishes on the subgroup generated by these vectors."""
+        generators = list(generators)
+        return all(
+            self.pair(x, y) == 0
+            for a, x in enumerate(generators) for y in generators[a:]
+        )
+
+    def metabolizer_test(self, space):
+        """Return a predicate on subgroups ``Xi`` of characters of ``H_q``.
+
+        The predicate takes ``Xi`` as an iterable of numerator tuples and
+        returns whether its annihilator is a metabolizer of ``H_q``: of order
+        ``q^kappa`` and isotropic.
+        """
+        space = self._validated_space(space)
+        half = space.prime ** space.half_rank
+
+        def test(characters):
+            generators, order = self.annihilator(space, list(characters))
+            return order == half and self.is_isotropic(generators)
+
+        return test
