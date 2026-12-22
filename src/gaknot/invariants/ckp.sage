@@ -7,7 +7,7 @@ Anthony Conway, Min Hoon Kim, and Wojciech Politarczyk,
 *Non-slice linear combinations of iterated torus knots*.
 
 For a character on the ``r``-fold branched cover of ``T(p,q)`` with
-``p=mr``, the conjugation in Proposition 3.2 gives
+``p=mr``, the divisor-cover extension of Proposition 3.2 gives
 
 .. math::
 
@@ -18,8 +18,11 @@ For a character on the ``r``-fold branched cover of ``T(p,q)`` with
                                \zeta_q^{a_{r-1}}).
 
 The shift satisfies ``A_r(t)^r=t I``, so both sides of the group relation
-are ``t^(mq) I``. For ``r=p`` the Fox determinants recover Proposition 3.3
-for the exterior and Corollary 3.4 for zero-framed surgery.
+are ``t^(mq) I``. For ``r=p`` the rational representatives agree with the
+expressions in Proposition 3.3 and Corollary 3.4. They give twisted first
+homology orders up to units for a nonzero character. For the trivial
+character multiply the exterior torsion by ``t-1`` and the surgery torsion
+by ``(t-1)^2`` to recover those orders (notes/ga-torsion.tex, Proposition 4).
 
 The :class:`CKPTorusKnotData` record retains every one of these intermediate
 objects.  This is intentional: a paper-reconstruction notebook should be able
@@ -100,6 +103,7 @@ def _validate_positive_torus_character(knot, character):
 
 
 def _divisor_orbit(knot, character):
+    """Read the unique torus layer in the supplied cover's Smith basis."""
     p, q = _validate_positive_torus_character(knot, character)
     restricted = character.restrict_to_layer(0, 0)
     if len(restricted) != 1:
@@ -373,13 +377,33 @@ class CKPTorusKnotData:
 
 
 def ckp_torus_knot_data(knot, character):
-    r"""Build all CKP Section 3 data from a public knot and character."""
+    r"""Build divisor-cover matrices, Fox determinants and signed root tables.
+
+    Args:
+        knot: A single positive torus knot T(p,q).
+        character: A Character on its r-fold cover, r >= 2 dividing p.
+
+    Returns:
+        An immutable CKPTorusKnotData record over Q(zeta_q)(t).
+        Root tables use modulus (p/r)q, including cancelled roots.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+        ValueError: The knot, cover degree or character is incompatible.
+        NotImplementedError: A negative torus knot was supplied.
+    """
     orbit = _divisor_orbit(knot, character)
     return CKPTorusKnotData(orbit)
 
 
 def zero_surgery_twisted_alexander_torus_knot(knot, character):
-    r"""Return the zero-surgery torsion representative for ``M_T(p,q)``."""
+    r"""Return the zero-surgery torsion of a positive torus knot in F(t).
+
+    The knot and character have the domain and validation errors of
+    twisted_alexander_torus_knot. Every cyclic degree r >= 2 is allowed,
+    including nondivisor degrees outside the CKP matrix interface.
+    The filling factor is (-1)^(r-1)/(t-1).
+    """
     from gaknot.invariants.twisted_alexander import twisted_alexander_torus_knot, _meridian_det
 
     exterior = twisted_alexander_torus_knot(knot, character)

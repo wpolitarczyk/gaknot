@@ -210,7 +210,12 @@ class TorusCharacterOrbit:
     cover_degree: object = None
 
     def __setstate__(self, state):
-        """Revalidate saved orbits, defaulting pre-divisor covers to degree p."""
+        """Revalidate saved orbits, defaulting pre-divisor covers to degree p.
+
+        Legacy state lacks cover_degree. Calling the constructor restores
+        that default and checks the stored deck orbit against the Smith
+        coordinates for both old and current records.
+        """
         self.__init__(**state)
 
     def __post_init__(self):
@@ -428,7 +433,19 @@ def torus_character_orbit(p, q, generator_values, cover_degree=None):
     Since p/r is a unit modulo q, the group is (Z/q)^(r-1), even for
     composite r. Its Smith basis comes from the original knot T(p,q).
 
-    Return a :class:`TorusCharacterOrbit` with integer entries q*chi(x_j).
+    Args:
+        p, q: Coprime integer torus parameters greater than one.
+        generator_values: Exact images of the r-1 Smith generators in Q/Z.
+        cover_degree: The divisor r >= 2, defaulting to p.
+
+    Returns:
+        A :class:`TorusCharacterOrbit` with integer entries obtained by
+        multiplying rational lifts of chi(x_j) by q and reducing modulo q.
+
+    Raises:
+        TypeError: The parameter or coordinate types are invalid.
+        ValueError: The parameters, degree, dimension or q-torsion
+            condition are incompatible.
     """
     return TorusCharacterOrbit(p, q, generator_values, cover_degree=cover_degree)
 

@@ -594,7 +594,12 @@ def _coordinates_by_index(coords):
 
 
 def _primary_evidence(d, contributing, primes):
-    """Compute the local certificate fields from the cached scalar valuations."""
+    """Compute the local certificate fields from the cached scalar valuations.
+
+    Weight each valuation by the signed coordinate before reducing the
+    total modulo two at inert primes. Keep the individual terms so that
+    certificate validation can reconstruct the evidence for each index.
+    """
     inert, split, ramified = [], [], []
     for ell in primes:
         decomp = relative_prime_decomposition(d, ell)
@@ -750,6 +755,7 @@ class PrimaryConcordanceComponent:
 
 
 def _component_parities(components):
+    """Index each inert valuation parity by cyclotomic index and prime."""
     return tuple(
         ((comp.d, ell), parity)
         for comp in components

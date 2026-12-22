@@ -204,7 +204,12 @@ class Character:
         return tuple(components)
 
     def iter_component_characters(self):
-        """Yield signed restrictions in order, sharing one coordinate index."""
+        """Yield one Character per signed summand in the original order.
+
+        Each restriction keeps the cover degree and the transported Smith
+        marking of restrict_to_component. A single pass indexes the parent
+        layers, including empty ones, before extracting coordinate slices.
+        """
         for index in range(len(self._homology)):
             yield self.restrict_to_component(index)
 
@@ -214,6 +219,16 @@ class Character:
         Preserve empty layers and the copy order within each layer.
         Negative summands use the Smith generators transported by the
         meridian-preserving reflection to the orientation-reversed mirror.
+
+        Args:
+            component_index: Zero-based position in the signed knot description.
+
+        Returns:
+            A Character on a new one-summand BranchedCoverHomology.
+
+        Raises:
+            TypeError: The index is not an integer or is a boolean.
+            IndexError: The index is negative or outside the sum.
         """
         if isinstance(component_index, bool) or not isinstance(component_index, (int, Integer)):
             raise TypeError("component_index must be an integer.")
@@ -313,8 +328,11 @@ class Character:
     def twisted_alexander_polynomial(self):
         """Return exterior torsion for the entire signed GA-knot.
 
-        For a trivial character multiply by t-1 to recover the twisted
-        first homology order up to units, even if the pole cancels.
+        Equivalent to twisted_alexander_polynomial(self.homology.knot, self)
+        at the original cyclic degree. The result is a rational function
+        over a cyclotomic field. For a trivial character multiply by t-1
+        to recover the first homology order up to units, even if the pole
+        cancels. Use twisted_alexander_h1_order for a monic polynomial.
         """
         from gaknot.invariants.twisted_alexander import twisted_alexander_polynomial
 
