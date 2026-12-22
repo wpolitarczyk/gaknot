@@ -231,20 +231,21 @@ def test_exact_search_obstructs_where_subspaces_pass(sign):
     order 2^3: there is no invariant metabolizer."""
     T34 = Knot.torus_knot(3, 4)
     knot = Knot.torus_knot(2, 3) + (T34 if sign == 1 else -T34)
-    plain = twisted_sliceness_obstruction(knot, 3)
-    assert plain.verdict == "inconclusive"
-    result = twisted_sliceness_obstruction(knot, 3, exact_subgroups=True)
-    record = result.record(2)
-    search = record.subgroup_search
-    assert record.witness is not None and search.obstructed
-    assert not search.candidates_exist and record.subgroup_certificates == ()
+    table = _table(knot, 3, 2)
+    assert not search_passing_subspace(table).obstructed
+    search = search_passing_subgroup(table)
+    assert search.obstructed and not search.candidates_exist
     assert search.passing_subgroups == search.failing_subgroups == ()
-    assert record.obstructed and result.is_obstructed
-    assert record.reason == (
+    assert search.reason == (
         "no invariant subgroup of order 2^3 exists, so H_1 has no invariant metabolizer"
     )
+    # The driver now sees this before any search: H_2 is one self-dual block
+    # over F_4 of odd length 3 (plan Step 12).
+    result = twisted_sliceness_obstruction(knot, 3, exact_subgroups=True)
+    record = result.record(2)
+    assert record.obstructed and record.subgroup_search is None
+    assert record.odd_blocks == (("t^2 + t + 1", 3),) and record.evaluations == 0
     assert result.verify()
-
 
 
 @pytest.mark.parametrize("sign", [1, -1], ids=["C(2,9)#T(4,9)", "C(2,9)#-T(4,9)"])
