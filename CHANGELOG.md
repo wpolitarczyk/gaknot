@@ -44,6 +44,12 @@ possible invariant for every generalized algebraic knot.
   is checked to be well defined, symmetric, nonsingular and deck-invariant;
   obstructions that need it are reported as conditional on the form, and
   `verify()` reruns the search with it.
+- Split each primary part `H_q` into the blocks `H_u` of the deck action, one
+  for each irreducible factor of `t^n - 1` modulo `q`, with `primary_blocks`.
+  Each block records its type as a module over the unramified local ring
+  `O_u`, its dual block, and projectors on elements and characters. The
+  block lengths agree with `v_u(Delta(theta_u))` from the Alexander
+  polynomial (W. Politarczyk, arXiv:2612.12781, (5.4.12)).
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
   control, in notebook 09.
 

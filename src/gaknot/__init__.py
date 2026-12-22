@@ -3,6 +3,7 @@ from .invariants.H1_branched_cover import BranchedCoverHomology
 from .invariants.character import Character, character_from_flat_values
 from .invariants.finite_characters import (
     DeckAction,
+    PrimaryBlock,
     PrimaryCharacterSpace,
     StructuralLinkingForm,
     canonical_generator,
@@ -12,6 +13,7 @@ from .invariants.finite_characters import (
     deck_orbit,
     deck_orbits,
     homology_order,
+    primary_blocks,
     primary_character_spaces,
     projective_points,
     subgroup_key,
@@ -170,6 +172,7 @@ __all__ = [
     'Character',
     'character_from_flat_values',
     'DeckAction',
+    'PrimaryBlock',
     'PrimaryCharacterSpace',
     'StructuralLinkingForm',
     'canonical_generator',
@@ -181,6 +184,7 @@ __all__ = [
     'projective_points',
     'subgroup_key',
     'homology_order',
+    'primary_blocks',
     'primary_character_spaces',
     'InducedCompanionCharacters',
     'induced_companion_characters',
