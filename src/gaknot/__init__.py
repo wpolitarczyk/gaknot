@@ -125,6 +125,12 @@ from .invariants.twisted_alexander import (
     twisted_alexander_iterated_torus_knot,
     zero_surgery_twisted_alexander_iterated_torus_knot,
 )
+from .invariants.twisted_sliceness import (
+    SquareCertificate,
+    odd_part,
+    odd_part_and_root,
+    square_certificate,
+)
 
 # Keep a lightweight public version string available even when the package is
 # imported directly from ``src/`` rather than installed through packaging
@@ -192,6 +198,10 @@ __all__ = [
     'zero_surgery_twisted_alexander',
     'twisted_alexander_iterated_torus_knot',
     'zero_surgery_twisted_alexander_iterated_torus_knot',
+    'SquareCertificate',
+    'odd_part',
+    'odd_part_and_root',
+    'square_certificate',
     'CyclotomicDiscriminantRepresentative',
     'RelativePrimeDecomposition',
     'SeifertMatrixPrimaryCheck',
