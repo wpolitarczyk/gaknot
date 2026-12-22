@@ -243,6 +243,56 @@ class GaknotModuleDirective(SphinxDirective):
         return self.parse_text_to_nodes("\n".join(lines))
 
 
+# -- Bibliography ------------------------------------------------------------
+#
+# ``.. gaknot-bibliography::`` turns the bibliography section of README.md
+# into reST citations, so docstrings can cite ``[BCP-II]_`` and the README
+# stays the single source of the references.
+
+import re
+
+
+def _markdown_inline_to_rest(text):
+    """Convert the inline Markdown used in the README bibliography to reST."""
+    text = re.sub(r"`([^`]+)`", r"``\1``", text)
+    return re.sub(r"\[\[([^\]]+)\]\(([^)]+)\)\]", r"`\1 <\2>`__", text)
+
+
+def readme_bibliography():
+    """Return ``(introduction, entries)`` from the README bibliography.
+
+    Each entry is ``(key, citation, notes)``, with the text still in the
+    README's Markdown.
+    """
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split("\n## Bibliography\n", 1)[1].split("\n## ", 1)[0]
+    introduction, _, body = section.strip().partition("\n\n- ")
+    entries = []
+    for item in ("- " + body).split("\n- ")[0:]:
+        item = item.removeprefix("- ")
+        match = re.match(r"\*\*\[([^\]]+)\]\*\*\s*(.*)", item, re.S)
+        if match is None:
+            raise ValueError(f"Unexpected README bibliography entry: {item[:60]!r}")
+        key, rest = match.groups()
+        paragraphs = [" ".join(part.split()) for part in rest.split("\n\n")]
+        entries.append((key, paragraphs[0], paragraphs[1:]))
+    return " ".join(introduction.split()), entries
+
+
+class GaknotBibliographyDirective(SphinxDirective):
+    """Emit the README bibliography as reST citations."""
+
+    def run(self):
+        introduction, entries = readme_bibliography()
+        lines = [_markdown_inline_to_rest(introduction), ""]
+        for key, citation, notes in entries:
+            lines += [f".. [{key}] {_markdown_inline_to_rest(citation)}", ""]
+            for note in notes:
+                lines += [f"   {_markdown_inline_to_rest(note)}", ""]
+        return self.parse_text_to_nodes("\n".join(lines))
+
+
 def setup(app):
     app.add_autodocumenter(GaknotModuleDocumenter, override=True)
     app.add_directive("gaknot-module", GaknotModuleDirective)
+    app.add_directive("gaknot-bibliography", GaknotBibliographyDirective)

@@ -17,6 +17,11 @@ possible invariant for every generalized algebraic knot.
 - Add an overview docstring to the package, grouping the exported names by
   topic, and docstrings to its subpackages.
 - Run the `sage:` examples in docstrings with `make doctest`.
+- Add a references page generated from the README bibliography, so the README
+  stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
+  to the entry; a test checks that every citation has an entry and every entry
+  is cited. Add Politarczyk, *Rigidity of linking forms of higher branched
+  covers* (arXiv:2612.12781) to the bibliography.
 
 ### Twisted Alexander sliceness obstructions
 

@@ -26,7 +26,7 @@ def twisted_alexander_torus_knot(knot, character):
     r"""Compute the metabelian twisted Alexander representative of T(p,q).
 
     For a character on the r-fold cover, where r divides p and m=p/r,
-    the exterior Fox quotient extends Conway--Kim--Politarczyk, Proposition
+    the exterior Fox quotient extends Conway--Kim--Politarczyk [CKP23]_, Proposition
     3.3, to
 
     .. math::

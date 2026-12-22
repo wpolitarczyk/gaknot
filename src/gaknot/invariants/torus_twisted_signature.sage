@@ -240,7 +240,7 @@ def _xi_positive_residue_value(root, a, n):
     negative as ``theta`` increases across ``theta_0``, i.e.
     ``r(xi) / (i * xi) < 0``.
 
-    For a nonreal root, Example 2.3 of BCP III uses ``1 - xi*t`` in the upper
+    For a nonreal root, Example 2.3 of [BCP-III]_ uses ``1 - xi*t`` in the upper
     half-plane (``r(xi)/(i*xi) = -2 sin(theta_0) < 0``) and ``xi*t - 1`` in
     the lower half-plane.  At ``xi = -1`` (``2*a == n``), the ``(-1)``-positive
     polynomial is ``-i(t - 1) = i(1 - t)``, which evaluates to ``2i``

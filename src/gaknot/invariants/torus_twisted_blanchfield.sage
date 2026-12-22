@@ -3,8 +3,8 @@
 r"""Yanagida's local twisted Blanchfield matrices for torus knots.
 
 This module implements the explicit matrices in Koki Yanagida,
-*Blanchfield pairings and twisted Blanchfield pairings of torus knots*,
-arXiv:2602.07575v2.  The notation follows Sections 5.2--5.3 of that
+*Blanchfield pairings and twisted Blanchfield pairings of torus knots*
+[Y26]_.  The notation follows Sections 5.2--5.3 of that
 paper.  In particular, ``m`` and ``n`` are coprime integers greater than one
 and ``b = (b_1, ..., b_m)`` is a character orbit in ``(Z/nZ)^m`` satisfying
 ``sum(b_i) = 0``.

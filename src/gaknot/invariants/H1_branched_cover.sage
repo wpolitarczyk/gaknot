@@ -44,7 +44,7 @@ class BranchedCoverHomology:
     An index introduced at an outer layer varies slowest, while indices from
     deeper layers vary fastest.  Thus, after an outer split into ``h`` copies,
     every deeper layer consists of ``h`` contiguous blocks, one for each
-    translate ``t_Q^(i-1) iota_n`` in BCP-II, equation (4.18).  Characters use
+    translate ``t_Q^(i-1) iota_n`` in [BCP-II]_, equation (4.18).  Characters use
     this convention when transporting restrictions to companion covers.
 
     The sign of a knot component does not change its abstract first homology,

@@ -381,7 +381,7 @@ def _component_deck_matrix(cables, cover_degree):
     run over layers outermost first. Let the outer pattern be ``T(p,q)``,
     ``h = gcd(n, p)`` and ``d = n/h``. The companion layers consist of ``h``
     contiguous blocks, block ``j`` being the deck translate ``s^j iota_0`` of
-    ``H_1(Sigma_d K)`` (BCP-II, equation (4.18), and
+    ``H_1(Sigma_d K)`` ([BCP-II]_, equation (4.18), and
     ``gaknot.invariants.character_transport``). Hence ``s`` maps block ``j``
     to block ``j+1`` by the identity on coordinates for ``j < h-1``.
 
@@ -1358,7 +1358,7 @@ def invariant_metabolizer_exists(blocks, *, singular_metabolic=None):
     r"""Decide whether the linking form on ``H_q`` has a deck-invariant metabolizer.
 
     By W. Politarczyk, *Rigidity of linking forms of higher branched
-    covers* (arXiv:2612.12781, Cor. 1.1.2 and Prop. 5.4.13), the form on the
+    covers* [Pol26]_ (Cor. 1.1.2 and Prop. 5.4.13), the form on the
     regular blocks is metabolic exactly when every self-dual block has even
     length; pairs of dual blocks are hyperbolic. The singular block
     (``t = -1``, cover degree even) carries a multiple of the double-cover
