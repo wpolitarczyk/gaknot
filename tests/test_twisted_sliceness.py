@@ -1,7 +1,9 @@
-"""Square certificates for zero-surgery orders (plan Step 1).
+"""Square certificates and cached zero-surgery orders (plan Steps 1-2).
 
 The examples come from notes/ga-twisted-sliceness.tex: the odd-part
-algorithm of Section 5 and the T(2,9) and T(3,4) checks of Section 7.
+algorithm of Section 5, the T(2,9) and T(3,4) checks of Section 7, the
+ribbon control, and the table of odd parts for the Hedden-Kirk-Livingston
+knot in Section 8.
 """
 
 from itertools import product as cartesian
@@ -10,11 +12,41 @@ import pytest
 from sage.all import QQ, ZZ, CyclotomicField, GF, PolynomialRing, cyclotomic_polynomial, prod
 
 from gaknot import (
+    BranchedCoverHomology,
+    Character,
+    GeneralizedAlgebraicKnot as Knot,
     SquareCertificate,
+    SurgeryOrderCache,
     odd_part,
     odd_part_and_root,
     square_certificate,
+    twisted_alexander_h1_order,
 )
+
+
+def _character(homology, flat):
+    """Nest flat structural values by component, layer and copy."""
+    nested, position = [], 0
+    for component in homology.decomposition:
+        layers = []
+        for layer in component["layers"]:
+            width = layer["multiplicity"] * len(layer["base_factors"])
+            layers.append(list(flat[position:position + width]))
+            position += width
+        nested.append(layers)
+    assert position == len(flat)
+    return Character(homology, nested)
+
+
+def _cyclotomic(parent, *indices):
+    """Return prod Phi_j in the given polynomial ring."""
+    return prod((parent(cyclotomic_polynomial(j)) for j in indices), parent.one())
+
+
+def _same_field(first, second):
+    """Coerce two polynomials over nested cyclotomic fields into the larger one."""
+    big = max(first.base_ring(), second.base_ring(), key=lambda field: field.degree())
+    return first.change_ring(big), second.change_ring(big)
 
 
 # ----------------------------------------------------------------------
@@ -99,3 +131,108 @@ def test_polynomial_validation():
         odd_part(PolynomialRing(QQ, "x,y").gen())
     with pytest.raises(ValueError, match="characteristic zero"):
         odd_part(PolynomialRing(GF(5), "t").gen() + 1)
+
+
+# ----------------------------------------------------------------------
+# Step 2: cached odd parts of zero-surgery orders
+# ----------------------------------------------------------------------
+
+def _hkl():
+    """J = C_13 # T(2,15) # -C_15 # -T(2,13), with C_l the (2,l)-cable of the trefoil."""
+    cable = lambda l: Knot.iterated_torus_knot([(2, 3), (2, l)])
+    return cable(13) + Knot.torus_knot(2, 15) + (-cable(15)) + (-Knot.torus_knot(2, 13))
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [((1, 0), (3,)), ((0, 1), (3, 6)), ((1, 1), (6,)), ((1, -1), (6,))],
+)
+def test_hkl_odd_parts_match_the_note_table(line, expected):
+    """Section 8: the four order-three character lines on the middle summands."""
+    knot = _hkl()
+    homology = BranchedCoverHomology(knot, 2)
+    assert list(homology.all_invariant_factors) == [13, 15, 15, 13]
+    a, b = line
+    chi = _character(homology, [0, QQ(a) / 3, QQ(b) / 3, 0])
+    cache = SurgeryOrderCache(2)
+    combined = cache.odd_part(chi)
+    assert combined == _cyclotomic(combined.parent(), *expected)
+    assert not cache.passes_square_test(chi)
+    full = cache.full_certificate(chi)
+    assert full.verify()
+    assert _same_field(full.odd_part, combined)[0] == _same_field(full.odd_part, combined)[1]
+
+
+def test_combined_odd_part_matches_full_order():
+    """Repeated summands, inverse cable pairs and mixed fields."""
+    trefoil = Knot.torus_knot(2, 3)
+    cable = Knot.iterated_torus_knot([(2, 3), (2, 5)])
+    cases = [
+        (trefoil + (-Knot.torus_knot(2, 5)) + trefoil, 2,
+         [[[QQ(1) / 3]], [[QQ(1) / 5]], [[0]]]),
+        (cable + (-cable), 4, [[[QQ(1) / 5], [QQ(1) / 3, 0]]] * 2),
+        (Knot.torus_knot(3, 4) + Knot.torus_knot(2, 3), 3,
+         [[[QQ(1) / 4, QQ(1) / 4]], [[QQ(1) / 2, 0]]]),
+    ]
+    for knot, n, values in cases:
+        chi = Character(BranchedCoverHomology(knot, n), values)
+        cache = SurgeryOrderCache(n)
+        combined = cache.odd_part(chi)
+        full = odd_part(twisted_alexander_h1_order(knot, chi, zero_surgery=True))
+        first, second = _same_field(full, combined)
+        assert first == second
+
+
+def test_zero_restrictions_still_contribute():
+    """Ribbon control: T(2,5) # -T(2,5) with an order-five character on one side.
+
+    The surgery order is P_5(w) P_5(1). These differ by the simple roots
+    w^(+1) and w^(-1), so the order fails the square test although the knot
+    is ribbon. The diagonal character (chi, -chi) passes.
+    """
+    knot = Knot.torus_knot(2, 5) + (-Knot.torus_knot(2, 5))
+    homology = BranchedCoverHomology(knot, 2)
+    cache = SurgeryOrderCache(2)
+    one_sided = _character(homology, [QQ(1) / 5, 0])
+    odd = cache.odd_part(one_sided)
+    w = odd.base_ring().gen() ** (odd.base_ring().gen().multiplicative_order() // 5)
+    t = odd.parent().gen()
+    assert odd == (t - w) * (t - w**-1)
+    assert cache.passes_square_test(_character(homology, [QQ(1) / 5, QQ(4) / 5]))
+
+
+def test_cache_ignores_summand_sign_and_reuses_restrictions():
+    trefoil = Knot.torus_knot(2, 3)
+    knot = trefoil + (-trefoil) + trefoil
+    homology = BranchedCoverHomology(knot, 2)
+    cache = SurgeryOrderCache(2)
+    cache.odd_part(_character(homology, [QQ(1) / 3, QQ(1) / 3, QQ(1) / 3]))
+    assert len(cache) == 1
+    cache.odd_part(_character(homology, [QQ(1) / 3, 0, QQ(2) / 3]))
+    assert len(cache) == 3
+
+
+def test_t29_order_three_character_fails():
+    """Section 7: degree two, value 1/3 on a generator of Z/9."""
+    knot = Knot.torus_knot(2, 9)
+    chi = _character(BranchedCoverHomology(knot, 2), [QQ(1) / 3])
+    odd = SurgeryOrderCache(2).odd_part(chi)
+    assert odd == odd.parent()(cyclotomic_polynomial(9))
+
+
+def test_cache_validation():
+    cache = SurgeryOrderCache(2)
+    knot = Knot.torus_knot(2, 3)
+    chi3 = Character(BranchedCoverHomology(knot, 3), [[[0, 0]]])
+    with pytest.raises(TypeError, match="Character"):
+        cache.odd_part("chi")
+    with pytest.raises(ValueError, match="degree 3"):
+        cache.odd_part(chi3)
+    two = knot + knot
+    chi = Character(BranchedCoverHomology(two, 2), [[[0]], [[0]]])
+    with pytest.raises(ValueError, match="single connected-sum component"):
+        cache.component_certificate(chi)
+    with pytest.raises(ValueError, match="at least two"):
+        SurgeryOrderCache(1)
+    with pytest.raises(TypeError, match="integer"):
+        SurgeryOrderCache(True)
