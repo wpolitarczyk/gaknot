@@ -159,9 +159,20 @@ The Mayer--Vietoris map on $H_0$ is injective since each boundary meets its own 
 Taking cokernels on $H_1$ proves the splitting with no finiteness hypothesis.
 
 On the pattern side the representation extends over the removed solid torus since the companion longitude acts trivially.
+The common complement maps onto the pattern summand because each solid-torus core is represented on its boundary.
+Thus the extension uses precisely the pattern restriction of $\chi$.
 Removing that solid torus multiplies the exterior torsion by $\det(Y-I)$, leaving $N$.
-On the companion side the commutator matrices preserve each meridian cycle because they are diagonal.
-In cycle $j$, the successive sheets are $j+kp\bmod n$ for $0\le k<d$, giving the translates of $\chi_j$ by the companion deck action.
+
+Let $\iota_j$ include the companion summand based at sheet $j$, so $\chi_j=\chi\circ\iota_j$.
+Write $s_J,s_K$ for the respective deck generators.
+The companion meridian has linking number $p$ with $J$, so lifting it advances one companion sheet and $p$ satellite sheets.
+Consequently $s_J^p\iota_j=\iota_j s_K$ and $\iota_j=s_J^j\iota_0$ with the transported basings.
+For a companion commutator $w$ the diagonal entry on sheet $j+kp\bmod n$ is therefore
+\[
+ \ee\bigl(\chi(s_J^{kp}\iota_j[w])\bigr)
+ =\ee\bigl(\chi_j(s_K^k[w])\bigr),\qquad 0\le k<d.
+\]
+Thus each meridian cycle is invariant under the companion group and carries the indicated character in deck order.
 Rescaling the basis around this cycle makes the first $d-1$ weights one and leaves the product of all $d$ original weights, namely $u_j$, on the closing step.
 This leaves the diagonal matrices unchanged.
 Each block thus gives the stated companion torsion, using the ordinary abelian Fox quotient in dimension one.
