@@ -22,6 +22,10 @@ from gaknot import (
     square_certificate,
     twisted_alexander_h1_order,
 )
+from gaknot.invariants.twisted_sliceness import (
+    _cyclotomic_order,
+    _descend_to_minimal_field,
+)
 
 
 def _character(homology, flat):
@@ -157,6 +161,43 @@ def test_hkl_odd_parts_match_the_note_table(line, expected):
     cache = SurgeryOrderCache(2)
     combined = cache.odd_part(chi)
     assert combined == _cyclotomic(combined.parent(), *expected)
+    assert not cache.passes_square_test(chi)
+    full = cache.full_certificate(chi)
+    assert full.verify()
+    assert _same_field(full.odd_part, combined)[0] == _same_field(full.odd_part, combined)[1]
+
+
+def test_descent_finds_the_smallest_cyclotomic_field():
+    """Component orders move to the least Q(zeta_d) holding their coefficients."""
+    K = CyclotomicField(15)
+    z = K.gen()
+    t = PolynomialRing(K, "t").gen()
+    L = CyclotomicField(12)
+    s = PolynomialRing(L, "s").gen()
+    cases = [
+        (t**2 + (z**3 + z**12) * t + 1, 5),   # zeta_15^3 = zeta_5
+        (t**2 - (z**5 + z**10), 1),           # z^5 + z^10 = -1
+        (t + z**5, 3),
+        (t - z, 15),
+        (s - L.gen() ** 2, 3),                # zeta_6 lies in Q(zeta_3)
+    ]
+    for P, expected in cases:
+        Q = _descend_to_minimal_field(P)
+        assert _cyclotomic_order(Q.base_ring()) == expected
+        assert Q.change_ring(P.base_ring()) == P
+
+
+def test_hkl_order_thirteen_line_is_combined_over_its_own_field():
+    """Torus shortcuts work over the knot's own Q(zeta_m), even for trivial
+    restrictions. Without descent the order-13 lines of J are combined over
+    Q(zeta_195), where PARI's gcd exhausts its stack."""
+    homology = BranchedCoverHomology(_hkl(), 2)
+    chi = _character(homology, [QQ(1) / 13, 0, 0, 0])
+    cache = SurgeryOrderCache(2)
+    for component in chi.iter_component_characters():
+        assert cache.component_certificate(component).field.degree() in (1, 12)
+    combined = cache.odd_part(chi)
+    assert _cyclotomic_order(combined.base_ring()) == 13
     assert not cache.passes_square_test(chi)
     full = cache.full_certificate(chi)
     assert full.verify()

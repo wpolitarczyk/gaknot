@@ -26,7 +26,7 @@ IMPLEMENTATION-PLAN-twisted-sliceness.md:
 
 from dataclasses import dataclass
 
-from sage.all import CyclotomicField, Integer, QQ, lcm, prod
+from sage.all import CyclotomicField, Integer, QQ, divisors, lcm, prod
 from sage.rings.polynomial.polynomial_ring import PolynomialRing_generic
 
 from gaknot.invariants.character import Character
@@ -189,6 +189,34 @@ def _cyclotomic_order(field):
     return Integer(field.gen().multiplicative_order())
 
 
+def _descend_to_minimal_field(P):
+    r"""Return P over the smallest Q(zeta_d), d | m, containing its coefficients.
+
+    The torus-knot shortcuts compute orders over Q(zeta_m) for the knot's
+    own m, even when the character is trivial. Combining such orders over
+    the lcm of these fields makes the gcds of Step 1 needlessly expensive
+    (PARI exhausts its stack over Q(zeta_195) for the HKL knot). The
+    descent uses Sage's conversion, which is inverse to the coercion
+    zeta_d -> zeta_m^(m/d) of _to_common_field, and is checked by a round
+    trip. Divisors d = 2 mod 4 are skipped since Q(zeta_d) = Q(zeta_(d/2)).
+    """
+    field = P.base_ring()
+    order = _cyclotomic_order(field)
+    for d in divisors(order):
+        if d == order:
+            break
+        if d % 4 == 2:
+            continue
+        smaller = CyclotomicField(d)
+        try:
+            candidate = P.change_ring(smaller)
+        except (TypeError, ValueError):
+            continue
+        if candidate.change_ring(field) == P:
+            return candidate
+    return P
+
+
 def _to_common_field(polynomials):
     """Move polynomials over cyclotomic fields into Q(zeta_L)[t], L the lcm.
 
@@ -214,6 +242,8 @@ class SurgeryOrderCache:
     Component certificates are memoized by cable description and character
     values, ignoring the sign of the summand: the transported marking on the
     orientation-reversed mirror gives the same order (note, Section 3).
+    Each component order is first moved to the smallest cyclotomic field
+    containing its coefficients, so the combined field stays small.
     """
 
     def __init__(self, cover_degree):
@@ -269,7 +299,7 @@ class SurgeryOrderCache:
         key = (tuple(tuple(pair) for pair in cables), tuple(character.values))
         if key not in self._components:
             order = twisted_alexander_h1_order(knot, character, zero_surgery=True)
-            self._components[key] = square_certificate(order)
+            self._components[key] = square_certificate(_descend_to_minimal_field(order))
         return self._components[key]
 
     def odd_part(self, character):
