@@ -8,13 +8,17 @@ objects introduced earlier.
 | --- | --- |
 | [`00_getting_started.ipynb`](00_getting_started.ipynb) | Environment checks, the GA-knot data model, constructors, connected sums, and basic invariants |
 | [`01_signatures.ipynb`](01_signatures.ipynb) | Sparse jump data, midpoint values, periodicity, signature-function algebra, and plotting |
-| [`02_branched_covers_and_characters.ipynb`](02_branched_covers_and_characters.ipynb) | Branched-cover homology, structural coordinates, characters, deck orbits, and twisted Alexander polynomials |
+| [`02_branched_covers_and_characters.ipynb`](02_branched_covers_and_characters.ipynb) | Branched-cover homology, structural coordinates, deck orbits, twisted Alexander torsion and first-homology orders for cables and signed sums |
 | [`03_casson_gordon_and_genus_bounds.ipynb`](03_casson_gordon_and_genus_bounds.ipynb) | Casson--Gordon summands, nullity, linking forms, isotropic lines, and Gilmer genus obstructions |
 | [`04_metabelian_twisted_signatures.ipynb`](04_metabelian_twisted_signatures.ipynb) | Yanagida local models, Theorem 4.19, normalized twisted signatures, and explicit coverage gaps |
 | [`05_nondivisible_satellite_signatures.ipynb`](05_nondivisible_satellite_signatures.ipynb) | Induced companion characters, exact phase orbits, nondivisible Theorem 4.19 assembly, dimensional checks, and current pattern-profile limitations |
 | [`06_marchwicka_politarczyk_computation.ipynb`](06_marchwicka_politarczyk_computation.ipynb) | Theorem 1.1 of Marchwicka--Politarczyk, its eight-summand knot, primary linking forms, metabolizer interpretation, exhaustive isotropic-line searches, and optional text logging |
 | [`07_conway_kim_politarczyk_computation.ipynb`](07_conway_kim_politarczyk_computation.ipynb) | CKP `s`-levels, branched-cover character orbits, Proposition 3.2 representation matrices, Fox determinants, exterior and zero-surgery twisted Alexander representatives, cyclotomic root supports, and optional audit logging |
 | [`08_algebraic_sliceness_and_discriminants.ipynb`](08_algebraic_sliceness_and_discriminants.ipynb) | Collected cabling coordinates, the three algebraic-concordance orders (`1`, `2`, `Infinity`), local unramified inert-prime valuation parities, the level-30 relation `R_30` and its cabling dichotomy, optional exact cyclotomic discriminants, Yanagida's ordinary Blanchfield backend, and saturated relation lattices |
+
+For the formulas behind notebooks 02 and 07, see the
+[mathematical note](../notes/ga-torsion.tex) and the
+[guide to the implementation and regression tests](../README.md#twisted-alexander-calculations).
 
 ## Starting Jupyter with SageMath
 

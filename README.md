@@ -953,8 +953,25 @@ exhaustive bibliography of Casson--Gordon theory or knot signatures.
 
 ## Further documentation
 
-The `.sage` source files contain detailed module and API docstrings. The most
-useful entry points are:
+### Twisted Alexander calculations
+
+Start with [notebook 02](notebooks/02_branched_covers_and_characters.ipynb)
+for a worked example of a signed sum. The [mathematical note](notes/ga-torsion.tex)
+explains the meridian convention and proves the formulas used by the package.
+
+| Calculation | Proof | Implementation | Regression tests |
+| --- | --- | --- | --- |
+| Torus knots and divisor covers | [Proposition 1](notes/ga-torsion.tex#L88) | [CKP matrices and root tables](src/gaknot/invariants/ckp.sage) | [Fox quotients](tests/test_ckp.py) and [general cover degrees](tests/test_twisted_alexander.py) |
+| Iterated cabling | [Proposition 2](notes/ga-torsion.tex#L138) | [Character transport](src/gaknot/invariants/character_transport.sage) and [recursive torsion](src/gaknot/invariants/twisted_alexander.sage) | [Cable presentation and cyclic resultants](tests/test_iterated_torus_twisted_alexander.py) |
+| Mirrors and signed sums | [Proposition 3](notes/ga-torsion.tex#L193) | [Component restrictions](src/gaknot/invariants/character.sage) and [exterior torsion](src/gaknot/invariants/twisted_alexander.sage) | [Independent braid and inverse-braid Fox calculations](tests/test_ga_braid_fox.py) |
+| First-homology orders | [Proposition 4](notes/ga-torsion.tex#L216) | [Exterior and zero-surgery orders](src/gaknot/invariants/twisted_alexander.sage) | [Trivial and mixed character restrictions](tests/test_ga_twisted_alexander.py) |
+
+For the matrices and Fox determinants of the three-fold cover of `T(3,19)`, see
+[notebook 07](notebooks/07_conway_kim_politarczyk_computation.ipynb).
+
+### Package reference
+
+The `.sage` source files contain module and API docstrings.
 
 - [release notes and scope boundaries](CHANGELOG.md);
 - [the executable tutorial notebooks](notebooks/README.md);
