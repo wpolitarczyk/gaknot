@@ -64,7 +64,7 @@ The additional fact for GA-knots is that every root of $P_\chi$ is a root of uni
 Fix one eligible degree.
 For \emph{each} invariant metabolizer, find \emph{some} nonzero prime-power character vanishing on it for which $P_\chi$ fails the square test.
 The witnesses may differ, but a hypothetical slice disk must furnish one subgroup working for all characters at that degree.
-The absence of any invariant metabolizer already obstructs sliceness.
+The absence of any invariant metabolizer already obstructs sliceness (Corollary~\ref{cor:parity}).
 A surviving subgroup establishes only that these tests have not excluded it.
 
 \paragraph{A first example.}
@@ -321,6 +321,88 @@ For $H_q=\Z/q^2\Z$ the unique metabolizer $qH_q$ maps to zero in $H_q/qH_q$.
 Its annihilator consists of all characters killed by $q$ and contains no faithful character.
 Thus reducing a metabolizer modulo $q$ does not in general halve the dimension.
 
+\paragraph{Blocks of the deck action.}
+Since $q\ne p$, the polynomial $t^n-1$ is separable modulo $q$.
+Its monic irreducible factors $f_u$ lift to $\Z_q[t]$, and $\Lambda=\Z_q[t]/(t^n-1)$ splits as a product of unramified discrete valuation rings $O_u=\Z_q[t]/(f_u)$ with residue fields $\F_u=\F_q[t]/(f_u)$ of degree $d_u$ over $\F_q$.
+Let $\varepsilon_u\in\Lambda$ be the corresponding idempotents.
+The ring automorphism $t\mapsto t^{-1}$ of $\Lambda$ permutes them; write $\bar u$ for the factor with $\varepsilon_u(t^{-1})=\varepsilon_{\bar u}(t)$, so that $f_{\bar u}$ is the reciprocal of $f_u$.
+Call $u$ \emph{self-dual} if $\bar u=u$, and \emph{singular} if $q$ is odd and $f_u=t+1$, which happens only for even $n$; the other factors are \emph{regular}.
+On a self-dual factor other than $t\pm1$ the involution induced on $\F_u$ is nontrivial, since $t\ne t^{-1}$ there.
+
+Letting $t$ act on $H_q$ by $s$ gives $H_q=\bigoplus_u H_u$ with $H_u=\varepsilon_u(s)H_q$, a finite $O_u$-module.
+Its length is $\ell_u=\log_{q}|H_u|/d_u$, and $H_u$ is \emph{elementary} if $qH_u=0$, that is, an $\F_u$-vector space of dimension $\ell_u$.
+The factor $t-1$ contributes nothing, because $s-1$ is invertible on $H$.
+Let $C_u\subset\widehat H_q$ be the characters vanishing on every $H_v$ with $v\ne u$; restriction identifies $C_u$ with $\Hom(H_u,\Q/\Z)$, and $\widehat H_q=\bigoplus_u C_u$.
+The projection of $\chi$ to $C_u$ is $\chi\circ\varepsilon_u(s)$, a polynomial in the deck action on characters, so every invariant $\Xi\subset\widehat H_q$ is the direct sum of its parts $\Xi_u=\Xi\cap C_u$.
+For a finite $O_u$-module $M$ put $\ell(M)=\log_q|M|/d_u$, its length.
+
+\begin{lem}\label{lem:blocks}
+Let $\Xi\subset\widehat H_q$ be an invariant subgroup and $L=\Ann(\Xi)\subset H_q$ the common kernel of its characters.
+\begin{enumerate}
+\item[(a)] If $L$ is a metabolizer of some $s$-invariant nonsingular symmetric linking form on $H_q$, then for every $u$
+\[
+ \Xi_u\cong C_{\bar u}/\Xi_{\bar u}\quad\text{as abelian groups,}\qquad
+ \ell(\Xi_u)+\ell(\Xi_{\bar u})=\ell_u .
+\]
+\item[(b)] Conversely, suppose every $H_u$ is elementary, and put $\xi_u=\dim_{\F_u}\Xi_u$.
+If $\xi_u+\xi_{\bar u}=\ell_u$ for every $u$, then $L$ is a metabolizer of some $s$-invariant nonsingular symmetric linking form on $H_q$.
+\end{enumerate}
+\end{lem}
+\begin{proof}
+An invariant form $\lambda$ satisfies $\lambda(\varepsilon_u(s)x,y)=\lambda(x,\varepsilon_u(s^{-1})y)=\lambda(x,\varepsilon_{\bar u}(s)y)$.
+Hence $H_u\perp H_v$ unless $v=\bar u$, and $\lambda$ restricts to a perfect pairing $H_u\times H_{\bar u}\to\Q/\Z$; in particular $\ell_u=\ell_{\bar u}$.
+A character in $\Xi_v$ kills $H_u$ for $u\ne v$, so $L=\bigoplus_u L_u$ with $L_u=L\cap H_u$ the common kernel of $\Xi_u$ on $H_u$.
+By Pontryagin duality on $H_u$,
+\[
+ \Xi_u\cong\Hom(H_u/L_u,\Q/\Z),\qquad C_u/\Xi_u\cong\Hom(L_u,\Q/\Z).
+\]
+
+(a) If $L=L^\perp$, then $x\mapsto\lambda(x,\cdot)|_L$ is onto $\Hom(L,\Q/\Z)$ with kernel $L$.
+By the orthogonality of blocks it induces $H_u/L_u\cong\Hom(L_{\bar u},\Q/\Z)$.
+Since a finite abelian group is isomorphic to its dual, $\Xi_u\cong H_u/L_u\cong\Hom(L_{\bar u},\Q/\Z)\cong C_{\bar u}/\Xi_{\bar u}$.
+Comparing orders, and using $d_u=d_{\bar u}$ and $|C_{\bar u}|=|H_{\bar u}|=|H_u|$, gives the identity of lengths.
+
+(b) Now $L_u$ is an $\F_u$-subspace of dimension $\ell_u-\xi_u$, so $\dim L_u+\dim L_{\bar u}=\ell_u$.
+Let $\sigma:\F_u\to\F_{\bar u}$ be the isomorphism induced by $t\mapsto t^{-1}$, and identify $q^{-1}\Z/\Z$ with $\F_q$.
+We build $\lambda$ block by block, with $L_u\perp L_{\bar u}$; an $\F_q$-bilinear form $\beta$ with $\beta(tx,y)=\beta(x,t^{-1}y)$ is $s$-invariant.
+
+If $u\ne\bar u$, choose an $\F_u$-basis $e_1,\dots,e_{\ell_u}$ of $H_u$ whose first $\ell_u-\xi_u$ vectors span $L_u$, and an $\F_{\bar u}$-basis $e'_1,\dots,e'_{\ell_u}$ of $H_{\bar u}$ whose last $\xi_u=\dim L_{\bar u}$ vectors span $L_{\bar u}$.
+Put $\beta(ae_i,be'_j)=\delta_{ij}\operatorname{Tr}_{\F_u/\F_q}(a\,\sigma^{-1}(b))$.
+It is perfect because the trace form is, invariant because $\sigma^{-1}(t^{-1})=t$, and kills $L_u\times L_{\bar u}$.
+On $H_u\oplus H_{\bar u}$ take $\lambda(x+y,x'+y')=\beta(x,y')+\beta(x',y)$.
+
+If $u=\bar u$, then $\dim L_u=\ell_u/2$.
+Choose an $\F_u$-basis $e_1,\dots,e_m,e'_1,\dots,e'_m$ of $H_u$ with the $e_i$ spanning $L_u$, and let $h$ be the form, $\F_u$-linear in the first variable and $\sigma$-semilinear in the second, with $h(e_i,e'_j)=\delta_{ij}$, $h(e'_j,e_i)=\delta_{ij}$ and $h(e_i,e_j)=h(e'_i,e'_j)=0$.
+Then $h(y,x)=\sigma(h(x,y))$, and $\lambda=\operatorname{Tr}_{\F_u/\F_q}\circ h$ is symmetric, perfect, and invariant because $h(tx,ty)=t\,\sigma(t)\,h(x,y)=h(x,y)$.
+It vanishes on $L_u\times L_u$, which has half the dimension, so $L_u=L_u^\perp$.
+For a singular factor $\sigma$ is the identity, $s=-1$ on $H_u$, and $h$ is a hyperbolic symmetric form over $\F_q$.
+
+The orthogonal sum of these forms is nonsingular, symmetric and invariant, and $L$ is isotropic of order $|H_q|^{1/2}$, hence a metabolizer.
+\end{proof}
+
+\begin{cor}\label{cor:parity}
+If a self-dual block $H_u$ has odd length, then $H_q$ has no invariant metabolizer, and $K$ is not slice.
+\end{cor}
+\begin{proof}
+If $L$ is an invariant metabolizer, apply part (a) to $\Xi=\Ann(L)$, whose common kernel is $L$; for $u=\bar u$ it gives $2\ell(\Xi_u)=\ell_u$.
+Theorem~\ref{thm:main} then shows that $K$ is not slice.
+\end{proof}
+
+On regular blocks the converse holds: an invariant metabolizer exists exactly when every self-dual block has even length \cite[Cor.~1.1.2]{Pol}.
+For example, for $T(2,9)\mathbin{\#}T(3,4)$ in degree three, $H_2$ is a single self-dual block over $\F_4$ of length three, so this sum is not slice although $|H_2|=2^6$ is a square.
+
+Corollary~\ref{cor:dual} may therefore be sharpened: if $K$ is slice, the passing characters together with zero contain an invariant $\Xi$ of order $q^\kappa$ satisfying (a) for every $u$.
+The test of $P_\chi$ is not blockwise, so every nonzero character of $\Xi$ is still evaluated, including those mixing several blocks.
+Condition (a) holds for every invariant form, so excluding the candidates that violate it needs no linking matrix.
+
+For odd $n$ every block is regular.
+If moreover every block is elementary, any two invariant nonsingular linking forms on $H_q$ are equivariantly isometric.
+Indeed, an invariant perfect pairing $H_u\times H_{\bar u}\to\Q/\Z$ is unique up to an automorphism of $H_{\bar u}$, and on a self-dual block every invariant form is the trace of a nondegenerate Hermitian form over $\F_u$, which is unique up to isometry in each dimension.
+This is the elementary case of the rigidity theorem \cite[Thm.~5.2.6]{Pol}, which covers every block in odd degree.
+Hence, by part (b), a candidate $\Xi$ satisfying (a) is the annihilator of $\varphi^{-1}(L)$ for a metabolizer $L$ of the true form $\lambda_q$ and an automorphism $\varphi$ of the $\Lambda$-module $H_q$.
+So on elementary blocks in odd degree, (a) is the strongest condition on $\Xi$ that the module and the isometry class of the form can give; only a verified linking matrix fixes $\varphi$.
+In even degree the singular block carries the linking form of the double branched cover \cite[Lemma~5.2.2]{Pol}, whose isometry class the module does not determine.
+
 \newpage
 \section{Markings, symmetries and examples}
 \paragraph{Coordinates.}
@@ -443,6 +525,10 @@ Topology \textbf{38} (1999), 635--661.
 A.~N.~Miller and M.~Powell,
 \href{https://msp.org/agt/2018/18-6/agt-v18-n6-p09-p.pdf}{Symmetric chain complexes, twisted Blanchfield pairings and knot concordance},
 Algebr. Geom. Topol. \textbf{18} (2018), 3425--3476.
+\bibitem[Pol]{Pol}
+W.~Politarczyk,
+\href{https://arxiv.org/abs/2612.12781}{Rigidity of linking forms of higher branched covers},
+arXiv:2612.12781 (2026).
 \end{thebibliography}
 \endgroup
 \end{document}
