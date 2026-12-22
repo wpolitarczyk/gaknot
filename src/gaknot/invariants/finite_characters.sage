@@ -564,6 +564,32 @@ class DeckAction:
         return inverse.matrix_from_rows_and_columns(rows, rows).change_ring(GF(space.prime))
 
 
+    def numerator_matrix(self, space, exponent=1):
+        """Return the integer matrix ``M`` acting on numerators of ``H_q`` characters.
+
+        For numerators ``k`` at level ``space.exponent``, the translate
+        ``chi o s^(-exponent)`` of ``space.character(k, level=space.exponent)``
+        has numerators ``k M``, reduced modulo ``q^exponents[j]`` in entry ``j``.
+        Row ``j`` holds the numerators of the translate of the ``j``-th basis
+        character.
+
+        Raises:
+            TypeError: ``space`` is not a PrimaryCharacterSpace.
+            ValueError: It belongs to another homology group.
+        """
+        if not isinstance(space, PrimaryCharacterSpace):
+            raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
+        if space.homology != self._homology:
+            raise ValueError("The character space belongs to a different homology group.")
+        level = space.exponent
+        rows = []
+        for j in range(space.rank):
+            unit = [Integer(1) if i == j else Integer(0) for i in range(space.rank)]
+            translate = self.translate_character(space.character(unit, level=level), exponent)
+            rows.append(space.numerators(translate, level=level))
+        return tuple(tuple(int(x) for x in row) for row in rows)
+
+
 def deck_action(homology):
     """Return the :class:`DeckAction` of a branched-cover homology group.
 
