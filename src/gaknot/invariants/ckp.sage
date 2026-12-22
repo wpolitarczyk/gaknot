@@ -4,7 +4,7 @@ r"""Computational ingredients from Conway--Kim--Politarczyk.
 
 This module implements the finite calculations in Sections 3 and 5.1 of
 Anthony Conway, Min Hoon Kim, and Wojciech Politarczyk,
-*Non-slice linear combinations of iterated torus knots*.
+*Non-slice linear combinations of iterated torus knots* [CKP23]_.
 
 For a character on the ``r``-fold branched cover of ``T(p,q)`` with
 ``p=mr``, the divisor-cover extension of Proposition 3.2 gives

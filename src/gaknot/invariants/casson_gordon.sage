@@ -3,7 +3,7 @@
 r"""Casson--Gordon signatures for double covers of ``(2,q)``-cables.
 
 This module implements the cabling formula used in Marchwicka--Politarczyk,
-*On the slice genus of generalized algebraic knots*, Lemma 2.12.  If ``q`` is
+*On the slice genus of generalized algebraic knots* [MP23]_, Lemma 2.12.  If ``q`` is
 an odd prime, ``K(2,q)`` is the ``(2,q)``-cable of a knot ``K``, and the
 distinguished character ``chi_a`` sends the standard generator of
 ``H_1(Sigma_2(K(2,q))) = Z/qZ`` to ``exp(2*pi*i*a/q)``, then

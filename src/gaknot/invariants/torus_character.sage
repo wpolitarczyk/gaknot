@@ -11,8 +11,8 @@ deck-transformation orbit ``x_j = t^j x_0``, and recording
 ``a_j = q * chi(x_j)  (mod q)``.
 
 When ``r=p``, this is the orbit appearing in Proposition 3.3 of
-Conway--Kim--Politarczyk and, after changing its letter from ``a`` to ``b``,
-in Yanagida's formulas for twisted Blanchfield pairings.  The same entries
+Conway--Kim--Politarczyk [CKP23]_ and, after changing its letter from ``a`` to ``b``,
+in Yanagida's formulas for twisted Blanchfield pairings [Y26]_.  The same entries
 also determine the phase shifts ``a_j/q`` in the divisible-winding branch of
 the metabelian satellite formula.
 
@@ -461,7 +461,7 @@ def torus_pattern_phase_orbit(
 
     Let ``T(p,q)`` be the pattern in the standard ``(p,q)``-cabling
     construction.  With ``eta`` the infection curve and ``mu`` a pattern
-    meridian, the class used by BCP-II, Theorem 4.19 is
+    meridian, the class used by [BCP-II]_, Theorem 4.19 is
 
     ``x_0 = q_Q(mu^(-p) eta)``.
 

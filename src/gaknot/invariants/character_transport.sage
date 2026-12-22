@@ -130,7 +130,7 @@ def outer_torus_pattern_phase_orbit(
 
 @dataclass(frozen=True)
 class InducedCompanionCharacters:
-    r"""The ``h`` companion characters from BCP-II, equation (4.18).
+    r"""The ``h`` companion characters from [BCP-II]_, equation (4.18).
 
     ``characters[j]`` is the theorem's ``chi_(j+1)`` and therefore restricts
     the source character to the copy
@@ -323,7 +323,7 @@ def induced_companion_characters(character, component_index=0):
 
     Returns:
         An immutable :class:`InducedCompanionCharacters` record.  Entry ``j``
-        is the character ``chi_(j+1)`` from BCP-II, equation (4.18), on the
+        is the character ``chi_(j+1)`` from [BCP-II]_, equation (4.18), on the
         ``n/h``-fold cover of the inner companion.
 
     Raises:

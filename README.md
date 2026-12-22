@@ -1060,6 +1060,15 @@ exhaustive bibliography of Casson--Gordon theory or knot signatures.
   Theorem 6.10 of this paper is the sliceness criterion that the twisted
   sliceness obstruction applies to GA-knots.
 
+- **[Pol26]** Wojciech Politarczyk,
+  *Rigidity of linking forms of higher branched covers*, preprint (2026).
+  [[arXiv:2612.12781](https://arxiv.org/abs/2612.12781)]
+
+  The block decomposition of branched-cover homology under the deck action,
+  the existence criterion for invariant metabolizers (Corollary 1.1.2), and
+  the rigidity theorem (Theorem 5.2.6) behind the block search of the twisted
+  sliceness obstruction.
+
 - **[Y26]** Koki Yanagida,
   *Blanchfield pairings and twisted Blanchfield pairings of torus knots*,
   preprint (2026).

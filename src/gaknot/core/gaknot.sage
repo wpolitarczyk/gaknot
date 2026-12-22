@@ -303,7 +303,7 @@ class GeneralizedAlgebraicKnot:
         return total_poly
 
     def ckp_cable_levels(self):
-        r"""Return the ``s``-levels used in CKP Proposition 5.4.
+        r"""Return the ``s``-levels used in [CKP23]_, Proposition 5.4.
 
         This convenience method applies to signed sums in which every cable
         has one common first parameter ``p``.  The returned immutable records

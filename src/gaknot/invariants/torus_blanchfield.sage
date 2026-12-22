@@ -4,7 +4,7 @@ r"""Yanagida's ordinary Blanchfield pairing for torus and cabled torus knots.
 
 This module implements the cyclic ordinary Blanchfield pairing from Theorem 1.1
 and Remark 2.1 of Koki Yanagida, *Blanchfield pairings and twisted Blanchfield
-pairings of torus knots* (arXiv:2602.07575v2), together with its satellite
+pairings of torus knots* [Y26]_, together with its satellite
 cabling blocks and primary cyclotomic localizations.
 
 Mathematical normalization and conversion to the manuscript's scalar
@@ -311,7 +311,7 @@ def _laurent_mod_cyclotomic_at_root(numerator_laurent, cofactor_laurent, d):
 class YanagidaOrdinaryTorusBlanchfield:
     r"""Yanagida's cyclic ordinary Blanchfield data for ``T(p, q)``.
 
-    Implements Theorem 1.1 and Remark 2.1 of arXiv:2602.07575v2 in
+    Implements Theorem 1.1 and Remark 2.1 of [Y26]_ in
     :math:`\mathbb Z[t, t^{-1}]` using finite geometric sums instead of
     rational-function division.
     """

@@ -1,6 +1,7 @@
 r"""Twisted Alexander sliceness obstruction for GA-knots: square tests.
 
-Theorem 1 of notes/ga-twisted-sliceness.tex states that a slice, or more
+Theorem 1 of notes/ga-twisted-sliceness.tex, which applies the metabolicity
+theorem of Miller and Powell [MP18]_ to GA-knots, states that a slice, or more
 generally 2-solvable, GA-knot has, in each prime-power degree n, a
 deck-invariant metabolizer L such that the zero-surgery order P_chi is a
 square in F[t] for every nonzero character chi of prime-power order
@@ -1379,7 +1380,7 @@ class PrimeObstructionRecord:
     ``(f_u, length)`` for the self-dual blocks of odd length; any such block
     rules out an invariant metabolizer, and the record is obstructed without
     a search. ``metabolizer_exists`` is True when an invariant metabolizer
-    exists (Politarczyk, arXiv:2612.12781, Cor. 1.1.2), False when it does
+    exists ([Pol26]_, Cor. 1.1.2), False when it does
     not, and None when undecided (a singular block in even degree) or when
     invariance is not required.
 

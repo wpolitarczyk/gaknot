@@ -2,7 +2,7 @@
 
 r"""Gilmer genus obstructions for the supported Casson--Gordon family.
 
-Theorem 2.9 of Marchwicka--Politarczyk, following Gilmer and
+Theorem 2.9 of Marchwicka--Politarczyk [MP23]_, following Gilmer and
 Florens--Gilmer, says that if a knot ``K`` bounds a locally flat surface of
 genus ``g`` in the four-ball, its double-cover linking form splits as
 ``beta_1 + beta_2`` so that ``beta_1`` has a presentation of rank ``2*g`` and

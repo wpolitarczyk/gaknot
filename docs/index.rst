@@ -15,3 +15,4 @@ bibliography are in the `README <https://github.com/wpolitarczyk/gaknot#readme>`
    :maxdepth: 2
 
    reference/index
+   references
