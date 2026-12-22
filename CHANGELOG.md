@@ -7,6 +7,29 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+### Twisted Alexander sliceness obstructions
+
+- Test GA-knots for the twisted Alexander sliceness criterion of the
+  [mathematical note](notes/ga-twisted-sliceness.tex) in any prime-power
+  degree with `twisted_sliceness_obstruction`, the knot method of the same
+  name, or `twisted_sliceness_obstructions` for several degrees. An
+  obstruction shows that the knot is not 2-solvable, hence not slice. An
+  inconclusive result is not evidence of sliceness.
+- Decide each prime of `|H_1|` separately, by a nonsquare order or by a
+  complete search for a deck-invariant subspace of order-`q` characters whose
+  lines all pass the square test. A search that reaches its node limit is
+  recorded as incomplete, never as an obstruction.
+- Store the full twisted order certificate of every failing line of an
+  obstructed prime. `TwistedSlicenessResult.verify` recomputes these orders and
+  reruns the search without the component cache.
+- Compute exact odd parts and square certificates of polynomials over
+  cyclotomic fields, primary character spaces in structural coordinates, and
+  the deck action on branched-cover homology. Group characters into deck and
+  Galois orbits, so that each orbit costs one twisted computation.
+- Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
+  control, in notebook 09. Characters of order above `q` and linking forms are
+  not used yet.
+
 ## 1.2.0 - 2026-12-22
 
 ### Twisted Alexander polynomials

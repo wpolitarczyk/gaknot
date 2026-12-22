@@ -19,10 +19,12 @@ The package currently provides:
 - metabelian twisted Alexander polynomials and first homology orders for all GA-knots
   in every cyclic degree of at least two;
 - coverage-aware metabelian twisted signature jumps for positive common-`p`
-  iterated torus knots; and
+  iterated torus knots;
 - Levine algebraic-sliceness decisions, cyclotomic discriminant norm-obstruction
   parities, exact discriminant representatives, and Yanagida's ordinary
-  torus-knot Blanchfield pairings.
+  torus-knot Blanchfield pairings; and
+- twisted Alexander sliceness obstructions in prime-power degrees, with
+  certificates that can be rechecked independently.
 
 The project originated as software supporting the proof of the main lemma in
 **"On the slice genus of generalized algebraic knots"** by Maria Marchwicka
@@ -760,6 +762,51 @@ $H_1(\Sigma_N(K);\mathbb{Z})$, whereas `tests/test_algebraic_concordance.py`,
 test Levine algebraic concordance and its order-two discriminant torsion. Algebraic
 sliceness does not by itself decide topological or smooth sliceness.
 
+### Twisted Alexander sliceness obstructions
+
+`twisted_sliceness_obstruction` tests the criterion of the
+[mathematical note](notes/ga-twisted-sliceness.tex), which follows Miller and
+Powell `[MP18]`. If a GA-knot is slice, or only 2-solvable, then in every
+prime-power degree `n` the group $H_1(\Sigma_n K)$ has a deck-invariant
+metabolizer on which every nonzero character of prime-power order gives a
+zero-surgery twisted homology order that is a square:
+
+```python
+from gaknot import GeneralizedAlgebraicKnot, twisted_sliceness_obstruction
+
+def cable(l):
+    return GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, l)])
+
+# The Hedden--Kirk--Livingston knot C_13 # T(2,15) # -C_15 # -T(2,13).
+J = (
+    cable(13)
+    + GeneralizedAlgebraicKnot.torus_knot(2, 15)
+    + (-cable(15))
+    + (-GeneralizedAlgebraicKnot.torus_knot(2, 13))
+)
+
+result = twisted_sliceness_obstruction(J, 2)
+print(result.verdict)                      # obstructed
+print(result.obstructing_primes)           # (3, 5, 13)
+print(result.record(3).failing_lines)      # ((0, 1), (1, 0), (1, 1), (1, 2))
+print(result.verify())                     # True
+
+# A ribbon knot is never obstructed.
+T25 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+print(twisted_sliceness_obstruction(T25 + (-T25), 2).verdict)  # inconclusive
+```
+
+Each prime $q$ of $|H_1|$ is decided separately. It is obstructed when
+$|H_q|$ is not a square, or when no deck-invariant subspace of order-$q$
+characters of dimension at least $\lceil \kappa/e \rceil$ has every line
+passing the square test, where $|H_q| = q^{2\kappa}$ and $q^e$ is the exponent
+of $H_q$. Characters are grouped into deck and Galois orbits so that each orbit
+costs one twisted computation. An obstructed record stores the full order
+certificate of every failing line, and `verify()` recomputes these orders and
+reruns the search. An obstruction shows that the knot is not 2-solvable, hence
+not slice. An `inconclusive` result is not evidence of sliceness, because the
+search ignores the linking form and characters of order above $q$.
+
 ### Plotting signature functions
 
 `SignatureFunction.plot()` displays a plot interactively when no path is
@@ -783,7 +830,8 @@ from the GA-knot data model through signatures, branched-cover characters,
 Casson--Gordon genus obstructions, and metabelian twisted signatures. Later
 notebooks reconstruct the Marchwicka--Politarczyk genus computation and the
 finite calculations from Conway--Kim--Politarczyk: `s`-levels, explicit
-metabelian matrices, Fox determinants, and cyclotomic root support. The
+metabelian matrices, Fox determinants, and cyclotomic root support. Notebook 09
+certifies that the Hedden--Kirk--Livingston knot is not slice. The
 tutorials include interpretation notes, support boundaries, optional audit
 logging, and examples of explicit coverage gaps as well as successful
 calculations.
@@ -939,6 +987,22 @@ exhaustive bibliography of Casson--Gordon theory or knot signatures.
   and the cyclotomic root-separation calculations reconstructed by the CKP
   API and notebook.
 
+- **[HKL12]** Matthew Hedden, Paul Kirk, and Charles Livingston,
+  *Non-slice linear combinations of algebraic knots*, Journal of the European
+  Mathematical Society **14** (2012), 1181--1208.
+  [[journal](https://doi.org/10.4171/JEMS/330)]
+
+  This paper is the source of the knot `C_13 # T(2,15) # -C_15 # -T(2,13)`
+  whose twisted sliceness obstruction is certified in notebook 09.
+
+- **[MP18]** Allison N. Miller and Mark Powell,
+  *Symmetric chain complexes, twisted Blanchfield pairings and knot
+  concordance*, Algebraic & Geometric Topology **18** (2018), 3425--3476.
+  [[journal](https://doi.org/10.2140/agt.2018.18.3425)]
+
+  Theorem 6.10 of this paper is the sliceness criterion that the twisted
+  sliceness obstruction applies to GA-knots.
+
 - **[Y26]** Koki Yanagida,
   *Blanchfield pairings and twisted Blanchfield pairings of torus knots*,
   preprint (2026).
@@ -977,6 +1041,9 @@ The `.sage` source files contain module and API docstrings.
 - [the executable tutorial notebooks](notebooks/README.md);
 - [`GeneralizedAlgebraicKnot`](src/gaknot/core/gaknot.sage);
 - [algebraic concordance and sliceness](src/gaknot/invariants/algebraic_concordance.sage);
+- [twisted Alexander sliceness obstructions](src/gaknot/invariants/twisted_sliceness.sage),
+  with [finite character spaces and deck actions](src/gaknot/invariants/finite_characters.sage)
+  and their [mathematical note](notes/ga-twisted-sliceness.tex);
 - [cyclotomic discriminants and valuations](src/gaknot/invariants/cyclotomic_discriminant.sage);
 - [Yanagida ordinary torus Blanchfield pairings](src/gaknot/invariants/torus_blanchfield.sage);
 - [signature functions and plotting](src/gaknot/invariants/signature.sage);
