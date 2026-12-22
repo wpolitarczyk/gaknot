@@ -27,9 +27,15 @@ possible invariant for every generalized algebraic knot.
   the deck action on branched-cover homology. Group characters into deck and
   Galois orbits, so that each orbit costs one twisted computation, and
   evaluate a line only when the search reaches it.
+- Bound candidate subspaces by `kappa`, and obstruct a prime outright when
+  `H_1` has no deck-invariant subgroup of the order of a metabolizer. For
+  example, `T(2,3) # T(2,3) # T(2,3)` is obstructed in degree three.
+- With `exact_subgroups=True`, search primes of higher exponent for a
+  deck-invariant subgroup of characters of order exactly `q^kappa`, testing
+  characters of every order (`search_passing_subgroup`). Characters of too
+  large an order are never evaluated.
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
-  control, in notebook 09. Characters of order above `q` and linking forms are
-  not used yet.
+  control, in notebook 09. Linking forms are not used yet.
 
 ## 1.2.0 - 2026-12-22
 
