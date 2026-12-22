@@ -21,14 +21,23 @@ on those positions and zero elsewhere.
 When the order ``|H_q|`` is not a square, ``H_q`` has no metabolizer and
 the knot is not slice (note, Section 6). Otherwise ``|H_q| = q^(2 kappa)``,
 and a metabolizer of ``H_q`` has order ``q^kappa``.
+
+:class:`DeckAction` records the deck generator ``s``, induced by a positive
+meridian with ``s[c] = [mu c mu^(-1)]`` (note, Section 2), as an integer
+matrix on the same structural coordinates. It acts on characters by
+``chi -> chi o s^(-1)`` (note, Section 6).
 """
 
 from dataclasses import dataclass, field
 
-from sage.all import GF, Integer, QQ, VectorSpace, is_prime, lcm, prod
+from sage.all import GF, Integer, QQ, VectorSpace, ZZ, gcd, inverse_mod, is_prime, lcm, matrix, prod
 
-from gaknot.invariants.H1_branched_cover import BranchedCoverHomology
+from gaknot.invariants.H1_branched_cover import (
+    BranchedCoverHomology,
+    BranchedCoverHomologyElement,
+)
 from gaknot.invariants.character import Character, character_from_flat_values
+from gaknot.invariants.torus_character import torus_cover_smith_data
 
 
 def _is_integer(value):
@@ -278,3 +287,270 @@ def primary_character_spaces(homology):
     return tuple(
         PrimaryCharacterSpace(homology, prime) for prime in order.prime_factors()
     )
+
+
+# ----------------------------------------------------------------------
+# Deck action on structural coordinates
+# ----------------------------------------------------------------------
+
+def _reduced_rows(block, factors):
+    """Reduce row ``i`` of an integer matrix modulo ``factors[i]`` (zero: keep)."""
+    result = matrix(ZZ, block)
+    for row, factor in enumerate(factors):
+        if factor > 0:
+            for column in range(result.ncols()):
+                result[row, column] %= factor
+    return result
+
+
+def _multiply(left, right, factors):
+    """Compose two endomorphisms of ⊕ Z/factors[i] given by row-reduced matrices.
+
+    An entry ``A[i,k]`` of a homomorphism Z/d_k -> Z/d_i is defined modulo
+    ``d_i`` and satisfies ``d_k A[i,k] = 0`` mod ``d_i``. Hence changing
+    ``B[k,j]`` by a multiple of ``d_k`` does not change ``(AB)[i,j]`` modulo
+    ``d_i``, and row reduction of the product is well defined.
+    """
+    return _reduced_rows(left * right, factors)
+
+
+def _matrix_power(base, exponent, factors):
+    """Return ``base^exponent`` for a nonnegative exponent, row-reduced."""
+    result = _reduced_rows(matrix.identity(ZZ, base.nrows()), factors)
+    power = base
+    exponent = int(exponent)
+    while exponent > 0:
+        if exponent & 1:
+            result = _multiply(result, power, factors)
+        power = _multiply(power, power, factors)
+        exponent >>= 1
+    return result
+
+
+def _torus_deck_block(p, q, cover_degree):
+    r"""Return ``(S_P, factors)`` for one copy of the ``T(p,q)`` layer.
+
+    ``torus_cover_smith_data`` presents ``H_1(Sigma_N T(p,q))`` on the power
+    basis of ``Z[s]/(Delta_{p,q})``, where the deck generator is the
+    companion matrix ``C``, and converts a power-basis vector ``v`` to Smith
+    coordinates ``L v`` (as in ``torus_pattern_phase_orbit``). In Smith
+    coordinates the deck generator is therefore ``L C L^(-1)``. Coordinates
+    with a unit Smith factor vanish, so the block is the restriction to the
+    nontrivial rows, in the sorted order used by ``BranchedCoverHomology``.
+    """
+    if cover_degree == 1:
+        return matrix(ZZ, 0, 0), []
+    companion, _, left_change, factor_rows = torus_cover_smith_data(p, q, cover_degree)
+    conjugated = left_change * companion * left_change.inverse().change_ring(ZZ)
+    rows = [row for _, row in factor_rows]
+    factors = [Integer(factor) for factor, _ in factor_rows]
+    block = conjugated.matrix_from_rows_and_columns(rows, rows)
+    return _reduced_rows(block, factors), factors
+
+
+def _component_deck_matrix(cables, cover_degree):
+    r"""Return ``(S, factors_by_layer)`` for one iterated torus knot.
+
+    ``cables`` runs innermost to outermost, while the structural coordinates
+    run over layers outermost first. Let the outer pattern be ``T(p,q)``,
+    ``h = gcd(n, p)`` and ``d = n/h``. The companion layers consist of ``h``
+    contiguous blocks, block ``j`` being the deck translate ``s^j iota_0`` of
+    ``H_1(Sigma_d K)`` (BCP-II, equation (4.18), and
+    ``gaknot.invariants.character_transport``). Hence ``s`` maps block ``j``
+    to block ``j+1`` by the identity on coordinates for ``j < h-1``.
+
+    On block ``h-1`` it gives ``s^h iota_0``. The lifted companion meridian
+    gives ``s^p iota_0 = iota_0 s_K`` (notes/ga-torsion.tex, Proposition 2),
+    so ``T = iota_0^(-1) s^h iota_0`` satisfies ``T^(p/h) = s_K`` and
+    ``T^d = 1``. As ``p/h`` is invertible modulo ``d``, ``T = s_K^u`` with
+    ``u = (p/h)^(-1) mod d``. Block ``h-1`` is thus mapped to block ``0`` by
+    ``S_K^u``, where ``S_K`` is the companion's deck matrix in degree ``d``.
+    """
+    p, q = cables[-1]
+    pattern, pattern_factors = _torus_deck_block(p, q, cover_degree)
+    if len(cables) == 1:
+        return pattern, [pattern_factors]
+
+    h = gcd(cover_degree, p)
+    d = cover_degree // h
+    if d == 1:
+        # The one-fold companion cover is S^3: every deeper layer is empty.
+        return pattern, [pattern_factors] + [[] for _ in cables[:-1]]
+
+    companion, companion_layers = _component_deck_matrix(cables[:-1], d)
+    companion_factors = [f for layer in companion_layers for f in layer]
+    widths = [len(layer) for layer in companion_layers]
+    twist = _matrix_power(companion, inverse_mod(p // h, d), companion_factors)
+
+    pattern_size = pattern.nrows()
+    size = pattern_size + h * sum(widths)
+    deck = matrix(ZZ, size, size)
+    deck.set_block(0, 0, pattern)
+
+    # Map a companion coordinate c on copy j to its satellite position.
+    position = []
+    layer_start = pattern_size
+    for width in widths:
+        position.append((layer_start, width))
+        layer_start += h * width
+    companion_index = [
+        (layer, offset)
+        for layer, width in enumerate(widths)
+        for offset in range(width)
+    ]
+
+    def index(copy, coordinate):
+        layer, offset = companion_index[coordinate]
+        start, width = position[layer]
+        return start + copy * width + offset
+
+    for coordinate in range(len(companion_index)):
+        for copy in range(h - 1):
+            deck[index(copy + 1, coordinate), index(copy, coordinate)] = 1
+        for target in range(len(companion_index)):
+            deck[index(0, target), index(h - 1, coordinate)] = twist[target, coordinate]
+
+    factors_by_layer = [pattern_factors] + [layer * h for layer in companion_layers]
+    flat_factors = [f for layer in factors_by_layer for f in layer]
+    return _reduced_rows(deck, flat_factors), factors_by_layer
+
+
+class DeckAction:
+    r"""The deck generator ``s`` on ``H_1(Sigma_n K)`` in structural coordinates.
+
+    ``matrix`` has one column per structural generator: column ``j`` holds
+    the coordinates of ``s(e_j)``, with row ``i`` reduced modulo ``d_i``. A
+    signed sum gives a block-diagonal matrix, and the orientation-reversed
+    mirror uses the same matrix, because its Smith basis and sheet labels are
+    transported by a meridian-preserving reflection.
+
+    Characters are rows: ``chi o g`` has values ``x G`` for a character with
+    values ``x`` and a group element ``g`` with matrix ``G``. The deck group
+    acts on characters by ``chi -> chi o s^(-1)`` (note, Section 6), and
+    ``s^(-1) = s^(n-1)``.
+    """
+
+    def __init__(self, homology):
+        """Compute the deck matrix of a branched-cover homology group.
+
+        Raises:
+            TypeError: The argument is not a BranchedCoverHomology.
+            ArithmeticError: The recursion disagrees with the structural
+                factors of ``homology`` (an internal consistency check).
+        """
+        if not isinstance(homology, BranchedCoverHomology):
+            raise TypeError(f"Expected a BranchedCoverHomology object, got {type(homology)}.")
+        self._homology = homology
+        self._factors = [Integer(d) for d in homology.all_invariant_factors]
+        size = len(self._factors)
+        deck = matrix(ZZ, size, size)
+        start = 0
+        for component in homology.decomposition:
+            block, factors_by_layer = _component_deck_matrix(
+                [tuple(pair) for pair in component["description"]],
+                homology.cover_degree,
+            )
+            expected = [
+                list(layer["base_factors"]) * layer["multiplicity"]
+                for layer in component["layers"]
+            ]
+            if [list(layer) for layer in factors_by_layer] != expected:
+                raise ArithmeticError(
+                    "Deck recursion disagrees with the structural factors of "
+                    f"component {component['index']}."
+                )
+            deck.set_block(start, start, block)
+            start += block.nrows()
+        deck.set_immutable()
+        self._matrix = deck
+
+    @property
+    def homology(self):
+        """Return the BranchedCoverHomology on which the deck generator acts."""
+        return self._homology
+
+    @property
+    def matrix(self):
+        """Return the immutable row-reduced integer matrix of ``s``."""
+        return self._matrix
+
+    @property
+    def factors(self):
+        """Return the structural moduli ``d_i`` as a tuple."""
+        return tuple(self._factors)
+
+    def power(self, exponent):
+        """Return the row-reduced matrix of ``s^exponent`` for any integer exponent.
+
+        Negative exponents use ``s^(-1) = s^(n-1)``.
+        """
+        if isinstance(exponent, bool) or not isinstance(exponent, (int, Integer)):
+            raise TypeError(f"exponent must be an integer, got {type(exponent)}.")
+        exponent = Integer(exponent) % self._homology.cover_degree
+        return _matrix_power(self._matrix, exponent, self._factors)
+
+    def apply(self, element, exponent=1):
+        """Return ``s^exponent`` applied to a homology element.
+
+        Raises:
+            TypeError: The argument is not a homology element.
+            ValueError: It belongs to another group.
+        """
+        if not isinstance(element, BranchedCoverHomologyElement):
+            raise TypeError(f"Expected a BranchedCoverHomologyElement, got {type(element)}.")
+        if element.homology != self._homology:
+            raise ValueError("The element belongs to a different homology group.")
+        column = self.power(exponent) * matrix(ZZ, len(self._factors), 1, list(element.values))
+        return self._homology.element([column[i, 0] for i in range(column.nrows())])
+
+    def translate_character(self, character, exponent=1):
+        """Return ``chi o s^(-exponent)``, the deck translate of a character.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: It lives on another group.
+        """
+        if not isinstance(character, Character):
+            raise TypeError(f"Expected a Character object, got {type(character)}.")
+        if character.homology != self._homology:
+            raise ValueError("The character lives on a different homology group.")
+        if isinstance(exponent, bool) or not isinstance(exponent, (int, Integer)):
+            raise TypeError(f"exponent must be an integer, got {type(exponent)}.")
+        inverse = self.power(-Integer(exponent))
+        values = character.values
+        size = len(values)
+        translated = [
+            sum((values[i] * inverse[i, j] for i in range(size)), QQ(0))
+            for j in range(size)
+        ]
+        return character_from_flat_values(self._homology, translated)
+
+    def order_q_dual_matrix(self, space, exponent=1):
+        """Return ``G`` over F_q with ``chi o s^(-exponent)`` given by ``x -> x G``.
+
+        Here ``x`` are the :meth:`PrimaryCharacterSpace.vector_from_character`
+        coordinates of a character of order dividing ``q``. The entries of
+        ``s^(-exponent)`` in rows of ``H_q`` are defined modulo ``d_i``, hence
+        modulo ``q``.
+
+        Raises:
+            TypeError: ``space`` is not a PrimaryCharacterSpace.
+            ValueError: It belongs to another homology group.
+        """
+        if not isinstance(space, PrimaryCharacterSpace):
+            raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
+        if space.homology != self._homology:
+            raise ValueError("The character space belongs to a different homology group.")
+        if isinstance(exponent, bool) or not isinstance(exponent, (int, Integer)):
+            raise TypeError(f"exponent must be an integer, got {type(exponent)}.")
+        inverse = self.power(-Integer(exponent))
+        rows = list(space.indices)
+        return inverse.matrix_from_rows_and_columns(rows, rows).change_ring(GF(space.prime))
+
+
+def deck_action(homology):
+    """Return the :class:`DeckAction` of a branched-cover homology group.
+
+    See :class:`DeckAction` for the conventions and errors.
+    """
+    return DeckAction(homology)
