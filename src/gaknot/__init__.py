@@ -4,6 +4,7 @@ from .invariants.character import Character, character_from_flat_values
 from .invariants.finite_characters import (
     DeckAction,
     PrimaryCharacterSpace,
+    StructuralLinkingForm,
     canonical_generator,
     character_order,
     cyclic_subgroup_generators,
@@ -170,6 +171,7 @@ __all__ = [
     'character_from_flat_values',
     'DeckAction',
     'PrimaryCharacterSpace',
+    'StructuralLinkingForm',
     'canonical_generator',
     'character_order',
     'cyclic_subgroup_generators',

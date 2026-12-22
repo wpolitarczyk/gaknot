@@ -34,8 +34,15 @@ possible invariant for every generalized algebraic knot.
   deck-invariant subgroup of characters of order exactly `q^kappa`, testing
   characters of every order (`search_passing_subgroup`). Characters of too
   large an order are never evaluated.
+- Optionally filter candidates by a known linking form, given on the
+  structural basis as a `StructuralLinkingForm` (`linking_form=`). A candidate
+  character group must then annihilate an isotropic subgroup of order
+  `q^kappa`, which the result reports as the surviving metabolizer. The form
+  is checked to be well defined, symmetric, nonsingular and deck-invariant;
+  obstructions that need it are reported as conditional on the form, and
+  `verify()` reruns the search with it.
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
-  control, in notebook 09. Linking forms are not used yet.
+  control, in notebook 09.
 
 ## 1.2.0 - 2026-12-22
 
