@@ -33,7 +33,10 @@ possible invariant for every generalized algebraic knot.
 - With `exact_subgroups=True`, search primes of higher exponent for a
   deck-invariant subgroup of characters of order exactly `q^kappa`, testing
   characters of every order (`search_passing_subgroup`). Characters of too
-  large an order are never evaluated.
+  large an order are never evaluated. For example, the sum of the
+  `(2,9)`-cable of the trefoil with `±T(4,9)` is obstructed in degree two by
+  its order-nine characters, although an invariant line of order-three
+  characters passes.
 - Optionally filter candidates by a known linking form, given on the
   structural basis as a `StructuralLinkingForm` (`linking_form=`). A candidate
   character group must then annihilate an isotropic subgroup of order

@@ -24,6 +24,7 @@ from gaknot import (
     deck_action,
     primary_character_spaces,
     search_passing_subgroup,
+    search_passing_subspace,
     twisted_sliceness_obstruction,
 )
 from gaknot.invariants.twisted_sliceness import (
@@ -244,6 +245,39 @@ def test_exact_search_obstructs_where_subspaces_pass(sign):
     )
     assert result.verify()
 
+
+
+@pytest.mark.parametrize("sign", [1, -1], ids=["C(2,9)#T(4,9)", "C(2,9)#-T(4,9)"])
+def test_order_nine_characters_obstruct_where_subspaces_pass(sign):
+    """Degree two, C = the (2,9)-cable of the trefoil: H_3 = (Z/9)^2, kappa = 2.
+    The order-three characters (3,3) and (3,6) pass, so the subspace search
+    finds a passing invariant line. But every subgroup of order 9 contains a
+    failing character: either one of order nine, or the order-three character
+    (3,0). Unlike the T(2,3) # T(3,4) case, invariant subgroups of the right
+    order exist; the obstruction comes from the twisted orders."""
+    T49 = Knot.torus_knot(4, 9)
+    knot = Knot.iterated_torus_knot([(2, 3), (2, 9)]) + (T49 if sign == 1 else -T49)
+    homology = BranchedCoverHomology(knot, 2)
+    assert list(homology.all_invariant_factors) == [9, 9]
+    table = _table(knot, 2, 3)
+    subspace = search_passing_subspace(table)
+    assert not subspace.obstructed and subspace.witness == ((1, 1),)
+    search = search_passing_subgroup(table)
+    assert search.obstructed and search.candidates_exist
+    assert search.passing_subgroups == ((3, 3), (3, 6))
+    assert search.failing_subgroups == (
+        (0, 1), (0, 3), (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6),
+        (1, 7), (1, 8), (3, 0),
+    )
+    assert search.total_subgroups == 16
+    assert search.reason == "no invariant subgroup of order 3^2 has every character passing"
+    assert twisted_sliceness_obstruction(knot, 2).verdict == "inconclusive"
+    result = twisted_sliceness_obstruction(knot, 2, exact_subgroups=True)
+    record = result.record(3)
+    assert result.is_obstructed and result.obstructing_primes == (3,)
+    assert record.subgroup_search.candidates_exist
+    assert len(record.subgroup_certificates) == 12
+    assert result.verify()
 
 def test_verify_rejects_a_forged_subgroup_obstruction():
     knot = Knot.torus_knot(2, 9)
