@@ -12,6 +12,7 @@ GEMINI.md
 /papers/
 
 # Build artifacts
+/docs/_build/
 dist/
 build/
 *.egg-info/

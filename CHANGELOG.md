@@ -7,6 +7,13 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+### Documentation
+
+- Build an HTML API reference with Sphinx (`make docs`), with one page per
+  module grouped by topic and links from each object to its `.sage` source.
+  Sage's names, which the preparser imports into every module, are left out.
+- Run the `sage:` examples in docstrings with `make doctest`.
+
 ### Twisted Alexander sliceness obstructions
 
 - Test GA-knots for the twisted Alexander sliceness criterion of the
