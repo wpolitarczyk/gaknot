@@ -75,9 +75,9 @@ def _all_lines_pass(subspace, passing, q):
     )
 
 
-def _brute_force(q, r, passing, target, dual):
+def _brute_force(q, r, passing, target, dual, maximum=None):
     V = VectorSpace(GF(q), r)
-    for k in range(target, r + 1):
+    for k in range(target, (r if maximum is None else maximum) + 1):
         for W in V.subspaces(k):
             if dual is not None and any(b * dual not in W for b in W.basis()):
                 continue
@@ -191,6 +191,23 @@ def test_lazy_search_needs_candidates():
         _search_subspace(2, 2, lambda line: True, 1)
 
 
+@pytest.mark.parametrize("q, r", [(2, 4), (3, 3), (2, 5)])
+def test_dimension_cap_agrees_with_brute_force(q, r):
+    """Subspaces above ``maximum`` are not witnesses, even if invariant and passing."""
+    rng = random.Random(31 * q + r)
+    lines = _lines(q, r)
+    for _ in range(10):
+        passing = {line for line in lines if rng.random() < 0.8}
+        dual = _random_dual(q, r)
+        for target in range(1, r + 1):
+            for maximum in range(target, r + 1):
+                witness, _ = _search_subspace(q, r, passing, target, dual, maximum=maximum)
+                expected = _brute_force(q, r, passing, target, dual, maximum)
+                assert (witness is not None) == expected
+                if witness is not None:
+                    assert target <= witness.dimension() <= maximum
+
+
 def test_no_passing_lines_needs_one_node():
     witness, nodes = _search_subspace(3, 2, set(), 1)
     assert witness is None and nodes == 1
@@ -245,6 +262,26 @@ def test_t29_is_obstructed():
     assert (result.rank, result.half_rank, result.exponent) == (1, 1, 2)
     assert result.target_dimension == 1
     assert result.obstructed and result.failing_lines == ((1,),)
+
+
+def test_no_invariant_subspace_of_dimension_kappa_obstructs():
+    """Degree three makes H_2 an F_4-module: invariant subspaces have even
+    dimension. For T(2,3) # T(2,3) # T(2,3), kappa = 3, so no invariant
+    metabolizer exists, and no square verdict is needed."""
+    trefoil = Knot.torus_knot(2, 3)
+    homology = BranchedCoverHomology(trefoil + trefoil + trefoil, 3)
+    (space,) = primary_character_spaces(homology)
+    table = VerdictTable(space, SurgeryOrderCache(3), deck_action(homology))
+    result = search_passing_subspace(table)
+    assert (result.rank, result.half_rank, result.target_dimension) == (6, 3, 3)
+    assert result.obstructed and not result.candidates_exist
+    assert table.evaluations == 0 and result.failing_lines == ()
+    assert result.reason == (
+        "no invariant subspace of dimension between 3 and 3 exists, "
+        "so H_1 has no invariant metabolizer"
+    )
+    # Without invariance a passing three-dimensional subspace exists.
+    assert not search_passing_subspace(table, invariant=False).obstructed
 
 
 def test_t34_needs_the_whole_space_when_invariant():

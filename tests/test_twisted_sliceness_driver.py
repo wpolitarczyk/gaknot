@@ -94,6 +94,17 @@ def test_nonsquare_order_obstructs_without_twisted_computations():
     assert result.verify()
 
 
+def test_missing_invariant_metabolizer_obstructs_without_certificates():
+    """T(2,3)^{#3} in degree three: H_2 = (Z/2)^6 has invariant subspaces of
+    even dimension only, but kappa = 3."""
+    trefoil = Knot.torus_knot(2, 3)
+    result = twisted_sliceness_obstruction(trefoil + trefoil + trefoil, 3)
+    record = result.record(2)
+    assert record.obstructed and record.certificates == () and record.evaluations == 0
+    assert "no invariant metabolizer" in record.reason
+    assert result.verify()
+
+
 def test_t34_is_inconclusive():
     result = twisted_sliceness_obstruction(Knot.torus_knot(3, 4), 3)
     assert result.verdict == "inconclusive" and result.obstructing_primes == ()
