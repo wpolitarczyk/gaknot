@@ -25,7 +25,8 @@ possible invariant for every generalized algebraic knot.
 - Compute exact odd parts and square certificates of polynomials over
   cyclotomic fields, primary character spaces in structural coordinates, and
   the deck action on branched-cover homology. Group characters into deck and
-  Galois orbits, so that each orbit costs one twisted computation.
+  Galois orbits, so that each orbit costs one twisted computation, and
+  evaluate a line only when the search reaches it.
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
   control, in notebook 09. Characters of order above `q` and linking forms are
   not used yet.

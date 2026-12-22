@@ -36,16 +36,12 @@ _FAMILY = {
     "T(2,3;3,7)": _cable((3, 7)),
 }
 
-# T(2,3;3,7) # -T(2,3;3,7) in degree 7 has |H_1| = 3^12: its 265720 lines
-# take minutes, so the sweep leaves it to benchmarks.
-_SLOW = {("T(2,3;3,7)", 7)}
-
 _DEGREES = (2, 3, 4, 5, 7, 8, 9)
 
 
 @pytest.mark.parametrize(
     "name, n",
-    [(name, n) for name in _FAMILY for n in _DEGREES if (name, n) not in _SLOW],
+    [(name, n) for name in _FAMILY for n in _DEGREES],
 )
 def test_k_sharp_minus_k_is_never_obstructed(name, n):
     knot = _FAMILY[name]
@@ -55,6 +51,15 @@ def test_k_sharp_minus_k_is_never_obstructed(name, n):
         assert record.search_complete and not record.nonsquare_order
         assert len(record.witness) >= record.target_dimension
     assert result.verify()
+
+
+def test_large_primary_part_is_decided_from_few_lines():
+    """|H_1| = 3^12 in degree seven: lazy evaluation finds the diagonal
+    witness without visiting the 265720 lines."""
+    knot = _FAMILY["T(2,3;3,7)"]
+    record = twisted_sliceness_obstruction(knot + (-knot), 7).record(3)
+    assert record.total_lines == 265720 and len(record.witness) == 6
+    assert record.tested_lines < 1000 and record.evaluations < 200
 
 
 def test_one_sided_ribbon_characters_fail_without_obstructing():

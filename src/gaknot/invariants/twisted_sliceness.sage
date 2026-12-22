@@ -35,6 +35,7 @@ The module provides, in order:
 
 import os
 from dataclasses import dataclass
+from itertools import product as cartesian_product
 
 from sage.all import (
     CyclotomicField,
@@ -62,7 +63,6 @@ from gaknot.invariants.finite_characters import (
     deck_orbit,
     homology_order,
     primary_character_spaces,
-    projective_points,
     subgroup_key,
 )
 from gaknot.invariants.twisted_alexander import twisted_alexander_h1_order
@@ -492,17 +492,35 @@ def _normalized_line(entries, prime):
     raise ValueError("The zero vector spans no line.")
 
 
-def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5):
+def _line_tuples(prime, rank):
+    """Return every normalized line of ``F_q^rank`` as an integer tuple, in increasing order.
+
+    The order is that of projective_points, without building Sage vectors.
+    """
+    lines = []
+    for lead in range(rank - 1, -1, -1):
+        prefix = (0,) * lead + (1,)
+        for rest in cartesian_product(range(int(prime)), repeat=rank - lead - 1):
+            lines.append(prefix + rest)
+    return lines
+
+
+def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5, candidates=None):
     r"""Find a subspace of ``F_q^rank`` of dimension ``>= target`` with all lines passing.
 
     Args:
         prime: The prime ``q``.
         rank: The dimension of the ambient space.
-        passing: A set of normalized line representatives (integer tuples).
+        passing: Either a set of normalized passing lines (integer tuples),
+            or a function returning whether a normalized line passes. A
+            function is called only for lines the search reaches, so the
+            caller can compute verdicts lazily.
         target: The required dimension, at least one.
         dual: An optional F_q matrix ``G``; if given, the subspace must be
             invariant under ``x -> x G``.
         limit: The maximal number of search nodes.
+        candidates: With a verdict function, every normalized line in
+            increasing order, e.g. ``_line_tuples(prime, rank)``.
 
     Returns:
         ``(witness, nodes)`` where ``witness`` is the echelonized subspace or
@@ -520,9 +538,22 @@ def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5):
     A subspace reached again is explored again only from an earlier start.
     Every new vector of an extension is checked, never only a basis,
     because the square condition is not linear (note, Section 6).
+
+    With a verdict function the candidates are all lines and failing ones
+    are skipped, which visits the passing lines in the same order. The run
+    depends only on the verdicts it asks for: rerunning it with every
+    unasked line counted as passing asks the same questions, so the
+    failing lines it met certify a negative answer on their own.
     """
     space = VectorSpace(GF(prime), rank)
-    order = sorted(passing)
+    if callable(passing):
+        if candidates is None:
+            raise ValueError("A verdict function needs the ordered candidate lines.")
+        verdict = passing
+        order = list(candidates)
+    else:
+        verdict = passing.__contains__
+        order = sorted(passing)
     best_start = {}
     nodes = 0
 
@@ -539,7 +570,7 @@ def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5):
         for element in new:
             if element.is_zero() or element in old:
                 continue
-            if _normalized_line([int(x) for x in element], prime) not in passing:
+            if not verdict(_normalized_line([int(x) for x in element], prime)):
                 return False
         return True
 
@@ -552,7 +583,7 @@ def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5):
             return subspace
         for index in range(start, len(order)):
             vector = space(list(order[index]))
-            if vector in subspace:
+            if vector in subspace or not verdict(order[index]):
                 continue
             larger = extend(subspace, vector)
             key = tuple(tuple(int(x) for x in row) for row in larger.basis_matrix().rows())
@@ -580,6 +611,11 @@ class SubspaceSearchResult:
     None. The prime is obstructed exactly when the search was complete and
     found no witness. A witness does not show that a metabolizer passes:
     the search ignores isotropy and higher-order characters.
+
+    ``passing_lines`` and ``failing_lines`` list the lines whose verdict the
+    search asked for, out of ``total_lines``. A complete search without a
+    witness asks for every line, since it tries each one from the empty
+    subspace.
     """
 
     prime: Integer
@@ -593,6 +629,7 @@ class SubspaceSearchResult:
     complete: bool
     passing_lines: tuple
     failing_lines: tuple
+    total_lines: int
 
     @property
     def obstructed(self):
@@ -618,10 +655,12 @@ class SubspaceSearchResult:
 def search_passing_subspace(table, *, invariant=True, limit=10**5):
     r"""Decide one prime by Corollary 5 of the note, without a linking matrix.
 
-    Every order-``q`` line of ``H_q`` is evaluated through ``table``, whose
-    deck orbits keep the number of twisted computations small. Then search
-    for a subspace of dimension at least ``ceil(kappa/e)``, invariant under
-    the dual deck action when ``invariant`` is true, all of whose lines pass.
+    Search for a subspace of order-``q`` characters of dimension at least
+    ``ceil(kappa/e)``, invariant under the dual deck action when
+    ``invariant`` is true, all of whose lines pass. A line is evaluated
+    through ``table``, whose deck orbits keep the number of twisted
+    computations small, only when the search reaches it, so a witness found
+    early leaves most lines unevaluated.
 
     Args:
         table: A VerdictTable; it must carry a deck action when
@@ -649,15 +688,20 @@ def search_passing_subspace(table, *, invariant=True, limit=10**5):
     kappa = space.half_rank
     target = (kappa + space.exponent - 1) // space.exponent
 
-    passing, failing = [], []
-    for vector in projective_points(space):
-        line = tuple(int(x) for x in vector)
-        (passing if table.passes_vector(vector) else failing).append(line)
+    ambient = space.order_q_space()
+    verdicts = {}
 
+    def passes(line):
+        known = verdicts.get(line)
+        if known is None:
+            known = verdicts[line] = table.passes_vector(ambient(list(line)))
+        return known
+
+    candidates = _line_tuples(space.prime, space.rank)
     dual = table.deck.order_q_dual_matrix(space) if invariant else None
     try:
         witness, nodes = _search_subspace(
-            space.prime, space.rank, set(passing), target, dual, limit
+            space.prime, space.rank, passes, target, dual, limit, candidates
         )
         complete = True
     except _SearchLimitReached:
@@ -674,8 +718,9 @@ def search_passing_subspace(table, *, invariant=True, limit=10**5):
         witness=witness,
         nodes=nodes,
         complete=complete,
-        passing_lines=tuple(passing),
-        failing_lines=tuple(failing),
+        passing_lines=tuple(sorted(line for line, ok in verdicts.items() if ok)),
+        failing_lines=tuple(sorted(line for line, ok in verdicts.items() if not ok)),
+        total_lines=len(candidates),
     )
 
 
@@ -756,6 +801,7 @@ class PrimeObstructionRecord:
     invariant: bool
     passing_lines: tuple
     failing_lines: tuple
+    total_lines: int
     certificates: tuple
     witness: object
     nodes: int
@@ -766,7 +812,12 @@ class PrimeObstructionRecord:
 
     @property
     def tested_lines(self):
-        """Return the number of order-q lines whose square verdict is recorded."""
+        """Return the number of order-q lines whose square verdict was computed.
+
+        The search evaluates lines lazily, so this may be less than
+        ``total_lines`` when a witness is found; an obstructed search has
+        evaluated every line.
+        """
         return len(self.passing_lines) + len(self.failing_lines)
 
 
@@ -863,9 +914,7 @@ class TwistedSlicenessResult:
                 if certificate.is_square:
                     raise ValueError(f"The line {line} passes the square test.")
                 failing.add(_normalized_line(line, space.prime))
-            passing = {
-                tuple(int(x) for x in point) for point in projective_points(space)
-            } - failing
+            passing = set(_line_tuples(space.prime, space.rank)) - failing
             target = (space.half_rank + space.exponent - 1) // space.exponent
             if target != record.target_dimension:
                 raise ValueError(f"The target dimension of {record.prime} is wrong.")
@@ -941,7 +990,7 @@ def _decide_prime(space, cache, deck, invariant, limit, log):
         log.write(f"  obstructed: {reason}")
         return PrimeObstructionRecord(
             **common, nonsquare_order=True, half_rank=None, target_dimension=None,
-            passing_lines=(), failing_lines=(), certificates=(), witness=None,
+            passing_lines=(), failing_lines=(), total_lines=0, certificates=(), witness=None,
             nodes=0, evaluations=0, search_complete=True, obstructed=True, reason=reason,
         )
     table = VerdictTable(space, cache, deck)
@@ -966,6 +1015,7 @@ def _decide_prime(space, cache, deck, invariant, limit, log):
             (line, cache.full_certificate(space.character_from_vector(vector(GF(q), line))))
             for line in result.failing_lines
         )
+    log.write(f"  evaluated {len(result.passing_lines) + len(result.failing_lines)} of {result.total_lines} lines")
     log.write(
         f"  kappa {result.half_rank}, target dimension {result.target_dimension}, "
         f"{result.nodes} search nodes: {'obstructed' if result.obstructed else 'not obstructed'}, "
@@ -978,6 +1028,7 @@ def _decide_prime(space, cache, deck, invariant, limit, log):
         target_dimension=result.target_dimension,
         passing_lines=result.passing_lines,
         failing_lines=result.failing_lines,
+        total_lines=result.total_lines,
         certificates=certificates,
         witness=result.witness,
         nodes=result.nodes,

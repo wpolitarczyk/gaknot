@@ -20,10 +20,12 @@ from gaknot import (
     VerdictTable,
     deck_action,
     primary_character_spaces,
+    projective_points,
     search_passing_subspace,
 )
 from gaknot.invariants.twisted_sliceness import (
     _SearchLimitReached,
+    _line_tuples,
     _normalized_line,
     _search_subspace,
 )
@@ -109,6 +111,86 @@ def test_search_agrees_with_brute_force(q, r):
                         assert all(b * dual in witness for b in witness.basis())
 
 
+def _random_dual(q, r):
+    dual = random_matrix(GF(q), r, r)
+    while not dual.is_invertible():
+        dual = random_matrix(GF(q), r, r)
+    return dual
+
+
+@pytest.mark.parametrize("q, r", [(2, 3), (2, 4), (3, 2), (3, 3), (5, 2), (2, 1)])
+def test_line_tuples_are_the_sorted_normalized_lines(q, r):
+    assert _line_tuples(q, r) == sorted(_lines(q, r))
+
+
+def test_line_tuples_follow_projective_points():
+    for knot, n, prime in [(_hkl(), 2, 13), (Knot.torus_knot(2, 5) + (-Knot.torus_knot(2, 5)), 5, 2)]:
+        (space,) = [
+            s for s in primary_character_spaces(BranchedCoverHomology(knot, n)) if s.prime == prime
+        ]
+        points = [tuple(int(x) for x in v) for v in projective_points(space)]
+        assert _line_tuples(space.prime, space.rank) == points
+
+
+@pytest.mark.parametrize("q, r", [(2, 4), (3, 3), (5, 2)])
+def test_lazy_search_matches_the_eager_search(q, r):
+    """Same witness and node count; verdicts are asked only for reached lines."""
+    rng = random.Random(7 * q + r)
+    lines = _lines(q, r)
+    for _ in range(12):
+        density = rng.choice([0.3, 0.6, 0.85, 1.0])
+        passing = {line for line in lines if rng.random() < density}
+        for target in range(1, r + 1):
+            for invariant in (False, True):
+                dual = _random_dual(q, r) if invariant else None
+                asked = []
+
+                def verdict(line):
+                    asked.append(line)
+                    return line in passing
+
+                eager = _search_subspace(q, r, passing, target, dual)
+                lazy = _search_subspace(
+                    q, r, verdict, target, dual, candidates=_line_tuples(q, r)
+                )
+                assert lazy == eager
+                if lazy[0] is None:
+                    # From the empty subspace every line is tried.
+                    assert set(asked) == set(lines)
+                else:
+                    assert set(asked) <= set(lines)
+
+
+@pytest.mark.parametrize("q, r", [(2, 4), (3, 3)])
+def test_failures_met_by_a_lazy_search_certify_its_answer(q, r):
+    """Counting every unasked line as passing gives the same negative answer."""
+    rng = random.Random(11 * q + r)
+    lines = _lines(q, r)
+    for _ in range(20):
+        passing = {line for line in lines if rng.random() < 0.7}
+        for target in range(1, r + 1):
+            dual = _random_dual(q, r)
+            asked = {}
+
+            def verdict(line):
+                asked[line] = line in passing
+                return asked[line]
+
+            witness, _ = _search_subspace(
+                q, r, verdict, target, dual, candidates=_line_tuples(q, r)
+            )
+            if witness is not None:
+                continue
+            failing = {line for line, ok in asked.items() if not ok}
+            rerun, _ = _search_subspace(q, r, set(lines) - failing, target, dual)
+            assert rerun is None
+
+
+def test_lazy_search_needs_candidates():
+    with pytest.raises(ValueError, match="candidate"):
+        _search_subspace(2, 2, lambda line: True, 1)
+
+
 def test_no_passing_lines_needs_one_node():
     witness, nodes = _search_subspace(3, 2, set(), 1)
     assert witness is None and nodes == 1
@@ -180,6 +262,20 @@ def test_t34_needs_the_whole_space_when_invariant():
     plain = _single(knot, 3, 2, invariant=False)
     assert len(plain.witness) == 1 and not plain.obstructed
     assert plain.reason == "a subspace of dimension 1 passes"
+
+
+def test_search_evaluates_lines_lazily():
+    """T(3,5) # -T(3,5) in degree five: a witness among 3280 lines needs few verdicts."""
+    knot = Knot.torus_knot(3, 5)
+    result = _single(knot + (-knot), 5, 3)
+    assert result.total_lines == 3280 and not result.obstructed
+    assert len(result.passing_lines) + len(result.failing_lines) < 200
+
+
+def test_obstructed_search_evaluates_every_line():
+    result = _single(_hkl(), 2, 13)
+    assert result.obstructed and result.total_lines == 14
+    assert len(result.failing_lines) == 14
 
 
 @pytest.mark.parametrize(

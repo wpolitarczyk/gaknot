@@ -801,7 +801,9 @@ $|H_q|$ is not a square, or when no deck-invariant subspace of order-$q$
 characters of dimension at least $\lceil \kappa/e \rceil$ has every line
 passing the square test, where $|H_q| = q^{2\kappa}$ and $q^e$ is the exponent
 of $H_q$. Characters are grouped into deck and Galois orbits so that each orbit
-costs one twisted computation. An obstructed record stores the full order
+costs one twisted computation, and a line is evaluated only when the search
+reaches it, so a witness found early leaves most lines untouched. An obstructed
+record stores the full order
 certificate of every failing line, and `verify()` recomputes these orders and
 reruns the search. An obstruction shows that the knot is not 2-solvable, hence
 not slice. An `inconclusive` result is not evidence of sliceness, because the
