@@ -8,8 +8,7 @@ vanishing on L. Every root of P_chi is a root of unity (Lemma 2), so by
 Proposition 4 the square condition does not depend on the coefficient
 field and is decided by the odd part of P_chi.
 
-This module currently provides the first two stages of
-IMPLEMENTATION-PLAN-twisted-sliceness.md:
+The module provides, in order:
 
 * SquareCertificate and square_certificate implement the exact odd-part
   algorithm of Section 5 of the note, with a self-checking certificate.
@@ -27,19 +26,42 @@ IMPLEMENTATION-PLAN-twisted-sliceness.md:
   the metabolizer contain a subspace of dimension at least ceil(kappa/e),
   invariant under the deck action, all of whose lines pass. The prime is
   obstructed when no such subspace exists.
+* twisted_sliceness_obstruction runs the test in one prime-power degree and
+  returns a TwistedSlicenessResult, with one PrimeObstructionRecord per
+  prime and certificates that verify() rechecks from scratch. An
+  obstruction shows that the knot is not 2-solvable, hence not slice; an
+  inconclusive result is not evidence of sliceness.
 """
 
+import os
 from dataclasses import dataclass
 
-from sage.all import CyclotomicField, GF, Integer, QQ, VectorSpace, divisors, inverse_mod, lcm, prod
+from sage.all import (
+    CyclotomicField,
+    GF,
+    Integer,
+    QQ,
+    VectorSpace,
+    divisors,
+    inverse_mod,
+    is_prime,
+    lcm,
+    prod,
+    vector,
+)
 from sage.rings.polynomial.polynomial_ring import PolynomialRing_generic
 
+from gaknot.core.gaknot import GeneralizedAlgebraicKnot
+from gaknot.invariants.H1_branched_cover import BranchedCoverHomology
 from gaknot.invariants.character import Character
 from gaknot.invariants.finite_characters import (
     DeckAction,
     PrimaryCharacterSpace,
     canonical_generator,
+    deck_action,
     deck_orbit,
+    homology_order,
+    primary_character_spaces,
     projective_points,
     subgroup_key,
 )
@@ -655,3 +677,417 @@ def search_passing_subspace(table, *, invariant=True, limit=10**5):
         passing_lines=tuple(passing),
         failing_lines=tuple(failing),
     )
+
+
+# ----------------------------------------------------------------------
+# Step 9: driver, result records and verification
+# ----------------------------------------------------------------------
+
+CRITERION_VERSION = "ga-twisted-sliceness/2026-12-22"
+DEFAULT_SEARCH_LIMIT = 10**5
+
+_STRENGTH = (
+    "An obstruction shows that the knot is not 2-solvable, hence not slice. "
+    "An inconclusive result is not evidence of sliceness."
+)
+
+
+class _TextLog:
+    """Optional deterministic UTF-8 text sink, without global logging state.
+
+    Calls that request no path run the same computation through a no-op
+    sink, as in genus_bounds.
+    """
+
+    def __init__(self, path, mode):
+        if not isinstance(mode, str) or mode not in {"w", "a"}:
+            raise ValueError("log_mode must be either 'w' or 'a'.")
+        if path is not None:
+            if not isinstance(path, (str, os.PathLike)):
+                raise TypeError("log_path must be a string or path-like object.")
+            path = os.fspath(path)
+            if not isinstance(path, str):
+                raise TypeError("log_path must resolve to a text path.")
+            if not path.strip():
+                raise ValueError("log_path must not be empty.")
+        self._path = path
+        self._mode = mode
+        self._stream = None
+
+    def __enter__(self):
+        if self._path is not None:
+            self._stream = open(self._path, self._mode, encoding="utf-8", newline="\n")
+        return self
+
+    def __exit__(self, exception_type, exception, traceback):
+        if self._stream is not None:
+            self._stream.close()
+            self._stream = None
+        return False
+
+    def write(self, line=""):
+        """Write one formatted line when logging is enabled."""
+        if self._stream is not None:
+            self._stream.write(f"{line}\n")
+
+
+@dataclass(frozen=True)
+class PrimeObstructionRecord:
+    r"""The decision for one prime ``q`` of ``|H_1(Sigma_n K)|``.
+
+    Either ``|H_q| = q^m`` with ``m`` odd, so no metabolizer exists, or the
+    record holds the subspace search of Corollary 5. For an obstructed
+    search, ``certificates`` pairs every failing order-``q`` line with the
+    SquareCertificate of the full zero-surgery order of its character,
+    computed without component shortcuts. These are exactly the data
+    TwistedSlicenessResult.verify needs: the passing lines only enlarge the
+    search, so counting a line as passing never makes an obstruction unsound.
+
+    Fields that do not apply to a nonsquare record are None or empty.
+    """
+
+    prime: Integer
+    rank: Integer
+    order_exponent: Integer
+    exponent: Integer
+    nonsquare_order: bool
+    half_rank: object
+    target_dimension: object
+    invariant: bool
+    passing_lines: tuple
+    failing_lines: tuple
+    certificates: tuple
+    witness: object
+    nodes: int
+    evaluations: int
+    search_complete: bool
+    obstructed: bool
+    reason: str
+
+    @property
+    def tested_lines(self):
+        """Return the number of order-q lines whose square verdict is recorded."""
+        return len(self.passing_lines) + len(self.failing_lines)
+
+
+@dataclass(frozen=True)
+class TwistedSlicenessResult:
+    r"""The twisted Alexander sliceness test of one GA-knot in one degree.
+
+    ``verdict`` is ``"obstructed"`` when some prime admits no candidate
+    metabolizer part, and ``"inconclusive"`` otherwise. The criterion
+    (Theorem 1 of the note) obstructs 2-solvability, hence sliceness. An
+    inconclusive result is not evidence of sliceness; it never says
+    ``slice``.
+    """
+
+    knot: object
+    cover_degree: Integer
+    homology_order: Integer
+    primes: tuple
+    verdict: str
+    criterion_version: str
+
+    @property
+    def is_obstructed(self):
+        """Return whether some prime obstructs 2-solvability."""
+        return self.verdict == "obstructed"
+
+    @property
+    def obstructing_primes(self):
+        """Return the primes whose records are obstructed."""
+        return tuple(record.prime for record in self.primes if record.obstructed)
+
+    def record(self, prime):
+        """Return the record of ``prime``.
+
+        Raises:
+            KeyError: No record exists for this prime.
+        """
+        for record in self.primes:
+            if record.prime == prime:
+                return record
+        raise KeyError(f"No record for the prime {prime}.")
+
+    def __repr__(self):
+        if self.is_obstructed:
+            primes = ", ".join(str(q) for q in self.obstructing_primes)
+            meaning = f"obstructed at q = {primes}: not 2-solvable, hence not slice"
+        else:
+            meaning = "inconclusive: no obstruction found (not evidence of sliceness)"
+        return (
+            f"TwistedSlicenessResult({self.knot}, n={self.cover_degree}, "
+            f"|H_1|={self.homology_order}, {meaning})"
+        )
+
+    def verify(self):
+        r"""Recheck every obstructed record from scratch and return True.
+
+        For a nonsquare record, recompute ``H_1`` and the ``q``-valuation of
+        its order. For an obstructed search, recompute the full zero-surgery
+        order of every certified failing line with twisted_alexander_h1_order,
+        compare it with the stored certificate, recheck the certificate, and
+        rerun the complete subspace search with all other lines counted as
+        passing, using a freshly computed deck action.
+
+        Raises:
+            ValueError: A record or certificate does not check out.
+        """
+        homology = BranchedCoverHomology(self.knot, self.cover_degree)
+        spaces = {space.prime: space for space in primary_character_spaces(homology)}
+        if self.homology_order != homology_order(homology):
+            raise ValueError("The stored order of H_1 is wrong.")
+        expected = "obstructed" if any(r.obstructed for r in self.primes) else "inconclusive"
+        if self.verdict != expected:
+            raise ValueError(f"The verdict {self.verdict!r} contradicts the prime records.")
+        deck = None
+        for record in self.primes:
+            if not record.obstructed:
+                continue
+            space = spaces.get(record.prime)
+            if space is None:
+                raise ValueError(f"{record.prime} does not divide |H_1|.")
+            if record.nonsquare_order:
+                if space.has_square_order:
+                    raise ValueError(f"|H_{record.prime}| is a square after all.")
+                continue
+            if not record.search_complete or record.witness is not None:
+                raise ValueError(f"The record of {record.prime} is not a complete failed search.")
+            failing = set()
+            for line, certificate in record.certificates:
+                character = space.character_from_vector(vector(GF(space.prime), line))
+                order = twisted_alexander_h1_order(self.knot, character, zero_surgery=True)
+                if order != certificate.order:
+                    raise ValueError(f"The stored order of the line {line} is wrong.")
+                certificate.verify()
+                if certificate.is_square:
+                    raise ValueError(f"The line {line} passes the square test.")
+                failing.add(_normalized_line(line, space.prime))
+            passing = {
+                tuple(int(x) for x in point) for point in projective_points(space)
+            } - failing
+            target = (space.half_rank + space.exponent - 1) // space.exponent
+            if target != record.target_dimension:
+                raise ValueError(f"The target dimension of {record.prime} is wrong.")
+            dual = None
+            if record.invariant:
+                deck = deck if deck is not None else deck_action(homology)
+                dual = deck.order_q_dual_matrix(space)
+            limit = max(record.nodes, DEFAULT_SEARCH_LIMIT)
+            try:
+                witness, _ = _search_subspace(
+                    space.prime, space.rank, passing, target, dual, limit=limit
+                )
+            except _SearchLimitReached:
+                raise ValueError(
+                    f"The search of {record.prime} does not finish within {limit} nodes."
+                )
+            if witness is not None:
+                raise ValueError(f"A passing subspace exists for {record.prime}.")
+        return True
+
+
+def _validated_prime_power(cover_degree):
+    if isinstance(cover_degree, bool) or not isinstance(cover_degree, (int, Integer)):
+        raise TypeError(f"cover_degree must be an integer, got {type(cover_degree)}.")
+    degree = Integer(cover_degree)
+    if degree < 2 or not degree.is_prime_power():
+        raise ValueError(
+            f"cover_degree must be a prime power at least two, got {cover_degree}. "
+            "Theorem 1 needs finite H_1(Sigma_n K), which other degrees do not "
+            "guarantee: the 6-fold cover of the trefoil has infinite H_1 (note, Section 2)."
+        )
+    return degree
+
+
+def _validated_primes(primes, available):
+    if primes is None:
+        return tuple(sorted(available))
+    if isinstance(primes, (int, Integer)) and not isinstance(primes, bool):
+        primes = (primes,)
+    try:
+        requested = sorted({Integer(q) for q in primes})
+    except TypeError:
+        raise TypeError("primes must be None, a prime, or an iterable of primes.")
+    for q in requested:
+        if not is_prime(q):
+            raise ValueError(f"{q} is not prime.")
+        if q not in available:
+            raise ValueError(
+                f"{q} does not divide |H_1|; its primes are {sorted(available)}."
+            )
+    return tuple(requested)
+
+
+def _format_line(line):
+    return "(" + ", ".join(str(x) for x in line) + ")"
+
+
+def _decide_prime(space, cache, deck, invariant, limit, log):
+    q = space.prime
+    log.write(
+        f"prime {q}: rank {space.rank}, |H_q| = {q}^{space.order_exponent}, "
+        f"exponent {q}^{space.exponent}"
+    )
+    common = dict(
+        prime=q,
+        rank=Integer(space.rank),
+        order_exponent=Integer(space.order_exponent),
+        exponent=Integer(space.exponent),
+        invariant=bool(invariant),
+    )
+    if not space.has_square_order:
+        reason = f"|H_{q}| = {q}^{space.order_exponent} is not a square, so H_1 has no metabolizer"
+        log.write(f"  obstructed: {reason}")
+        return PrimeObstructionRecord(
+            **common, nonsquare_order=True, half_rank=None, target_dimension=None,
+            passing_lines=(), failing_lines=(), certificates=(), witness=None,
+            nodes=0, evaluations=0, search_complete=True, obstructed=True, reason=reason,
+        )
+    table = VerdictTable(space, cache, deck)
+    result = search_passing_subspace(table, invariant=invariant, limit=limit)
+    for line in sorted(result.passing_lines + result.failing_lines):
+        # Lines in one orbit share the verdict; the odd part shown is that of
+        # the orbit representative, a Galois conjugate of the line's own.
+        representative, odd = table.representative(
+            space.character_from_vector(vector(GF(q), line))
+        )
+        rep_line = _normalized_line(
+            [int(x) for x in space.vector_from_character(representative)], q
+        )
+        verdict = "passes" if odd.degree() == 0 else "fails"
+        log.write(
+            f"  line {_format_line(line)}: {verdict}; orbit representative "
+            f"{_format_line(rep_line)}, odd part {odd}"
+        )
+    certificates = ()
+    if result.obstructed:
+        certificates = tuple(
+            (line, cache.full_certificate(space.character_from_vector(vector(GF(q), line))))
+            for line in result.failing_lines
+        )
+    log.write(
+        f"  kappa {result.half_rank}, target dimension {result.target_dimension}, "
+        f"{result.nodes} search nodes: {'obstructed' if result.obstructed else 'not obstructed'}, "
+        f"{result.reason}"
+    )
+    return PrimeObstructionRecord(
+        **common,
+        nonsquare_order=False,
+        half_rank=result.half_rank,
+        target_dimension=result.target_dimension,
+        passing_lines=result.passing_lines,
+        failing_lines=result.failing_lines,
+        certificates=certificates,
+        witness=result.witness,
+        nodes=result.nodes,
+        evaluations=table.evaluations,
+        search_complete=result.complete,
+        obstructed=result.obstructed,
+        reason=result.reason,
+    )
+
+
+def twisted_sliceness_obstruction(
+    knot,
+    cover_degree,
+    *,
+    primes=None,
+    require_invariance=True,
+    search_limit=DEFAULT_SEARCH_LIMIT,
+    log_path=None,
+    log_mode="w",
+):
+    r"""Test a GA-knot for the twisted Alexander obstruction of Theorem 1.
+
+    For a prime-power degree ``n``, each prime ``q`` of ``|H_1(Sigma_n K)|``
+    is decided separately (note, "How to use the theorem"): it is
+    obstructed when ``|H_q|`` is not a square, or when no subspace of
+    order-``q`` characters of dimension at least ``ceil(kappa/e)``,
+    deck invariant if ``require_invariance``, has all lines passing the
+    square test (Corollary 5). One obstructed prime suffices.
+
+    An obstruction shows that the knot is not 2-solvable, hence not slice.
+    An inconclusive result is not evidence of sliceness: the search ignores
+    the linking form and characters of order above ``q``.
+
+    Args:
+        knot: A GeneralizedAlgebraicKnot.
+        cover_degree: A prime power ``n >= 2``.
+        primes: None for every prime of ``|H_1|``, or the primes to test.
+        require_invariance: Require deck-invariant subspaces, as Theorem 1
+            allows. Turning it off only weakens the test.
+        search_limit: Node budget of each subspace search. A prime whose
+            search runs out is recorded as incomplete, never as obstructed.
+        log_path: Optional destination of a deterministic UTF-8 log.
+        log_mode: ``"w"`` to replace the log, ``"a"`` to append to it.
+
+    Returns:
+        A :class:`TwistedSlicenessResult`; call ``verify()`` to recheck an
+        obstruction independently.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+        ValueError: The degree is not a prime power, a requested prime is
+            not prime or does not divide ``|H_1|``, or the limit is invalid.
+    """
+    if not isinstance(knot, GeneralizedAlgebraicKnot):
+        raise TypeError(f"Expected a GeneralizedAlgebraicKnot, got {type(knot)}.")
+    degree = _validated_prime_power(cover_degree)
+    if not isinstance(require_invariance, bool):
+        raise TypeError("require_invariance must be a bool.")
+    if isinstance(search_limit, bool) or not isinstance(search_limit, (int, Integer)) or search_limit < 1:
+        raise ValueError(f"search_limit must be a positive integer, got {search_limit!r}.")
+    homology = BranchedCoverHomology(knot, degree)
+    spaces = {space.prime: space for space in primary_character_spaces(homology)}
+    selected = _validated_primes(primes, spaces)
+    order = homology_order(homology)
+    cache = SurgeryOrderCache(degree)
+    deck = deck_action(homology)
+    with _TextLog(log_path, log_mode) as log:
+        log.write(f"twisted sliceness test {CRITERION_VERSION}")
+        log.write(f"knot {knot}, cover degree {degree}, |H_1| = {order} = {order.factor()}")
+        log.write(f"deck-invariant subspaces required: {require_invariance}")
+        records = tuple(
+            _decide_prime(spaces[q], cache, deck, require_invariance, search_limit, log)
+            for q in selected
+        )
+        verdict = "obstructed" if any(r.obstructed for r in records) else "inconclusive"
+        log.write(f"verdict: {verdict}. {_STRENGTH}")
+    return TwistedSlicenessResult(
+        knot=knot,
+        cover_degree=degree,
+        homology_order=order,
+        primes=records,
+        verdict=verdict,
+        criterion_version=CRITERION_VERSION,
+    )
+
+
+def twisted_sliceness_obstructions(knot, cover_degrees, *, exhaustive=False, **options):
+    """Run twisted_sliceness_obstruction over several prime-power degrees.
+
+    Stops after the first obstructed degree unless ``exhaustive``. The
+    options are those of twisted_sliceness_obstruction, except that a log
+    is not supported here.
+
+    Returns:
+        A tuple of TwistedSlicenessResult, one per degree run, in order.
+
+    Raises:
+        TypeError: ``cover_degrees`` is not an iterable of integers.
+        ValueError: A log is requested, or a single run raises it.
+    """
+    if "log_path" in options or "log_mode" in options:
+        raise ValueError("Logs are supported only by twisted_sliceness_obstruction.")
+    try:
+        degrees = list(cover_degrees)
+    except TypeError:
+        raise TypeError("cover_degrees must be an iterable of prime powers.")
+    results = []
+    for degree in degrees:
+        result = twisted_sliceness_obstruction(knot, degree, **options)
+        results.append(result)
+        if result.is_obstructed and not exhaustive:
+            break
+    return tuple(results)

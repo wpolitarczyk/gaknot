@@ -357,6 +357,18 @@ class GeneralizedAlgebraicKnot:
         """
         return self.algebraic_concordance_invariants().is_algebraically_slice
 
+    def twisted_sliceness_obstruction(self, cover_degree, **options):
+        r"""Test this knot for the twisted Alexander sliceness obstruction.
+
+        Delegates to
+        :func:`~gaknot.invariants.twisted_sliceness.twisted_sliceness_obstruction`
+        with the same options. An obstructed result shows that the knot is
+        not 2-solvable, hence not slice; an inconclusive one is not evidence
+        of sliceness.
+        """
+        from gaknot.invariants.twisted_sliceness import twisted_sliceness_obstruction
+        return twisted_sliceness_obstruction(self, cover_degree, **options)
+
 
     # ------------------------------------------------------------------
     # Shape predicates used to select specialized invariant formulas
