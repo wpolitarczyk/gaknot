@@ -264,6 +264,7 @@ def test_twisted_alexander_torus_knot_nontrivial(
 
 
 def test_double_cover_of_four_by_three_has_the_geometric_correction():
+    """With m=2 the geometric sum is 1+t^3 and the remaining quotient is 1-t^2."""
     knot = GeneralizedAlgebraicKnot.torus_knot(4, 3)
     character = Character(BranchedCoverHomology(knot, 2), [[[QQ(1) / 3]]])
     expected = _parse_expected_representative(3, "(1+t^3)*(1-t^2)")
@@ -271,6 +272,7 @@ def test_double_cover_of_four_by_three_has_the_geometric_correction():
 
 
 def test_divisor_cover_orbit_rejects_wrong_degree_and_dimension():
+    """Require r dividing p, r-1 Smith values and r deck entries in the CKP record."""
     with pytest.raises(ValueError, match="degree divides 12"):
         torus_character_orbit(12, 5, [0] * 4, cover_degree=5)
     with pytest.raises(ValueError, match="exactly r-1=5 entries"):
@@ -354,6 +356,7 @@ def test_twisted_alexander_rejects_negative_torus_knot():
 def test_trefoil_nondivisor_trivial_character(
     positive_trefoil, cover_degree
 ):
+    """The general quotient uses the cyclic norm even outside the CKP domain."""
     from gaknot import ckp_torus_knot_data, zero_surgery_twisted_alexander_torus_knot
 
     h1 = BranchedCoverHomology(positive_trefoil, cover_degree)
@@ -433,6 +436,7 @@ def test_character_method_twisted_alexander(p, q, x_val):
 
 
 def test_character_method_accepts_iterated_torus_knot():
+    """Check the single-sheet companion branch on the double cover of a cable."""
     # The trivial character retains the exterior pole. Both companion
     # copies evaluate the trefoil polynomial at the unshifted variable.
     knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
@@ -443,6 +447,11 @@ def test_character_method_accepts_iterated_torus_knot():
 
 
 def test_character_method_signed_sum_trivial_character():
+    """Squaring the roots of the two classical polynomials gives Phi_3 and Phi_5.
+
+    The double-cover resultant of the sum is their product, and the
+    shared meridian contributes the single denominator 1-t.
+    """
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
     character = Character(BranchedCoverHomology(knot, 2), [[[0]], [[0]]])
     exterior = character.twisted_alexander_polynomial()
@@ -489,6 +498,11 @@ def test_twisted_alexander_parent_proper_divisor_order_and_type_errors():
 
 
 def test_character_method_nondivisor_nontrivial():
+    """For degree three the trefoil X weights are t, -t, -t in some order.
+
+    Proposition 1 gives numerator (1-t)^2(1+t) and denominator t^2-1,
+    so the exterior representative is t-1.
+    """
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 3)
     character = Character(BranchedCoverHomology(knot, 3), [[[QQ(1)/2, 0]]])
     exterior = character.twisted_alexander_polynomial()

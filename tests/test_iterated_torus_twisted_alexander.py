@@ -1,4 +1,10 @@
-"""Exact cabling, phase and normalization checks for twisted exterior torsion."""
+"""Exact cabling, phase and normalization checks for twisted exterior torsion.
+
+References are to notes/ga-torsion.tex. Proposition 1 gives the pattern
+Fox quotient and Proposition 2 pairs each companion character with a
+closed meridian cycle. The matrix and resultant tests check these
+substitutions without using the recursive formula for the expected value.
+"""
 
 import pytest
 from sage.all import (
@@ -31,6 +37,11 @@ def _character(pairs, n, layers):
     ],
 )
 def test_divisible_cable_is_ckp_times_shifted_classical_factors(inner, p, q, n, values):
+    """Check Proposition 2 when each companion block has dimension one.
+
+    The factor det(Y-I) cancels the companion denominators, leaving
+    one classical Alexander factor per diagonal entry of Y.
+    """
     knot, chi = _character(inner + [(p, q)], n, [values] + [[] for _ in inner])
     pattern, restriction = _character([(p, q)], n, [values])
     data = ckp_torus_knot_data(pattern, restriction)
@@ -43,6 +54,7 @@ def test_divisible_cable_is_ckp_times_shifted_classical_factors(inner, p, q, n, 
 
 
 def test_four_cover_pairs_the_full_meridian_cycles_with_their_own_characters():
+    """Distinguish the ordered substitutions in Proposition 2 by swapping children."""
     # For T(2,5) the phase sequence is (-1,1,-1,1)/5. The two
     # meridian blocks have products zeta^(-2)*t and zeta^2*t.
     pairs = [(2, 3), (2, 5)]
@@ -59,6 +71,7 @@ def test_four_cover_pairs_the_full_meridian_cycles_with_their_own_characters():
 
 
 def test_four_cover_direct_fox_minor_of_the_cable_group():
+    """Verify Proposition 2 independently with the unsplit cable presentation."""
     # Present the cable by X^2=Y^3 and Z^2=lambda_K^2 M^5 where M=X Y^-1
     # and lambda_K=X^2 M^-6. Deleting the Y column leaves a triangular
     # Fox minor with diagonal blocks I+X and I+Z. Work on all four
@@ -83,6 +96,7 @@ def test_four_cover_direct_fox_minor_of_the_cable_group():
 
 @pytest.mark.parametrize("n", [2, 3, 4, 5, 6, 12])
 def test_trivial_character_agrees_with_cyclic_resultant(n):
+    """Cross-check recursive gluing against the zero-character norm in Section 1."""
     # The determinant of the ordinary Alexander polynomial evaluated
     # at the cyclic shift is the product over all n-th roots of t.
     pairs = [(2, 3), (3, 4), (2, 5)]
@@ -101,6 +115,7 @@ def test_trivial_character_agrees_with_cyclic_resultant(n):
 
 
 def test_two_successive_splittings_preserve_the_innermost_copy_order():
+    """Track one nonzero innermost character through two uses of Proposition 2."""
     # The outer split produces two four-fold covers. At the next split
     # each yields two trefoil double covers. Only copy (1,0) is nonzero.
     pairs = [(2, 3), (2, 5), (2, 7)]
@@ -126,6 +141,7 @@ def test_two_successive_splittings_preserve_the_innermost_copy_order():
     (5, 6, 3, [0, QQ(1)/5]),
 ])
 def test_general_pattern_matches_matrix_fox_sum_with_trivial_companion(p, q, n, outer):
+    """Test the cycle weights in Propositions 1 and 2 beyond divisor covers."""
     # For a trivial companion character the companion correction is
     # det(Delta_K(Y)). Rebuild X and Y from the group presentation, without
     # using the cycle-counting formulas in the implementation.
@@ -154,6 +170,7 @@ def test_general_pattern_matches_matrix_fox_sum_with_trivial_companion(p, q, n, 
 
 
 def test_single_layer_delegates_and_mismatched_character_is_rejected():
+    """Preserve the exact CKP representative and reject a different cable domain."""
     pattern, chi = _character([(2, 5)], 2, [[QQ(1)/5]])
     assert twisted_alexander_iterated_torus_knot(pattern, chi) == (
         ckp_torus_knot_data(pattern, chi).exterior_twisted_alexander

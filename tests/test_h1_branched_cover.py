@@ -622,6 +622,7 @@ def test_h1_zero_mixed_free_torsion_and_str_omits_trivial():
 
 
 def test_precomputed_homology_must_match_branch_knot_cover_and_layers():
+    """Reject stale decompositions even when the sign alone changes the marking."""
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 5)
     trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
     tampered = BranchedCoverHomology(knot, 2).decomposition

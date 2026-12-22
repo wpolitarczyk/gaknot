@@ -1,4 +1,10 @@
-"""Metabelian torsion in the transported Smith marking of signed summands."""
+"""Metabelian torsion in the transported Smith marking of signed summands.
+
+Propositions 3 and 4 of notes/ga-torsion.tex distinguish the joining
+factors for torsions from those for first-homology orders. These tests
+fix the exact sign of the torsion representatives in addition to checking
+their divisors.
+"""
 
 import pytest
 from sage.all import QQ, CyclotomicField
@@ -9,6 +15,11 @@ from gaknot import (
 
 
 def test_orientation_reversed_mirror_does_not_negate_character():
+    """Distinguish transported and negated markings by their zeros at i and -i.
+
+    For T(3,4) the deck exponents (2,1,1) give one factor -t-1 and two
+    factors it-1 in the denominator of the divisor-cover formula.
+    """
     knot = Knot.torus_knot(3, 4)
     a = QQ(1)/4
     chi = Character(BranchedCoverHomology(-knot, 3), [[[a, a]]])
@@ -23,6 +34,12 @@ def test_orientation_reversed_mirror_does_not_negate_character():
 
 
 def test_signed_sum_mixed_orders_and_repeated_components():
+    """Combine third and fifth roots in one field without identifying trefoil copies.
+
+    The double-cover trefoil factors are 1-t and (1+t+t^2)/(1-t).
+    Their denominators cancel in the product, leaving the two joining
+    factors (1-t)^2 from Proposition 3 of the note.
+    """
     trefoil = Knot.torus_knot(2, 3)
     knot = trefoil + (-Knot.torus_knot(2, 5)) + trefoil
     chi = Character(BranchedCoverHomology(knot, 2), [[[QQ(1)/3]], [[QQ(1)/5]], [[0]]])
@@ -38,6 +55,11 @@ def test_signed_sum_mixed_orders_and_repeated_components():
 
 
 def test_inverse_cable_pair_retains_both_factors_and_copy_order():
+    """Proposition 3 gives (1-t)E^2 for this inverse pair in degree four.
+
+    The transported character keeps the nonzero restriction on the first
+    copy. Filling divides by 1-t and leaves the square of the cable torsion.
+    """
     cable = Knot.iterated_torus_knot([(2, 3), (2, 5)])
     values = [[QQ(1)/5], [QQ(1)/3, 0]]
     pos = Character(BranchedCoverHomology(cable, 4), [values])
@@ -52,6 +74,11 @@ def test_inverse_cable_pair_retains_both_factors_and_copy_order():
 
 
 def test_signed_sum_odd_degree_no_smith_generators():
+    """Fifth powers permute the two primitive sixth roots of the trefoil.
+
+    The zero-character resultant is therefore the square of the original
+    trefoil polynomial for this pair. One shared denominator t-1 remains.
+    """
     trefoil = Knot.torus_knot(2, 3)
     knot = -trefoil + trefoil
     chi = Character(BranchedCoverHomology(knot, 5), [[[]], [[]]])
@@ -62,6 +89,11 @@ def test_signed_sum_odd_degree_no_smith_generators():
 
 @pytest.mark.parametrize("nonzero", range(4))
 def test_h1_order_counts_nonzero_restrictions(nonzero):
+    """Test Proposition 4 with zero through three nonzero restrictions.
+
+    Only after the first nonzero restriction does each further one add
+    a factor of t-1 to the exterior order and two to the filled order.
+    """
     trefoil = Knot.torus_knot(2, 3)
     knot = trefoil + (-trefoil) + trefoil
     values = [[[QQ(1)/3 if i < nonzero else 0]] for i in range(3)]
@@ -78,6 +110,11 @@ def test_h1_order_counts_nonzero_restrictions(nonzero):
 
 
 def test_free_rank_can_cancel_both_trivial_character_poles():
+    """Both trefoil roots have sixth power one, giving resultant (t-1)^2.
+
+    Filling cancels both factors in torsion. Recovering the homology
+    order must still use the trivial-character correction.
+    """
     knot = Knot.torus_knot(2, 3)
     chi = Character(BranchedCoverHomology(knot, 6), [[[0, 0]]])
     assert zero_surgery_twisted_alexander(knot, chi) == 1

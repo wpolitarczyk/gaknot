@@ -9,6 +9,11 @@ import zipfile
 
 
 def test_clean_wheel_imports_in_isolation(tmp_path):
+    """Exercise Sage preparsing during wheel creation from a clean source tree.
+
+    Import directly from the wheel in isolated mode so a checkout or
+    an existing installation cannot supply a missing module.
+    """
     root = Path(__file__).resolve().parents[1]
     for name in ("Makefile", "README.md", "MANIFEST.in", "pyproject.toml", "setup.py"):
         shutil.copy(root / name, tmp_path)

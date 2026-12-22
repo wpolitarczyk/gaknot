@@ -563,6 +563,7 @@ def _legacy_orbit(a_values):
 
 @pytest.mark.parametrize("dump, load", [(pickle.dumps, pickle.loads), (dumps, loads)])
 def test_legacy_orbit_restores_full_cover(dump, load, two_by_five_data):
+    """Both serializers must infer r=p for old records and recover both torsions."""
     restored = load(dump(_legacy_orbit((4, 1))))
     assert restored == two_by_five_data.orbit
     data = CKPTorusKnotData(restored)
@@ -571,18 +572,21 @@ def test_legacy_orbit_restores_full_cover(dump, load, two_by_five_data):
 
 
 def test_legacy_orbit_rejects_inconsistent_smith_values():
+    """Loading must reject a zero deck orbit for the nonzero coordinate 1/5."""
     payload = pickle.dumps(_legacy_orbit((0, 0)))
     with pytest.raises(ValueError, match="disagree with the Smith"):
         pickle.loads(payload)
 
 
 def test_saved_proper_divisor_orbit_preserves_degree():
+    """A recorded degree two must survive loading even though the winding is six."""
     orbit = TorusCharacterOrbit(6, 5, (QQ(1) / 5,), cover_degree=2)
     assert loads(dumps(orbit)) == orbit
     assert pickle.loads(pickle.dumps(orbit)) == orbit
 
 
 def test_ckp_orbit_must_agree_with_smith_values():
+    """Check the marked deck order as well as equality of residues modulo q."""
     # A zero sum alone would allow a nontrivial orbit to hide a pole at t=1.
     with pytest.raises(ValueError, match="generator_values"):
         TorusCharacterOrbit(2, 5, (0,), (4, 1))
@@ -593,6 +597,7 @@ def test_ckp_orbit_must_agree_with_smith_values():
 
 
 def test_proper_divisor_orbit_cannot_hide_a_trivial_character():
+    """Enforce the Smith marking before counting the order at t=1."""
     # On the double cover of T(6,5), a zero sum alone would allow (4,1)
     # to cancel the pole at t=1 for the trivial Smith character.
     with pytest.raises(ValueError, match="generator_values"):

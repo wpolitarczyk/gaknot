@@ -50,6 +50,12 @@ def _conjugate(x, y):
 
 
 def _braid_step(words, sign):
+    """Apply the disk automorphism for one third of a full twist, or its inverse.
+
+    The positive action sends (x,y,w) to (xyx^-1,xwx^-1,x).
+    Both actions preserve the boundary word xyw. Four iterations close
+    the three-strand braid for T(3,4) or its marked inverse.
+    """
     x, y, w = words
     if sign == 1:
         return _conjugate(x, y), _conjugate(x, w), x
@@ -57,6 +63,18 @@ def _braid_step(words, sign):
 
 
 def _differentials(description):
+    """Build the exterior and surgery Fox matrices with one shared meridian M.
+
+    Write Z=xyw for the axis and x=M. The cube of the positive braid
+    action conjugates by Z, so the first closure relation after four
+    steps reads M=(ZM)y(ZM)^-1. Solve for y and set w=(My)^-1 Z.
+    The inverse braid fixes the same disk generators at closure.
+
+    In the torus presentation X=MZ and X^3=Z^4 is the central fiber.
+    Removing its linking number 12 gives the preferred longitude.
+    Reflection inverts this longitude while preserving M. The signed
+    product of longitudes is the single zero-surgery relation.
+    """
     # The first block column is the common meridian. Each braid adds two.
     size = 1 + 2 * len(description)
     basis = identity_matrix(F, 3 * size)
@@ -142,6 +160,13 @@ def _h1_order(differential, rank, bound):
     ((1, 0), (-1, 0)), ((1, 1), (-1, 2)), ((-1, 1), (1, -1), (-1, 0)),
 ])
 def test_marked_braid_closure_and_filling(description):
+    """Compare both public torsions and both orders with a single braid presentation.
+
+    Each pair gives the orientation sign and the character multiplier a.
+    The common meridian column contributes one denominator. Appending
+    the signed longitude row tests the filled order independently of
+    dividing the exterior quotient by a second meridian determinant.
+    """
     knot = GeneralizedAlgebraicKnot([(sign, [(3, 4)]) for sign, _ in description])
     values = [[[QQ(a)/4]*2] for _, a in description]
     chi = Character(BranchedCoverHomology(knot, 3), values)

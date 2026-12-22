@@ -599,6 +599,11 @@ def test_signature_jump_and_profile_validation():
 
 
 def test_jump_requires_consistent_basis_residue_and_inertia():
+    """The quotient basis and nondegenerate Hermitian residue must certify the jump.
+
+    For the chosen T(5,4) character the jump is -2. Alter one piece at
+    a time to distinguish dimension, symmetry and inertia checks.
+    """
     data = YanagidaTorusData(5, 4, (1, 1, 1, 1, 0))
     jump = yanagida_local_signature_jump(data, 2)
     assert jump.jump == -2
@@ -618,6 +623,7 @@ def test_jump_requires_consistent_basis_residue_and_inertia():
 
 
 def test_jump_freezes_only_its_own_matrices():
+    """Caller edits to mutable inputs must leave the stored certificate unchanged."""
     data = YanagidaTorusData(5, 4, (1, 1, 1, 1, 0))
     jump = yanagida_local_signature_jump(data, 2)
     basis = copy(jump.quotient_basis)

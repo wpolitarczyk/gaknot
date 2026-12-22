@@ -548,6 +548,11 @@ def test_induced_companion_characters_post_init_consistency_checks():
 
 
 def test_transport_rejects_reordering_or_reusing_children_of_the_same_parent():
+    """Each closed lift must retain its own child, even for equal parent groups.
+
+    The two phases differ and only one child is trivial. Swapping or
+    duplicating the children would change the companion substitution.
+    """
     knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
     source = Character(BranchedCoverHomology(knot, 4), [[[QQ(1) / 5], [QQ(1) / 3, 0]]])
     transport = source.induced_companion_characters()

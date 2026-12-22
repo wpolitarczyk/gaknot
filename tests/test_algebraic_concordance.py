@@ -744,6 +744,11 @@ def test_algebraic_concordance_validation_and_edge_cases():
 
 
 def test_primary_evidence_cannot_be_dropped_to_certify_sliceness():
+    """A slice verdict must account for every supported index and candidate prime.
+
+    The R30 example has four obstructions. Erasing or reordering evidence
+    must fail even when the replacement summary is internally consistent.
+    """
     result = algebraic_concordance_invariants(R30_TERMS)
     assert len(result.obstruction_pairs) == 4
     forged = dict(
@@ -761,6 +766,11 @@ def test_primary_evidence_cannot_be_dropped_to_certify_sliceness():
 
 
 def test_primary_parities_follow_the_weighted_valuations():
+    """Recompute the signed totals before testing parity at inert primes.
+
+    Adding two preserves parity but changes the recorded valuation. Check
+    both levels of evidence and the requested discriminant list.
+    """
     result = algebraic_concordance_invariants(R30_TERMS, include_discriminants=True)
     comp = result.primary_components[0]
     assert comp.obstruction_primes == (5,)
@@ -776,6 +786,7 @@ def test_primary_parities_follow_the_weighted_valuations():
 
 
 def test_signature_certificate_is_bound_to_the_coordinates_and_witness():
+    """Changing the trefoil coordinates or one midpoint invalidates its witness."""
     result = algebraic_concordance_invariants(GeneralizedAlgebraicKnot.torus_knot(2, 3))
     with pytest.raises(ValueError, match="signature_function disagrees"):
         replace(result, coordinates=algebraic_cabling_coordinates([]))

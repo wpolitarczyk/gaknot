@@ -626,6 +626,11 @@ def test_character_trivial_homology_and_strict_types():
 
 
 def test_component_restriction_preserves_signed_layers_and_copy_order():
+    """Recover the middle inverse cable between two distinct trefoil restrictions.
+
+    Degree four distinguishes the two inner copies by value. Degree two
+    keeps both copies structurally present even with no coordinates.
+    """
     torus = GeneralizedAlgebraicKnot.torus_knot(2, 3)
     cable = -torus.cable(2, 5)
     knot = torus + cable + torus
