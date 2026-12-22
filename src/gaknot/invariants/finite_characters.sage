@@ -43,6 +43,7 @@ from itertools import product as cartesian_product
 from sage.all import (
     GF,
     Integer,
+    PolynomialRing,
     QQ,
     VectorSpace,
     ZZ,
@@ -53,6 +54,7 @@ from sage.all import (
     lcm,
     matrix,
     prod,
+    Zmod,
 )
 
 from gaknot.invariants.H1_branched_cover import (
@@ -997,3 +999,334 @@ class StructuralLinkingForm:
             return order == half and self.is_isotropic(generators)
 
         return test
+
+
+# ----------------------------------------------------------------------
+# Block decomposition of H_q under the deck action (plan Step 11)
+# ----------------------------------------------------------------------
+#
+# q never divides n (note, Section 2), so Z_q[C_n] is a product of
+# unramified discrete valuation rings O_u, one for each irreducible factor
+# f_u of t^n - 1 over GF(q), and H_q is the direct sum of the O_u-modules
+# H_u = epsilon_u(s) H_q (W. Politarczyk, Rigidity of linking forms of higher
+# branched covers, arXiv:2612.12781, Remark 5.4.3 and Prop. 3.3.3).
+
+def _factor_sort_key(factor):
+    return (factor.degree(), [int(c) for c in reversed(factor.list())])
+
+
+def _cyclotomic_factors(prime, degree):
+    """Return the monic irreducible factors of ``t^degree - 1`` over GF(prime), sorted."""
+    ring = PolynomialRing(GF(prime), "t")
+    t = ring.gen()
+    factored = (t ** degree - 1).factor()
+    if any(multiplicity != 1 for _, multiplicity in factored):
+        raise ValueError(f"t^{degree} - 1 is not separable modulo {prime}.")
+    return tuple(sorted((factor for factor, _ in factored), key=_factor_sort_key))
+
+
+def _reciprocal(factor):
+    """Return the monic reciprocal ``t^deg f(1/t) / f(0)`` of a factor with ``f(0) != 0``."""
+    reverse = factor.reverse()
+    return reverse / reverse.leading_coefficient()
+
+
+def _block_idempotents(prime, degree, precision):
+    """Return the factors of ``t^degree - 1`` and their lifted idempotents.
+
+    The idempotent of ``f_u`` is computed modulo ``prime`` by the Chinese
+    remainder theorem and lifted to ``Z/prime^precision`` by
+    ``epsilon -> 3 epsilon^2 - 2 epsilon^3``, which doubles the precision of
+    an idempotent. Each idempotent is returned as ``degree`` integer
+    coefficients modulo ``prime^precision``.
+
+    Raises:
+        ArithmeticError: The lifted idempotents fail to be orthogonal or to
+            sum to one (an internal consistency check).
+    """
+    factors = _cyclotomic_factors(prime, degree)
+    base = factors[0].parent()
+    t = base.gen()
+    total = t ** degree - 1
+    modulus = Integer(prime) ** precision
+    lifted_ring = PolynomialRing(Zmod(modulus), "t")
+    x = lifted_ring.gen()
+    lifted_total = x ** degree - 1
+    idempotents = []
+    for factor in factors:
+        cofactor = total // factor
+        epsilon0 = (cofactor * cofactor.inverse_mod(factor)) % total
+        epsilon = lifted_ring([Integer(c) for c in epsilon0.list()])
+        reached = 1
+        while reached < precision:
+            epsilon = (3 * epsilon ** 2 - 2 * epsilon ** 3) % lifted_total
+            reached *= 2
+        if (epsilon ** 2 - epsilon) % lifted_total != 0:
+            raise ArithmeticError("A lifted block idempotent is not idempotent.")
+        coefficients = [Integer(c) for c in epsilon.list()]
+        coefficients += [Integer(0)] * (degree - len(coefficients))
+        idempotents.append(tuple(coefficients))
+    unit = [sum(e[a] for e in idempotents) % modulus for a in range(degree)]
+    if unit != [1 % modulus] + [0] * (degree - 1):
+        raise ArithmeticError("The lifted block idempotents do not sum to one.")
+    return factors, tuple(idempotents)
+
+
+def _reduce_entries(entries, moduli, rows):
+    """Reduce row ``j`` (``rows=True``) or column ``j`` modulo ``moduli[j]``."""
+    size = len(moduli)
+    if rows:
+        return [[Integer(entries[j][k]) % moduli[j] for k in range(size)] for j in range(size)]
+    return [[Integer(entries[j][k]) % moduli[k] for k in range(size)] for j in range(size)]
+
+
+def _evaluate_on_matrix(coefficients, generator, moduli, rows):
+    """Return ``sum_a c_a G^a`` for an endomorphism ``G`` of ``⊕ Z/moduli[j]``.
+
+    With ``rows=True`` the matrix acts on columns (row ``j`` is reduced
+    modulo ``moduli[j]``); otherwise it acts on row vectors (column ``j`` is
+    reduced). Either reduction is compatible with composition.
+    """
+    size = len(moduli)
+    G = matrix(ZZ, generator)
+    result = matrix(ZZ, size, size)
+    for c in reversed(coefficients):
+        result = matrix(ZZ, _reduce_entries(result * G, moduli, rows)) + Integer(c) * identity_matrix(ZZ, size)
+        result = matrix(ZZ, _reduce_entries(result, moduli, rows))
+    return result
+
+
+def _element_numerator_matrix(space, deck):
+    """Return ``A`` with ``s(c) = A c`` for elements of ``H_q`` in numerator coordinates.
+
+    The element with numerator coordinates ``c`` has structural coordinate
+    ``c_j * d_i / q^exponents[j]`` at ``i = indices[j]``. Column ``l`` of
+    ``A`` holds the numerator coordinates of ``s`` of the ``l``-th generator.
+
+    Raises:
+        ArithmeticError: ``s`` does not preserve ``H_q`` (an internal
+            consistency check).
+    """
+    factors = [Integer(d) for d in space.homology.all_invariant_factors]
+    q = space.prime
+    moduli = [q ** e for e in space.exponents]
+    weights = [factors[i] // m for i, m in zip(space.indices, moduli)]
+    position = {i: j for j, i in enumerate(space.indices)}
+    S = deck.matrix
+    columns = []
+    for l, i_l in enumerate(space.indices):
+        image = [(weights[l] * S[i, i_l]) % factors[i] for i in range(len(factors))]
+        column = [Integer(0)] * space.rank
+        for i, y in enumerate(image):
+            if i not in position:
+                if y:
+                    raise ArithmeticError("The deck action does not preserve the q-primary part.")
+                continue
+            j = position[i]
+            if y % weights[j]:
+                raise ArithmeticError("The deck action does not preserve the q-primary part.")
+            column[j] = (y // weights[j]) % moduli[j]
+        columns.append(column)
+    return [[columns[l][j] for l in range(space.rank)] for j in range(space.rank)]
+
+
+def _span_invariants(vectors, moduli):
+    """Return the HNF generators and invariant factors of the subgroup they span in ``⊕ Z/moduli``."""
+    size = len(moduli)
+    ambient = ZZ ** size
+    relations = [ambient.gen(j) * moduli[j] for j in range(size)]
+    span = ambient.span([ambient(list(v)) for v in vectors] + relations)
+    quotient = span / ambient.span(relations)
+    generators = []
+    for row in span.basis_matrix().rows():
+        reduced = tuple(Integer(c) % m for c, m in zip(row, moduli))
+        if any(reduced) and reduced not in generators:
+            generators.append(reduced)
+    return tuple(generators), tuple(Integer(d) for d in quotient.invariants())
+
+
+def _module_type(invariants, prime, degree, exponent):
+    """Return ``(m_1, ..., m_exponent)`` with the group ``⊕_k (Z/prime^k)^(degree m_k)``.
+
+    Raises:
+        ArithmeticError: A multiplicity is not divisible by ``degree``, so the
+            group is not an ``O_u``-module of this residue degree.
+    """
+    counts = [0] * exponent
+    for d in invariants:
+        k = Integer(d).valuation(prime)
+        if Integer(d) != Integer(prime) ** k or not 1 <= k <= exponent:
+            raise ArithmeticError(f"Unexpected invariant factor {d} in a {prime}-primary block.")
+        counts[k - 1] += 1
+    if any(c % degree for c in counts):
+        raise ArithmeticError("A block is not a module over its unramified local ring.")
+    return tuple(Integer(c // degree) for c in counts)
+
+
+@dataclass(frozen=True)
+class PrimaryBlock:
+    r"""One block ``H_u = epsilon_u(s) H_q`` of the deck action on ``H_q``.
+
+    ``O_u = Z_q[t]/(f_u)`` (Hensel lift of ``f_u``) is an unramified discrete
+    valuation ring with uniformizer ``q`` and residue field
+    ``F_u = GF(q)[t]/(f_u)`` of degree ``degree`` over ``F_q``. As an
+    ``O_u``-module, ``H_u`` is ``⊕_k (O_u/q^k)^type[k-1]``.
+
+    Elements and characters use the numerator coordinates of
+    :class:`PrimaryCharacterSpace` (characters at level ``space.exponent``).
+    ``generators`` span ``H_u``; ``character_generators`` span the
+    characters supported on ``H_u`` (those vanishing on every other block).
+    Under ``chi -> chi o s^(-1)`` these characters form the block of the
+    reciprocal factor, ``dual``. Invariant forms pair ``H_u`` only with
+    ``H_dual``.
+
+    ``moduli`` are the orders ``q^exponents[j]`` of the numerator
+    coordinates. ``projector`` (``P``, acting on columns) and ``character_projector``
+    (``Q``, acting on rows) are the matrices of ``epsilon_u(s)`` on elements
+    and of ``chi -> chi o epsilon_u(s)`` on characters.
+    """
+
+    prime: Integer
+    moduli: tuple
+    label: int
+    factor: object
+    dual: int
+    degree: int
+    type: tuple
+    generators: tuple
+    character_generators: tuple
+    idempotent: tuple
+    projector: tuple
+    character_projector: tuple
+
+    @property
+    def self_dual(self):
+        """Return whether ``f_u`` is its own reciprocal (``u = -u``)."""
+        return self.dual == self.label
+
+    @property
+    def singular(self):
+        """Return whether ``t = -1`` on this block (``f_u = t + 1``, n even)."""
+        t = self.factor.parent().gen()
+        return self.factor == t + 1
+
+    @property
+    def length(self):
+        """Return the ``O_u``-length ``l_u = sum_k k type[k-1]``."""
+        return sum((k * m for k, m in enumerate(self.type, start=1)), Integer(0))
+
+    @property
+    def rank(self):
+        """Return ``dim_{F_u} H_u / q H_u``, the number of cyclic ``O_u``-summands."""
+        return sum(self.type, Integer(0))
+
+    @property
+    def elementary(self):
+        """Return whether ``q H_u = 0``."""
+        return all(m == 0 for m in self.type[1:])
+
+    @property
+    def order_exponent(self):
+        """Return ``m`` with ``|H_u| = q^m``."""
+        return self.degree * self.length
+
+    def project(self, element):
+        """Return ``epsilon_u(s) c`` for numerator coordinates ``c`` of an element."""
+        moduli = self.moduli
+        c = [Integer(x) for x in element]
+        if len(c) != len(moduli):
+            raise ValueError(f"Expected {len(moduli)} coordinates.")
+        return tuple(
+            sum((self.projector[j][k] * c[k] for k in range(len(c))), Integer(0)) % moduli[j]
+            for j in range(len(c))
+        )
+
+    def project_character(self, numerators):
+        """Return the numerators of ``chi o epsilon_u(s)`` for a character's numerators."""
+        moduli = self.moduli
+        k = [Integer(x) for x in numerators]
+        if len(k) != len(moduli):
+            raise ValueError(f"Expected {len(moduli)} numerators.")
+        return tuple(
+            sum((k[j] * self.character_projector[j][l] for j in range(len(k))), Integer(0)) % moduli[l]
+            for l in range(len(k))
+        )
+
+    def __repr__(self):
+        kind = "self-dual" if self.self_dual else f"dual to {self.dual}"
+        if self.singular:
+            kind += ", singular"
+        return (
+            f"PrimaryBlock(q={self.prime}, f_u={self.factor}, {kind}, "
+            f"F_u of degree {self.degree}, type {tuple(int(m) for m in self.type)})"
+        )
+
+
+def primary_blocks(space, deck):
+    """Return the nonzero blocks ``H_u`` of ``H_q`` under the deck action.
+
+    Blocks are ordered and labelled by the sorted irreducible factors of
+    ``t^n - 1`` over GF(q) (by degree, then coefficients); labels of
+    factors whose block is zero are skipped.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+        ValueError: ``deck`` belongs to another homology group.
+        ArithmeticError: An internal consistency check fails: the block of
+            ``t - 1`` is not zero (it is, by [Pol26, Lemma 5.2.1]), the
+            blocks do not add up to ``H_q``, a block and its dual block have
+            different types, or a character block has another type than its
+            element block.
+    """
+    if not isinstance(space, PrimaryCharacterSpace):
+        raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
+    if not isinstance(deck, DeckAction):
+        raise TypeError(f"Expected a DeckAction, got {type(deck)}.")
+    if deck.homology is not space.homology:
+        raise ValueError("The deck action belongs to a different homology group.")
+    q = space.prime
+    n = int(space.cover_degree)
+    e = int(space.exponent)
+    moduli = tuple(q ** k for k in space.exponents)
+    factors, idempotents = _block_idempotents(q, n, e)
+    element_deck = _element_numerator_matrix(space, deck)
+    # chi o s has numerators k P with P the translate by s^(-(n-1)) = s.
+    character_deck = deck.numerator_matrix(space, n - 1)
+    labels = {f: label for label, f in enumerate(factors)}
+    t = factors[0].parent().gen()
+    blocks = []
+    for label, (factor, idempotent) in enumerate(zip(factors, idempotents)):
+        P = _evaluate_on_matrix(idempotent, element_deck, moduli, rows=True)
+        Q = _evaluate_on_matrix(idempotent, character_deck, moduli, rows=False)
+        generators, invariants = _span_invariants(P.columns(), moduli)
+        character_generators, character_invariants = _span_invariants(Q.rows(), moduli)
+        if invariants != character_invariants:
+            raise ArithmeticError("A character block and its element block have different types.")
+        if not generators:
+            continue
+        if factor == t - 1:
+            raise ArithmeticError("The block of t - 1 is not zero.")
+        block = PrimaryBlock(
+            prime=q,
+            moduli=moduli,
+            label=label,
+            factor=factor,
+            dual=labels[_reciprocal(factor)],
+            degree=int(factor.degree()),
+            type=_module_type(invariants, q, int(factor.degree()), e),
+            generators=generators,
+            character_generators=character_generators,
+            idempotent=idempotent,
+            projector=tuple(tuple(int(x) for x in row) for row in P.rows()),
+            character_projector=tuple(tuple(int(x) for x in row) for row in Q.rows()),
+        )
+        blocks.append(block)
+    if sum(block.order_exponent for block in blocks) != space.order_exponent:
+        raise ArithmeticError("The blocks do not add up to H_q.")
+    by_label = {block.label: block for block in blocks}
+    for block in blocks:
+        partner = by_label.get(block.dual)
+        if partner is None or partner.type != block.type:
+            raise ArithmeticError("A block and its dual block have different types.")
+    return tuple(blocks)
+
