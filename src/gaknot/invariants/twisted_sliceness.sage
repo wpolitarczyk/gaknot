@@ -43,6 +43,7 @@ from sage.all import (
     Integer,
     QQ,
     VectorSpace,
+    ZZ,
     divisors,
     gcd,
     inverse_mod,
@@ -63,6 +64,9 @@ from gaknot.invariants.finite_characters import (
     canonical_generator,
     deck_action,
     deck_orbit,
+    PrimaryBlock,
+    _module_type,
+    _span_invariants,
     homology_order,
     invariant_metabolizer_exists,
     odd_self_dual_blocks,
@@ -809,7 +813,7 @@ def _apply_rows(x, rows, moduli):
 
 
 def _search_subgroup(moduli, target_order, passing, candidates, deck_rows=None,
-                     accept=None, limit=10**5):
+                     accept=None, limit=10**5, admissible=None):
     r"""Find a subgroup of ``⊕ Z/m_j`` of order exactly ``target_order`` whose elements pass.
 
     Args:
@@ -824,6 +828,9 @@ def _search_subgroup(moduli, target_order, passing, candidates, deck_rows=None,
         accept: Optional predicate on a complete subgroup (a frozenset of
             elements); a subgroup it rejects is not a witness.
         limit: The maximal number of search nodes.
+        admissible: Optional predicate on intermediate subgroups. It must
+            hold for every subgroup of an acceptable witness; a subgroup it
+            rejects is pruned before its new elements are tested.
 
     Returns:
         ``(witness, generators, nodes)``: the witness as a frozenset of
@@ -884,6 +891,8 @@ def _search_subgroup(moduli, target_order, passing, candidates, deck_rows=None,
             if best_start.get(larger, len(candidates) + 1) <= index + 1:
                 continue
             best_start[larger] = index + 1
+            if admissible is not None and not admissible(larger):
+                continue
             if not all(passing(x) for x in sorted(larger - group)):
                 continue
             found = explore(larger, index + 1, path + (candidate,))
@@ -930,6 +939,7 @@ class SubgroupSearchResult:
     candidates_exist: bool = True
     uses_linking_form: bool = False
     metabolizer: object = None
+    uses_rigidity: bool = False
 
     @property
     def obstructed(self):
@@ -941,7 +951,23 @@ class SubgroupSearchResult:
         """Return a short explanation of the outcome."""
         kind = "invariant " if self.invariant else ""
         if not self.complete:
-            return "subgroup search limit reached"
+            return "block search limit reached" if self.uses_rigidity else "subgroup search limit reached"
+        if self.uses_rigidity:
+            order = f"{self.prime}^{self.half_rank}"
+            if self.witness is not None:
+                return (
+                    f"an invariant subgroup of order {order} that can annihilate a "
+                    "metabolizer has every character passing"
+                )
+            if not self.candidates_exist:
+                return (
+                    f"no invariant subgroup of order {order} can annihilate a "
+                    "metabolizer, so H_1 has no invariant metabolizer"
+                )
+            return (
+                f"no invariant subgroup of order {order} that can annihilate a "
+                "metabolizer has every character passing"
+            )
         if self.uses_linking_form:
             if self.witness is not None:
                 return (
@@ -1083,6 +1109,206 @@ def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None,
 
 
 # ----------------------------------------------------------------------
+# Step 13: search over sums of block submodules with the rigidity filter
+# ----------------------------------------------------------------------
+#
+# An invariant subgroup Xi of characters is the direct sum of its parts
+# Xi_u = Xi ∩ C_u, where C_u holds the characters supported on the block
+# H_u (plan Step 11). Its annihilator L = Ann(Xi) has parts
+# L_u = Ann(Xi_u) in H_u, with H_u/L_u dual to Xi_u and L_u dual to
+# C_u/Xi_u. If L is a metabolizer, H/L is the contragredient dual of L,
+# whose u-part is dual to L_(-u); so type(Xi_u) = type(C_(-u)/Xi_(-u)) for
+# every block u. This holds for every invariant nonsingular form, so it is
+# a sound filter. On elementary blocks in odd degree it is also the best
+# possible: it says xi_u + xi_(-u) = d_u, and by the rigidity of
+# equivariant linking forms (Politarczyk, arXiv:2612.12781, Thm. 5.2.6)
+# and Witt's theorem every subspace with these dimensions annihilates a
+# metabolizer of the true form for a suitable identification.
+
+def _block_elements(block):
+    """Return every character supported on a block, as numerator tuples."""
+    moduli = tuple(int(m) for m in block.moduli)
+    zero = tuple(0 for _ in moduli)
+    elements = {zero}
+    for g in block.character_generators:
+        g = tuple(int(x) for x in g)
+        multiples = []
+        x = g
+        while x != zero:
+            multiples.append(x)
+            x = _add(x, g, moduli)
+        elements |= {_add(e, m, moduli) for e in elements for m in multiples}
+    return elements
+
+
+def _block_candidates(blocks, moduli):
+    """Return the canonical generators of the cyclic subgroups inside single blocks."""
+    found = set()
+    for block in blocks:
+        for x in _block_elements(block):
+            if any(x):
+                found.add(_canonical_numerators(x, moduli))
+    return sorted(found, key=lambda x: (_element_order(x, moduli), x))
+
+
+def _quotient_invariants(big, small, moduli):
+    """Return the invariant factors of ``<big>/<small>`` inside ``⊕ Z/moduli``."""
+    size = len(moduli)
+    ambient = ZZ ** size
+    relations = [ambient.gen(j) * int(moduli[j]) for j in range(size)]
+    outer = ambient.span([ambient(list(v)) for v in big] + relations)
+    inner = ambient.span([ambient(list(v)) for v in small] + relations)
+    return tuple(Integer(d) for d in (outer / inner).invariants())
+
+
+class _RigidityFilter:
+    """The blockwise type condition on a candidate group of characters."""
+
+    def __init__(self, space, blocks):
+        self._space = space
+        self._blocks = tuple(blocks)
+        self._moduli = tuple(int(m) for m in self._blocks[0].moduli) if blocks else ()
+        self._by_label = {b.label: b for b in self._blocks}
+        self._exponent = int(space.exponent)
+
+    def _parts(self, group):
+        return {b.label: {b.project_character(x) for x in group} for b in self._blocks}
+
+    def admissible(self, group):
+        """Length bound l(Xi_u) + l(Xi_(-u)) <= l_u, which every subgroup of a witness meets."""
+        q = int(self._space.prime)
+        parts = self._parts(group)
+        lengths = {}
+        for b in self._blocks:
+            size = len(parts[b.label])
+            lengths[b.label] = Integer(size).exact_log(q) // b.degree
+        return all(lengths[b.label] + lengths[b.dual] <= b.length for b in self._blocks)
+
+    def accept(self, group):
+        """Return whether ``type(Xi_u) = type(C_(-u)/Xi_(-u))`` for every block."""
+        q = self._space.prime
+        parts = self._parts(group)
+        for b in self._blocks:
+            dual = self._by_label[b.dual]
+            _, own = _span_invariants(parts[b.label], self._moduli)
+            quotient = _quotient_invariants(
+                dual.character_generators, parts[dual.label], self._moduli
+            )
+            if _module_type(own, q, b.degree, self._exponent) != _module_type(
+                quotient, q, dual.degree, self._exponent
+            ):
+                return False
+        return True
+
+
+def _block_search(space, blocks, deck_rows, passes, limit):
+    """Run the rigid block search; return ``(group, generators, nodes, candidates)``."""
+    moduli = tuple(int(space.prime ** e) for e in space.exponents)
+    candidates = _block_candidates(blocks, moduli)
+    rigidity = _RigidityFilter(space, blocks)
+    target = int(space.prime ** space.half_rank)
+    group, generators, nodes = _search_subgroup(
+        moduli, target, passes, candidates, deck_rows, rigidity.accept, limit,
+        admissible=rigidity.admissible,
+    )
+    return group, generators, nodes, candidates
+
+
+def _validated_blocks(table, blocks):
+    blocks = tuple(blocks)
+    if not all(isinstance(b, PrimaryBlock) for b in blocks):
+        raise TypeError("Expected PrimaryBlock objects.")
+    space = table.space
+    moduli = tuple(space.prime ** e for e in space.exponents)
+    if not blocks or any(b.prime != space.prime or tuple(b.moduli) != moduli for b in blocks):
+        raise ValueError("The blocks do not belong to the table's primary part.")
+    if sum(b.order_exponent for b in blocks) != space.order_exponent:
+        raise ValueError("The blocks do not add up to the table's primary part.")
+    return blocks
+
+
+def search_passing_block_subgroup(table, blocks, *, limit=10**5):
+    r"""Decide one prime by searching sums of block submodules (plan Step 13).
+
+    Candidates are deck-invariant subgroups ``Xi`` of order ``q^kappa``,
+    built from cyclic subgroups inside single blocks of the deck action, that
+    satisfy ``type(Xi_u) = type(C_(-u)/Xi_(-u))`` for every block ``u``: the
+    condition for ``Ann(Xi)`` to be a metabolizer of some invariant linking
+    form. Every nonzero character of a candidate is tested, including
+    characters that mix blocks. An obstruction is unconditional.
+
+    This search is at least as strong as :func:`search_passing_subgroup`
+    with invariance, and hence as :func:`search_passing_subspace`.
+
+    Args:
+        table: A VerdictTable with a deck action.
+        blocks: The :func:`primary_blocks` of ``table``'s primary part.
+        limit: The node budget; beyond it the result is incomplete.
+
+    Returns:
+        A :class:`SubgroupSearchResult` with ``uses_rigidity`` set. Its
+        ``total_subgroups`` counts the candidate cyclic subgroups inside
+        single blocks; the verdicts asked for may also concern cyclic
+        subgroups that mix blocks.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+        ValueError: The limit is invalid, the table has no deck action, the
+            blocks do not match the table, or ``|H_q|`` is not a square.
+    """
+    if not isinstance(table, VerdictTable):
+        raise TypeError(f"Expected a VerdictTable, got {type(table)}.")
+    if isinstance(limit, bool) or not isinstance(limit, (int, Integer)) or limit < 1:
+        raise ValueError(f"limit must be a positive integer, got {limit!r}.")
+    if table.deck is None:
+        raise ValueError("The block search needs a VerdictTable with a deck action.")
+    blocks = _validated_blocks(table, blocks)
+    space = table.space
+    kappa = space.half_rank
+    level = space.exponent
+    moduli = tuple(int(space.prime ** e) for e in space.exponents)
+    verdicts = {}
+
+    def passes(x):
+        key = _canonical_numerators(x, moduli)
+        known = verdicts.get(key)
+        if known is None:
+            character = space.character([Integer(k) for k in key], level=level)
+            known = verdicts[key] = table.passes(character)
+        return known
+
+    deck_rows = table.deck.numerator_matrix(space)
+    try:
+        some, _, _, candidates = _block_search(space, blocks, deck_rows, lambda x: True, limit)
+        exists = some is not None
+    except _SearchLimitReached:
+        candidates = _block_candidates(blocks, moduli)
+        exists = True
+    if exists:
+        try:
+            group, generators, nodes, _ = _block_search(space, blocks, deck_rows, passes, limit)
+            complete = True
+        except _SearchLimitReached:
+            group, generators, nodes, complete = None, (), int(limit), False
+    else:
+        group, generators, nodes, complete = None, (), 0, True
+    return SubgroupSearchResult(
+        prime=space.prime,
+        half_rank=kappa,
+        exponent=level,
+        invariant=True,
+        witness=None if group is None else tuple(generators),
+        nodes=nodes,
+        complete=complete,
+        passing_subgroups=tuple(sorted(k for k, ok in verdicts.items() if ok)),
+        failing_subgroups=tuple(sorted(k for k, ok in verdicts.items() if not ok)),
+        total_subgroups=len(candidates),
+        candidates_exist=exists,
+        uses_rigidity=True,
+    )
+
+
+# ----------------------------------------------------------------------
 # Step 9: driver, result records and verification
 # ----------------------------------------------------------------------
 
@@ -1157,6 +1383,13 @@ class PrimeObstructionRecord:
     not, and None when undecided (a singular block in even degree) or when
     invariance is not required.
 
+    With ``rigid``, a prime the subspace search leaves open is searched over
+    sums of block submodules whose annihilator can be a metabolizer (Step
+    13); ``block_search`` holds that SubgroupSearchResult and
+    ``block_certificates`` the certificates of its failing cyclic subgroups
+    when it obstructs. It subsumes the exact search of Step 7, which is then
+    skipped.
+
     With ``exact_subgroups``, a prime of exponent above ``q`` whose subspace
     search found a witness is also searched for an invariant subgroup of
     characters of order exactly ``q^kappa`` (Step 7); ``subgroup_search``
@@ -1187,6 +1420,8 @@ class PrimeObstructionRecord:
     subgroup_certificates: tuple = ()
     odd_blocks: tuple = ()
     metabolizer_exists: object = None
+    block_search: object = None
+    block_certificates: tuple = ()
 
     @property
     def tested_lines(self):
@@ -1310,6 +1545,8 @@ class TwistedSlicenessResult:
                 continue
             if record.search_complete and record.witness is None:
                 deck = self._verify_subspace_record(record, space, homology, deck)
+            elif record.block_search is not None and record.block_search.obstructed:
+                deck = self._verify_block_record(record, space, homology, deck)
             elif record.subgroup_search is not None and record.subgroup_search.obstructed:
                 deck = self._verify_subgroup_record(record, space, homology, deck)
             else:
@@ -1347,6 +1584,36 @@ class TwistedSlicenessResult:
             )
         if witness is not None:
             raise ValueError(f"A passing subspace exists for {record.prime}.")
+        return deck
+
+    def _verify_block_record(self, record, space, homology, deck):
+        search = record.block_search
+        level = space.exponent
+        moduli = tuple(int(space.prime ** e) for e in space.exponents)
+        failing = set()
+        for key, certificate in record.block_certificates:
+            character = space.character([Integer(k) for k in key], level=level)
+            order = twisted_alexander_h1_order(self.knot, character, zero_surgery=True)
+            if order != certificate.order:
+                raise ValueError(f"The stored order of the subgroup {key} is wrong.")
+            certificate.verify()
+            if certificate.is_square:
+                raise ValueError(f"The subgroup {key} passes the square test.")
+            failing.add(_canonical_numerators(tuple(int(k) for k in key), moduli))
+        deck = deck if deck is not None else deck_action(homology)
+        blocks = primary_blocks(space, deck)
+        limit = max(search.nodes, DEFAULT_SEARCH_LIMIT)
+        try:
+            group, _, _, _ = _block_search(
+                space, blocks, deck.numerator_matrix(space),
+                lambda x: _canonical_numerators(x, moduli) not in failing, limit,
+            )
+        except _SearchLimitReached:
+            raise ValueError(
+                f"The block search of {record.prime} does not finish within {limit} nodes."
+            )
+        if group is not None:
+            raise ValueError(f"A passing block subgroup exists for {record.prime}.")
         return deck
 
     def _verify_subgroup_record(self, record, space, homology, deck):
@@ -1430,7 +1697,8 @@ def _format_line(line):
     return "(" + ", ".join(str(x) for x in line) + ")"
 
 
-def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linking_form=None):
+def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linking_form=None,
+                  rigid=True):
     q = space.prime
     log.write(
         f"prime {q}: rank {space.rank}, |H_q| = {q}^{space.order_exponent}, "
@@ -1452,6 +1720,7 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linkin
             nodes=0, evaluations=0, search_complete=True, obstructed=True, reason=reason,
         )
     metabolizer_exists = None
+    blocks = None
     if invariant:
         blocks = primary_blocks(space, deck)
         for block in blocks:
@@ -1514,8 +1783,30 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linkin
         f"{result.reason}"
     )
     obstructed, reason = result.obstructed, result.reason
+    block_search, block_certificates = None, ()
+    if invariant and rigid and blocks is not None and not obstructed and _subspace_witness_is_rigid(
+        space, blocks, result.witness
+    ):
+        log.write("  block search skipped: the subspace witness already satisfies the rigidity filter")
+    elif invariant and rigid and blocks is not None and not obstructed:
+        level = space.exponent
+        block_search = search_passing_block_subgroup(table, blocks, limit=limit)
+        if block_search.obstructed:
+            block_certificates = tuple(
+                (key, cache.full_certificate(space.character([Integer(k) for k in key], level=level)))
+                for key in block_search.failing_subgroups
+            )
+        obstructed, reason = block_search.obstructed, block_search.reason
+        log.write(
+            f"  block search: evaluated "
+            f"{len(block_search.passing_subgroups) + len(block_search.failing_subgroups)} "
+            f"cyclic subgroups, from {block_search.total_subgroups} candidates inside blocks, "
+            f"{block_search.nodes} search nodes: "
+            f"{'obstructed' if obstructed else 'not obstructed'}, {reason}"
+        )
     subgroup_search, subgroup_certificates = None, ()
-    if ((exact and space.exponent > 1) or linking_form is not None) and not result.obstructed:
+    exact_needed = exact and space.exponent > 1 and block_search is None
+    if (exact_needed or linking_form is not None) and not obstructed:
         level = space.exponent
         subgroup_search = search_passing_subgroup(
             table, invariant=invariant, limit=limit, linking_form=linking_form
@@ -1553,7 +1844,32 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linkin
         subgroup_search=subgroup_search,
         subgroup_certificates=subgroup_certificates,
         metabolizer_exists=metabolizer_exists,
+        block_search=block_search,
+        block_certificates=block_certificates,
     )
+
+
+def _subspace_witness_is_rigid(space, blocks, witness):
+    """Return whether an elementary H_q's subspace witness is a block-search witness.
+
+    For exponent one every character has order q, so a passing invariant
+    subspace of dimension kappa that satisfies the rigidity filter is a
+    witness of the block search too, which can then be skipped.
+    """
+    if witness is None or space.exponent != 1 or len(witness) != space.half_rank:
+        return False
+    moduli = tuple(int(space.prime) for _ in range(space.rank))
+    zero = tuple(0 for _ in moduli)
+    group = {zero}
+    for vector_ in witness:
+        g = tuple(int(x) for x in vector_)
+        multiples = []
+        x = g
+        while x != zero:
+            multiples.append(x)
+            x = _add(x, g, moduli)
+        group |= {_add(e, m, moduli) for e in group for m in multiples}
+    return _RigidityFilter(space, blocks).accept(frozenset(group))
 
 
 def _block_factor(blocks, label):
@@ -1568,6 +1884,7 @@ def twisted_sliceness_obstruction(
     require_invariance=True,
     exact_subgroups=False,
     linking_form=None,
+    rigid=True,
     search_limit=DEFAULT_SEARCH_LIMIT,
     log_path=None,
     log_mode="w",
@@ -1603,6 +1920,11 @@ def twisted_sliceness_obstruction(
             (Step 8). An obstruction found this way holds only if the form
             is correct; a survivor is a genuine invariant metabolizer, and
             the verdict stays inconclusive.
+        rigid: With ``require_invariance``, search every prime the subspace
+            search leaves open over sums of block submodules whose
+            annihilator can be a metabolizer of some invariant linking form,
+            testing characters of every order (Step 13). Its obstructions
+            are unconditional, and it subsumes ``exact_subgroups``.
         search_limit: Node budget of each subspace search. A prime whose
             search runs out is recorded as incomplete, never as obstructed.
         log_path: Optional destination of a deterministic UTF-8 log.
@@ -1622,6 +1944,8 @@ def twisted_sliceness_obstruction(
     degree = _validated_prime_power(cover_degree)
     if not isinstance(require_invariance, bool):
         raise TypeError("require_invariance must be a bool.")
+    if not isinstance(rigid, bool):
+        raise TypeError("rigid must be a bool.")
     if not isinstance(exact_subgroups, bool):
         raise TypeError("exact_subgroups must be a bool.")
     if linking_form is not None and not isinstance(linking_form, StructuralLinkingForm):
@@ -1647,6 +1971,8 @@ def twisted_sliceness_obstruction(
         log.write(f"twisted sliceness test {CRITERION_VERSION}")
         log.write(f"knot {knot}, cover degree {degree}, |H_1| = {order} = {order.factor()}")
         log.write(f"deck-invariant subspaces required: {require_invariance}")
+        if rigid and require_invariance:
+            log.write("block search with the rigidity filter: True")
         if exact_subgroups:
             log.write("exact subgroup search for higher exponents: True")
         if linking_form is not None:
@@ -1654,7 +1980,7 @@ def twisted_sliceness_obstruction(
         records = tuple(
             _decide_prime(
                 spaces[q], cache, deck, require_invariance, search_limit, log,
-                exact_subgroups, linking_form,
+                exact_subgroups, linking_form, rigid,
             )
             for q in selected
         )

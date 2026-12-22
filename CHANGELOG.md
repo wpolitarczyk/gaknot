@@ -58,6 +58,18 @@ possible invariant for every generalized algebraic knot.
   Records report whether an invariant metabolizer exists
   (`invariant_metabolizer_exists`, after W. Politarczyk, arXiv:2612.12781,
   Cor. 1.1.2); the singular block of an even degree is left undecided.
+- By default (`rigid=True`), search every prime that the subspace search
+  leaves open over sums of deck-invariant submodules of the blocks, testing
+  characters of every order (`search_passing_block_subgroup`). A candidate
+  must satisfy `type(Xi_u) = type(C_(-u) / Xi_(-u))` on every block, which
+  holds for the annihilator of a metabolizer of any invariant linking form, so
+  the obstructions stay unconditional. On elementary blocks this says
+  `xi_u + xi_(-u) = d_u` for each dual pair, and in odd degree the rigidity of
+  equivariant linking forms (W. Politarczyk, arXiv:2612.12781, Thm. 5.2.6)
+  makes it the best filter possible without the form itself. The block search
+  replaces the `exact_subgroups` search, so the cable sum above is now
+  obstructed by default. It is skipped when the subspace witness already
+  satisfies the filter; pass `rigid=False` for the earlier behaviour.
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
   control, in notebook 09.
 
