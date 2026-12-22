@@ -50,6 +50,14 @@ possible invariant for every generalized algebraic knot.
   `O_u`, its dual block, and projectors on elements and characters. The
   block lengths agree with `v_u(Delta(theta_u))` from the Alexander
   polynomial (W. Politarczyk, arXiv:2612.12781, (5.4.12)).
+- Obstruct a prime before any twisted computation when a self-dual block of
+  the deck action has odd length, since an invariant metabolizer `L` gives
+  `H/L` isomorphic to the dual of `L` (`odd_self_dual_blocks`). This is
+  stronger than the earlier check for invariant subgroups of the right
+  order: for example `T(2,9) # T(3,4)` is now obstructed in degree three.
+  Records report whether an invariant metabolizer exists
+  (`invariant_metabolizer_exists`, after W. Politarczyk, arXiv:2612.12781,
+  Cor. 1.1.2); the singular block of an even degree is left undecided.
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
   control, in notebook 09.
 

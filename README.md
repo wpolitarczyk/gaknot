@@ -797,7 +797,8 @@ print(twisted_sliceness_obstruction(T25 + (-T25), 2).verdict)  # inconclusive
 ```
 
 Each prime $q$ of $|H_1|$ is decided separately. It is obstructed when
-$|H_q|$ is not a square, or when no deck-invariant subspace of order-$q$
+$|H_q|$ is not a square, when a self-dual block of the deck action on $H_q$
+has odd length (then no invariant metabolizer exists), or when no deck-invariant subspace of order-$q$
 characters of dimension between $\lceil \kappa/e \rceil$ and $\kappa$ has
 every line passing the square test, where $|H_q| = q^{2\kappa}$ and $q^e$ is
 the exponent of $H_q$. With `exact_subgroups=True`, primes of higher exponent

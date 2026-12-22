@@ -1330,3 +1330,58 @@ def primary_blocks(space, deck):
             raise ArithmeticError("A block and its dual block have different types.")
     return tuple(blocks)
 
+
+
+# ----------------------------------------------------------------------
+# Existence of an invariant metabolizer (plan Step 12)
+# ----------------------------------------------------------------------
+
+def odd_self_dual_blocks(blocks):
+    r"""Return the self-dual blocks of odd ``O_u``-length.
+
+    If ``L`` is a deck-invariant metabolizer of an invariant linking form,
+    then ``H/L`` is isomorphic to the contragredient dual of ``L``, so the
+    multiplicity of a self-dual simple factor in ``H`` is twice its
+    multiplicity in ``L``. Each such block therefore obstructs an invariant
+    metabolizer, in every degree and for every invariant form.
+
+    Raises:
+        TypeError: An entry is not a PrimaryBlock.
+    """
+    blocks = tuple(blocks)
+    if not all(isinstance(b, PrimaryBlock) for b in blocks):
+        raise TypeError("Expected PrimaryBlock objects.")
+    return tuple(b for b in blocks if b.self_dual and b.length % 2)
+
+
+def invariant_metabolizer_exists(blocks, *, singular_metabolic=None):
+    r"""Decide whether the linking form on ``H_q`` has a deck-invariant metabolizer.
+
+    By W. Politarczyk, *Rigidity of linking forms of higher branched
+    covers* (arXiv:2612.12781, Cor. 1.1.2 and Prop. 5.4.13), the form on the
+    regular blocks is metabolic exactly when every self-dual block has even
+    length; pairs of dual blocks are hyperbolic. The singular block
+    (``t = -1``, cover degree even) carries a multiple of the double-cover
+    form, which is metabolic exactly when that form's ``q``-part is.
+
+    Args:
+        blocks: The PrimaryBlock objects of one primary part.
+        singular_metabolic: Whether the singular block's form is metabolic,
+            if known.
+
+    Returns:
+        False if some self-dual block has odd length; otherwise True, unless
+        a singular block is present and ``singular_metabolic`` is None, in
+        which case None (undecided) or the given value.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+    """
+    if singular_metabolic is not None and not isinstance(singular_metabolic, bool):
+        raise TypeError("singular_metabolic must be a bool or None.")
+    blocks = tuple(blocks)
+    if odd_self_dual_blocks(blocks):
+        return False
+    if any(b.singular for b in blocks):
+        return singular_metabolic
+    return True

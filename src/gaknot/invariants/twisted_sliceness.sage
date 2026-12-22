@@ -64,6 +64,9 @@ from gaknot.invariants.finite_characters import (
     deck_action,
     deck_orbit,
     homology_order,
+    invariant_metabolizer_exists,
+    odd_self_dual_blocks,
+    primary_blocks,
     primary_character_spaces,
     subgroup_key,
 )
@@ -1145,6 +1148,15 @@ class PrimeObstructionRecord:
 
     Fields that do not apply to a nonsquare record are None or empty.
 
+    With deck invariance required, the primary part is first split into the
+    blocks of the deck action (plan Steps 11--12). ``odd_blocks`` lists
+    ``(f_u, length)`` for the self-dual blocks of odd length; any such block
+    rules out an invariant metabolizer, and the record is obstructed without
+    a search. ``metabolizer_exists`` is True when an invariant metabolizer
+    exists (Politarczyk, arXiv:2612.12781, Cor. 1.1.2), False when it does
+    not, and None when undecided (a singular block in even degree) or when
+    invariance is not required.
+
     With ``exact_subgroups``, a prime of exponent above ``q`` whose subspace
     search found a witness is also searched for an invariant subgroup of
     characters of order exactly ``q^kappa`` (Step 7); ``subgroup_search``
@@ -1173,6 +1185,8 @@ class PrimeObstructionRecord:
     reason: str
     subgroup_search: object = None
     subgroup_certificates: tuple = ()
+    odd_blocks: tuple = ()
+    metabolizer_exists: object = None
 
     @property
     def tested_lines(self):
@@ -1282,6 +1296,17 @@ class TwistedSlicenessResult:
             if record.nonsquare_order:
                 if space.has_square_order:
                     raise ValueError(f"|H_{record.prime}| is a square after all.")
+                continue
+            if record.odd_blocks:
+                deck = deck if deck is not None else deck_action(homology)
+                odd = {
+                    (str(b.factor), int(b.length))
+                    for b in odd_self_dual_blocks(primary_blocks(space, deck))
+                }
+                if not set(record.odd_blocks) <= odd:
+                    raise ValueError(
+                        f"The blocks of {record.prime} recorded as self-dual of odd length are not."
+                    )
                 continue
             if record.search_complete and record.witness is None:
                 deck = self._verify_subspace_record(record, space, homology, deck)
@@ -1426,6 +1451,40 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linkin
             passing_lines=(), failing_lines=(), total_lines=0, certificates=(), witness=None,
             nodes=0, evaluations=0, search_complete=True, obstructed=True, reason=reason,
         )
+    metabolizer_exists = None
+    if invariant:
+        blocks = primary_blocks(space, deck)
+        for block in blocks:
+            partner = "self-dual" if block.self_dual else f"dual to {_block_factor(blocks, block.dual)}"
+            kind = ", singular" if block.singular else ""
+            log.write(
+                f"  block {block.factor}: {partner}{kind}, residue degree {block.degree}, "
+                f"type {tuple(int(m) for m in block.type)}, length {block.length}"
+            )
+        odd = odd_self_dual_blocks(blocks)
+        metabolizer_exists = invariant_metabolizer_exists(blocks)
+        if odd:
+            first = odd[0]
+            reason = (
+                f"the self-dual block of {first.factor} has odd length {first.length}, "
+                "so H_1 has no invariant metabolizer"
+            )
+            log.write(f"  obstructed: {reason}")
+            return PrimeObstructionRecord(
+                **common, nonsquare_order=False, half_rank=space.half_rank,
+                target_dimension=None, passing_lines=(), failing_lines=(), total_lines=0,
+                certificates=(), witness=None, nodes=0, evaluations=0, search_complete=True,
+                obstructed=True, reason=reason,
+                odd_blocks=tuple((str(b.factor), int(b.length)) for b in odd),
+                metabolizer_exists=False,
+            )
+        if metabolizer_exists:
+            log.write("  an invariant metabolizer exists (all self-dual blocks have even length)")
+        else:
+            log.write(
+                "  self-dual blocks have even length; whether the singular block is "
+                "metabolic is not decided here"
+            )
     table = VerdictTable(space, cache, deck)
     result = search_passing_subspace(table, invariant=invariant, limit=limit)
     for line in sorted(result.passing_lines + result.failing_lines):
@@ -1493,7 +1552,12 @@ def _decide_prime(space, cache, deck, invariant, limit, log, exact=False, linkin
         reason=reason,
         subgroup_search=subgroup_search,
         subgroup_certificates=subgroup_certificates,
+        metabolizer_exists=metabolizer_exists,
     )
+
+
+def _block_factor(blocks, label):
+    return next(str(b.factor) for b in blocks if b.label == label)
 
 
 def twisted_sliceness_obstruction(
