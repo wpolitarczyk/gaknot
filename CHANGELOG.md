@@ -10,8 +10,12 @@ possible invariant for every generalized algebraic knot.
 ### Documentation
 
 - Build an HTML API reference with Sphinx (`make docs`), with one page per
-  module grouped by topic and links from each object to its `.sage` source.
-  Sage's names, which the preparser imports into every module, are left out.
+  topic. Each module on a page gets a table of its public classes and
+  functions, computed from the module, and each object links to its `.sage`
+  source. Sage's names, which the preparser imports into every module, are
+  left out.
+- Add an overview docstring to the package, grouping the exported names by
+  topic, and docstrings to its subpackages.
 - Run the `sage:` examples in docstrings with `make doctest`.
 
 ### Twisted Alexander sliceness obstructions

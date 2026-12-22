@@ -1,3 +1,64 @@
+r"""Invariants of generalized algebraic knots.
+
+``gaknot`` computes invariants of GA-knots: signed connected sums of iterated
+positive torus knots. Build a knot with
+:class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`; most invariants are
+available as its methods or as functions of the knot.
+
+The names used most often are exported from this package. By topic:
+
+Knots
+    :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
+
+Branched covers and characters
+    :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`,
+    :class:`~gaknot.invariants.character.Character`,
+    :func:`~gaknot.invariants.character_transport.induced_companion_characters`,
+    and the finite character spaces of
+    :mod:`gaknot.invariants.finite_characters`.
+
+Levine--Tristram signatures
+    :class:`~gaknot.invariants.signature.SignatureFunction` and
+    :meth:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot.signature`.
+
+Twisted Alexander polynomials
+    :func:`~gaknot.invariants.twisted_alexander.twisted_alexander_polynomial`,
+    :func:`~gaknot.invariants.twisted_alexander.zero_surgery_twisted_alexander`
+    and :func:`~gaknot.invariants.twisted_alexander.twisted_alexander_h1_order`.
+
+Metabelian twisted signatures
+    :func:`~gaknot.invariants.iterated_torus_twisted_signature.iterated_torus_metabelian_signature_jumps`
+    and :mod:`gaknot.invariants.metabelian_satellite`.
+
+Casson--Gordon invariants and genus bounds
+    :func:`~gaknot.invariants.casson_gordon.casson_gordon_invariant` and
+    :func:`~gaknot.invariants.genus_bounds.gilmer_genus_obstruction`.
+
+Algebraic concordance
+    :func:`~gaknot.invariants.algebraic_concordance.algebraic_concordance_invariants`,
+    :meth:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot.is_algebraically_slice`
+    and :mod:`gaknot.invariants.cyclotomic_discriminant`.
+
+Twisted Alexander sliceness obstructions
+    :func:`~gaknot.invariants.twisted_sliceness.twisted_sliceness_obstruction`.
+
+Every module also has public functions that are not exported here; the API
+reference documents all of them.
+
+Examples:
+    The trefoil, its double branched cover, and its sliceness::
+
+        sage: from gaknot import GeneralizedAlgebraicKnot, BranchedCoverHomology
+        sage: from gaknot import twisted_sliceness_obstruction
+        sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+        sage: K
+        GeneralizedAlgebraicKnot([(1, [(2, 3)])])
+        sage: BranchedCoverHomology(K, 2)
+        BranchedCoverHomology(knot='T(2,3)', N=2)
+        sage: twisted_sliceness_obstruction(K, 2).verdict
+        'obstructed'
+"""
+
 from .core.gaknot import GeneralizedAlgebraicKnot
 from .invariants.H1_branched_cover import BranchedCoverHomology
 from .invariants.character import Character, character_from_flat_values

@@ -184,5 +184,65 @@ def linkcode_resolve(domain, info):
     return f"{GITHUB}/blob/{_revision()}/{relative}#L{start}-L{end}"
 
 
+# -- Module summaries ----------------------------------------------------------
+#
+# ``.. gaknot-module:: gaknot.invariants.signature`` documents one module on
+# a topic page: its docstring, a table of its public classes and functions
+# with their one-line summaries, then the full entries in source order. The
+# table is computed from the module, so it never falls out of date.
+
+from docutils.parsers.rst import directives
+from sphinx.util.docutils import SphinxDirective
+
+
+def _public_definitions(module):
+    """Return the public classes and functions defined in ``module``."""
+    found = []
+    for name, obj in vars(module).items():
+        if name.startswith("_") or _is_foreign(obj):
+            continue
+        if getattr(obj, "__module__", None) != module.__name__:
+            continue
+        if not (inspect.isclass(obj) or inspect.isfunction(obj)):
+            continue
+        try:
+            line = inspect.getsourcelines(obj)[1]
+        except (OSError, TypeError):
+            line = 0
+        found.append((line, name, obj))
+    return [(name, obj) for _, name, obj in sorted(found)]
+
+
+class GaknotModuleDirective(SphinxDirective):
+    """Document a module with a summary table and its public definitions."""
+
+    required_arguments = 1
+    option_spec = {"no-summary": directives.flag}
+
+    def run(self):
+        import importlib
+
+        name = self.arguments[0]
+        module = importlib.import_module(name)
+        definitions = _public_definitions(module)
+        lines = [f".. automodule:: {name}", "   :no-members:", ""]
+        classes = [n for n, obj in definitions if inspect.isclass(obj)]
+        functions = [n for n, obj in definitions if inspect.isfunction(obj)]
+        if "no-summary" not in self.options:
+            for title, names in (("Classes", classes), ("Functions", functions)):
+                if not names:
+                    continue
+                lines += [f".. rubric:: {title}", "", ".. autosummary::",
+                          "   :nosignatures:", ""]
+                # automodule above makes this module current.
+                lines += [f"   ~{member}" for member in names]
+                lines.append("")
+        for member, obj in definitions:
+            kind = "autoclass" if inspect.isclass(obj) else "autofunction"
+            lines += [f".. {kind}:: {name}.{member}", ""]
+        return self.parse_text_to_nodes("\n".join(lines))
+
+
 def setup(app):
     app.add_autodocumenter(GaknotModuleDocumenter, override=True)
+    app.add_directive("gaknot-module", GaknotModuleDirective)

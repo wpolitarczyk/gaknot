@@ -30,7 +30,7 @@ NOTEBOOK_TARGET := $(if $(strip $(NOTEBOOK_FILE)),$(NOTEBOOK_FILE),notebooks)
 # Documentation is built by Sphinx into DOCS_BUILD. Warnings fail the build.
 # Doctests are the ``sage:`` examples in the docstrings of the active sources.
 DOCS_BUILD ?= docs/_build
-DOCTEST_FILES := $(SAGE_FILES) src/gaknot/utils/utility.py
+DOCTEST_FILES := $(SAGE_FILES) src/gaknot/__init__.py src/gaknot/utils/utility.py
 
 # Check that a Sage installation is available. The recommended Conda
 # environment is named sage_env, but native and differently named Sage
