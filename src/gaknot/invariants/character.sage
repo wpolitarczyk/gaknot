@@ -415,3 +415,46 @@ class Character:
     def __repr__(self):
         """Return a concise representation of the normalized flat values."""
         return f"Character(values={self._values})"
+
+
+def character_from_flat_values(homology, values):
+    """Construct a Character from values in structural flat order.
+
+    This inverts the flattening done by ``Character``: ``values`` is ordered
+    like ``homology.all_invariant_factors`` (components, layers, repeated
+    copies of a layer, then factors within one copy) and is nested back by
+    component and layer. Empty layers receive empty lists.
+
+    Args:
+        homology: The parent :class:`BranchedCoverHomology`.
+        values: Exact rationals, one per structural coordinate.
+
+    Returns:
+        The :class:`Character` with these values, so that
+        ``character_from_flat_values(chi.homology, chi.values) == chi``.
+
+    Raises:
+        TypeError: The parent or the value container has the wrong type,
+            or a value is not an exact rational.
+        ValueError: The number of values differs from the number of
+            structural coordinates, or a value is incompatible with its
+            modulus (as in ``Character``).
+    """
+    if not isinstance(homology, BranchedCoverHomology):
+        raise TypeError(f"Expected a BranchedCoverHomology object, got {type(homology)}.")
+    if not isinstance(values, (list, tuple)):
+        raise TypeError(f"values must be a list or tuple. Got {type(values)}.")
+    expected = len(homology.all_invariant_factors)
+    if len(values) != expected:
+        raise ValueError(
+            f"Expected {expected} structural values, but received {len(values)}."
+        )
+    nested, position = [], 0
+    for component in homology.decomposition:
+        layers = []
+        for layer in component["layers"]:
+            width = layer["multiplicity"] * len(layer["base_factors"])
+            layers.append(list(values[position:position + width]))
+            position += width
+        nested.append(layers)
+    return Character(homology, nested)
