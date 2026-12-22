@@ -163,8 +163,8 @@ def _cycle_torsion(character):
     # Deleting the common meridian column gives one block per summand.
     # Each separate Fox quotient already divided by the meridian determinant.
     factors = (
-        _cable_torsion(character.restrict_to_component(i), t, zeta, order)
-        for i in range(len(knot))
+        _cable_torsion(part, t, zeta, order)
+        for part in character.iter_component_characters()
     )
     return _meridian_det(character, t) ** (len(knot) - 1) * prod(factors)
 

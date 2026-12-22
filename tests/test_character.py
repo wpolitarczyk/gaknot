@@ -643,3 +643,34 @@ def test_component_restriction_preserves_signed_layers_and_copy_order():
             chi2.restrict_to_component(index)
     with pytest.raises(TypeError):
         chi2.restrict_to_component(True)
+
+
+@pytest.mark.parametrize("degree", [2, 4])
+def test_component_iteration_indexes_parent_once(monkeypatch, degree):
+    """Count structural snapshots instead of relying on machine timings."""
+    torus = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+    cable = -torus.cable(2, 5)
+    knot = torus + cable + torus
+    a, b = QQ(1)/3, QQ(1)/5
+    inner = [] if degree == 2 else [2*a, a]
+    values = [[[a]], [[b], inner], [[0]]]
+    parent = BranchedCoverHomology(knot, degree)
+    chi = Character(parent, values)
+    original = BranchedCoverHomology.decomposition.fget
+    snapshots = []
+
+    def counted(cover):
+        if cover is parent:
+            snapshots.append(cover)
+        return original(cover)
+
+    monkeypatch.setattr(BranchedCoverHomology, "decomposition", property(counted))
+    parts = list(chi.iter_component_characters())
+    assert len(parts) == len(knot)
+    for i, part in enumerate(parts):
+        single = chi.restrict_to_component(i)
+        assert part.homology.knot == single.homology.knot == knot[i]
+        assert part.homology.cover_degree == single.homology.cover_degree == degree
+        assert part.values == single.values == [x for layer in values[i] for x in layer]
+    assert chi.restrict_to_layer(1, 1) == ([[], []] if degree == 2 else [[2*a], [a]])
+    assert len(snapshots) == 1

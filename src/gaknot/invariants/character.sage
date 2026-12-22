@@ -24,6 +24,8 @@ from repeated copies of one layer are concatenated in copy order.  The
 ``[copy][coordinate]`` for the requested structural layer.
 """
 
+from functools import cached_property
+
 from sage.all import Integer, QQ
 
 from gaknot.invariants.H1_branched_cover import (
@@ -185,6 +187,27 @@ class Character:
     # Structural restriction
     # ------------------------------------------------------------------
 
+    @cached_property
+    def _layer_offsets(self):
+        """Index all layers in one pass over the immutable structural order."""
+        offset = 0
+        components = []
+        for component in self._homology.decomposition:
+            layers = []
+            for layer in component["layers"]:
+                copies = layer["multiplicity"]
+                width = len(layer["base_factors"])
+                # Keep the copy count even when every copy is empty.
+                layers.append((offset, copies, width))
+                offset += copies * width
+            components.append(tuple(layers))
+        return tuple(components)
+
+    def iter_component_characters(self):
+        """Yield signed restrictions in order, sharing one coordinate index."""
+        for index in range(len(self._homology)):
+            yield self.restrict_to_component(index)
+
     def restrict_to_component(self, component_index):
         """Restrict to one signed summand in its original cover degree.
 
@@ -192,13 +215,16 @@ class Character:
         Negative summands use the Smith generators transported by the
         meridian-preserving reflection to the orientation-reversed mirror.
         """
-        component = self._homology[component_index]
+        if isinstance(component_index, bool) or not isinstance(component_index, (int, Integer)):
+            raise TypeError("component_index must be an integer.")
+        if not 0 <= component_index < len(self._homology):
+            raise IndexError(f"Component index {component_index} out of range.")
         knot = self._homology.knot[component_index]
         cover = BranchedCoverHomology(knot, self._homology.cover_degree)
-        values = []
-        for j in range(len(component["layers"])):
-            copies = self.restrict_to_layer(component_index, j)
-            values.append([value for copy in copies for value in copy])
+        values = [
+            self._values[start : start + copies * width]
+            for start, copies, width in self._layer_offsets[component_index]
+        ]
         return Character(cover, [values])
 
     def restrict_to_layer(self, component_index, layer_index):
@@ -225,42 +251,17 @@ class Character:
         component_index = int(component_index)
         layer_index = int(layer_index)
 
-        decomposition = self._homology.decomposition
-        # Validate the component before looking up its layer count so each
-        # invalid hierarchy level receives a precise error message.
-        if component_index < 0 or component_index >= len(decomposition):
+        if not 0 <= component_index < len(self._homology):
             raise IndexError(f"Component index {component_index} out of range.")
-            
-        target_component = decomposition[component_index]
-        if layer_index < 0 or layer_index >= len(target_component['layers']):
+        layers = self._layer_offsets[component_index]
+        if not 0 <= layer_index < len(layers):
             raise IndexError(f"Layer index {layer_index} out of range for component {component_index}.")
 
-        # Locate the component within the global flat coordinate list by
-        # skipping every generator belonging to earlier components.
-        current_idx = 0
-        for c_idx in range(component_index):
-            comp = decomposition[c_idx]
-            current_idx += self._count_factors_in_component(comp)
-            
-        # Then skip earlier outer-to-inner layers of the selected component.
-        # Each such layer occupies multiplicity * factors-per-copy entries.
-        for l_idx in range(layer_index):
-            layer = target_component['layers'][l_idx]
-            current_idx += layer['multiplicity'] * len(layer['base_factors'])
-            
-        # Split the target layer into fresh one-copy slices.  Slicing also
-        # ensures callers cannot mutate the Character's internal flat list.
-        target_layer = target_component['layers'][layer_index]
-        num_copies = target_layer['multiplicity']
-        factors_per_copy = len(target_layer['base_factors'])
-        
-        layer_values = []
-        for _ in range(num_copies):
-            copy_values = self._values[current_idx : current_idx + factors_per_copy]
-            layer_values.append(copy_values)
-            current_idx += factors_per_copy
-            
-        return layer_values
+        start, copies, width = layers[layer_index]
+        return [
+            self._values[start + i * width : start + (i + 1) * width]
+            for i in range(copies)
+        ]
 
     def induced_companion_characters(self, component_index=0):
         r"""Return the ``h`` characters in Theorem 4.19's nondivisible branch.
@@ -318,14 +319,6 @@ class Character:
         from gaknot.invariants.twisted_alexander import twisted_alexander_polynomial
 
         return twisted_alexander_polynomial(self._homology.knot, self)
-
-    def _count_factors_in_component(self, component):
-        """Count flat coordinates occupied by one structural component."""
-        count = 0
-        for layer in component['layers']:
-            # Every copy contributes the complete base-factor list.
-            count += layer['multiplicity'] * len(layer['base_factors'])
-        return count
 
     @property
     def homology(self):
