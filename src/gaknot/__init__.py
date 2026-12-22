@@ -130,7 +130,7 @@ from .invariants.twisted_alexander import (
 # imported directly from ``src/`` rather than installed through packaging
 # metadata.  ``tests/test_version.py`` verifies that this value stays aligned
 # with the version declared in ``pyproject.toml``.
-__version__ = '1.1.1'
+__version__ = '1.2.0'
 
 __all__ = [
     '__version__',

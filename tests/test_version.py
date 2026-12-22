@@ -56,9 +56,9 @@ def test_public_version_matches_packaging_metadata():
     assert __version__ == _pyproject_version()
 
 
-def test_current_release_is_version_one_one():
+def test_current_release_is_version_one_two():
     """Pin the current release until the next version bump."""
-    assert __version__ == "1.1.1"
+    assert __version__ == "1.2.0"
 
 
 def test_public_all_exports_exist_without_duplicates():

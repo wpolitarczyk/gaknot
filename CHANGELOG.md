@@ -7,6 +7,24 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-22
+
+### Twisted Alexander polynomials
+
+- Compute exterior and zero-surgery torsion for all signed sums of iterated
+  torus knots in every cyclic degree of at least two. Characters still
+  vanish on free Smith generators in the chosen basis.
+- Return monic twisted first-homology orders with `twisted_alexander_h1_order`,
+  including the correction factors for trivial characters.
+- Restrict characters to signed summands with `restrict_to_component` and
+  iterate over them in order with `iter_component_characters`.
+- Extend the CKP matrices, Fox determinants and root multiplicities for
+  positive torus knots `T(p,q)` to every degree `r >= 2` dividing `p`.
+- Include a [mathematical note](notes/ga-torsion.tex) proving the cabling,
+  mirror and connected-sum formulas, with worked examples in notebook 02.
+
+### Compatibility, validation and packaging
+
 - Restore saved torus character orbits from earlier releases with cover
   degree `p` and revalidate their Smith coordinates on load.
 - Check sliceness verdicts against the complete primary evidence and verify
@@ -14,15 +32,6 @@ possible invariant for every generalized algebraic knot.
 - Reject inconsistent homology decompositions, character orbits and ordered
   companion restrictions.
 - Preparse Sage modules when building a wheel from a clean checkout.
-- Compute exterior and zero-surgery twisted Alexander representatives for
-  arbitrary signed sums of iterated torus knots in every cyclic degree
-  of at least two. Restrict characters to individual signed components.
-- Return monic twisted first homology orders for exteriors and zero surgery
-  with `twisted_alexander_h1_order`.
-- Extend twisted Alexander polynomials and the CKP matrices, Fox
-  determinants, zero-surgery representatives and root multiplicities to
-  characters on every cyclic cover of degree `r >= 2` dividing `p` for
-  positive torus knots `T(p,q)`.
 
 ## 1.1.1 - 2026-12-21
 
