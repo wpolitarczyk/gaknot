@@ -20,6 +20,8 @@ IMPLEMENTATION-PLAN-twisted-sliceness.md:
       P_chi = D^(2 max(k-1, 0)) * prod_i P_(chi_i)   up to units,
 
   so odd(P_chi) = odd(prod_i odd(P_(chi_i))).
+* VerdictTable stores the square verdict once per cyclic character
+  subgroup and deck orbit (note, Section 7, "Orbit reductions").
 """
 
 from dataclasses import dataclass
@@ -28,6 +30,13 @@ from sage.all import CyclotomicField, Integer, QQ, lcm, prod
 from sage.rings.polynomial.polynomial_ring import PolynomialRing_generic
 
 from gaknot.invariants.character import Character
+from gaknot.invariants.finite_characters import (
+    DeckAction,
+    PrimaryCharacterSpace,
+    canonical_generator,
+    deck_orbit,
+    subgroup_key,
+)
 from gaknot.invariants.twisted_alexander import twisted_alexander_h1_order
 
 
@@ -299,3 +308,105 @@ class SurgeryOrderCache:
             character.homology.knot, character, zero_surgery=True
         )
         return square_certificate(order)
+
+
+# ----------------------------------------------------------------------
+# Step 5: verdicts per cyclic subgroup and deck orbit
+# ----------------------------------------------------------------------
+
+class VerdictTable:
+    r"""Square verdicts for characters of one primary part, filled lazily.
+
+    Characters generating the same cyclic subgroup have Galois-conjugate
+    orders, and deck translates have equal orders (note, Section 7). The
+    table therefore computes one odd part per deck orbit of cyclic
+    subgroups, for the canonical generator of the first subgroup queried,
+    and records the verdict for every subgroup in that orbit. Without a
+    deck action each cyclic subgroup is its own orbit.
+
+    ``evaluations`` counts the odd parts computed so far, i.e. the orbits
+    met. Odd parts are kept for those representatives only, for use in
+    certificates.
+    """
+
+    def __init__(self, space, cache, deck=None):
+        """Create an empty table.
+
+        Args:
+            space: The PrimaryCharacterSpace of the characters to test.
+            cache: A SurgeryOrderCache for the same cover degree.
+            deck: Optional DeckAction on the same homology group.
+
+        Raises:
+            TypeError: An argument has the wrong type.
+            ValueError: The cache or the deck action does not match ``space``.
+        """
+        if not isinstance(space, PrimaryCharacterSpace):
+            raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
+        if not isinstance(cache, SurgeryOrderCache):
+            raise TypeError(f"Expected a SurgeryOrderCache, got {type(cache)}.")
+        if cache.cover_degree != space.cover_degree:
+            raise ValueError("The cache and the character space use different cover degrees.")
+        if deck is not None:
+            if not isinstance(deck, DeckAction):
+                raise TypeError(f"Expected a DeckAction or None, got {type(deck)}.")
+            if deck.homology != space.homology:
+                raise ValueError("The deck action belongs to a different homology group.")
+        self._space = space
+        self._cache = cache
+        self._deck = deck
+        self._verdicts = {}
+        self._representatives = {}
+        self._odd_parts = {}
+
+    @property
+    def space(self):
+        """Return the PrimaryCharacterSpace of the table."""
+        return self._space
+
+    @property
+    def evaluations(self):
+        """Return the number of odd parts computed, one per orbit met."""
+        return len(self._odd_parts)
+
+    def __len__(self):
+        """Return the number of cyclic subgroups with a known verdict."""
+        return len(self._verdicts)
+
+    def _evaluate(self, character):
+        key = subgroup_key(self._space, character)
+        if key not in self._verdicts:
+            representative = canonical_generator(self._space, character)
+            odd = self._cache.odd_part(representative)
+            self._odd_parts[key] = (representative, odd)
+            if self._deck is None:
+                orbit = (representative,)
+            else:
+                orbit = deck_orbit(self._space, self._deck, representative)
+            for member in orbit:
+                member_key = subgroup_key(self._space, member)
+                self._verdicts[member_key] = odd.degree() == 0
+                self._representatives[member_key] = key
+        return key
+
+    def passes(self, character):
+        """Return whether ``P_chi`` is a square, computing it only for a new orbit.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: The character is zero or not a character of ``H_q``.
+        """
+        return self._verdicts[self._evaluate(character)]
+
+    def passes_vector(self, vector):
+        """Return the verdict for the order-``q`` character with these F_q coordinates."""
+        return self.passes(self._space.character_from_vector(vector))
+
+    def representative(self, character):
+        """Return ``(representative, odd_part)`` of the orbit evaluated for ``character``.
+
+        The odd part belongs to the representative; the queried character has
+        a Galois-conjugate odd part of the same degree.
+        """
+        key = self._evaluate(character)
+        return self._odd_parts[self._representatives[key]]
