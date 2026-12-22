@@ -1,6 +1,12 @@
 from .core.gaknot import GeneralizedAlgebraicKnot
 from .invariants.H1_branched_cover import BranchedCoverHomology
-from .invariants.character import Character
+from .invariants.character import Character, character_from_flat_values
+from .invariants.finite_characters import (
+    PrimaryCharacterSpace,
+    character_order,
+    homology_order,
+    primary_character_spaces,
+)
 from .invariants.character_transport import (
     InducedCompanionCharacters,
     induced_companion_characters,
@@ -144,6 +150,11 @@ __all__ = [
     'GeneralizedAlgebraicKnot',
     'BranchedCoverHomology',
     'Character',
+    'character_from_flat_values',
+    'PrimaryCharacterSpace',
+    'character_order',
+    'homology_order',
+    'primary_character_spaces',
     'InducedCompanionCharacters',
     'induced_companion_characters',
     'outer_torus_pattern_phase_orbit',
