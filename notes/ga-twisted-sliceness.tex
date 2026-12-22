@@ -1,0 +1,448 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=26mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,microtype,booktabs}
+\usepackage[hidelinks,pdftitle={Twisted Alexander obstructions to sliceness for GA-knots}]{hyperref}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\C}{\mathbb C}
+\newcommand{\F}{\mathbb F}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\Hom}{\operatorname{Hom}}
+\newcommand{\Ann}{\operatorname{Ann}}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\oddpart}{\operatorname{odd}}
+\newcommand{\ee}{\mathrm e}
+\newtheorem{thm}{Theorem}
+\newtheorem{prop}[thm]{Proposition}
+\newtheorem{lem}[thm]{Lemma}
+\newtheorem{cor}[thm]{Corollary}
+\setlength{\parindent}{1.2em}
+\raggedbottom
+\begin{document}
+\begin{center}
+{\Large\bfseries Twisted Alexander obstructions to sliceness\\[3pt] for GA-knots\par}
+\smallskip
+{\small A companion to \emph{Metabelian Alexander torsion of GA-knots} \cite{GA}}
+\end{center}
+
+\section{The square criterion}
+A GA-knot is a nonempty signed connected sum of iterated positive torus knots, where $-K$ denotes the orientation-reversed mirror.
+We use locally flat sliceness in the four-ball.
+Fix a prime power $n=p^\nu>1$ and write
+\[
+ H=H_1(\Sigma_n(K);\Z),\qquad
+ \lambda:H\times H\longrightarrow\Q/\Z
+\]
+for the first homology of the cyclic branched cover and its linking form, which is nonsingular because $H$ is finite (Section~\ref{sec:field}).
+Let $s$ be the deck generator induced by a positive meridian $\mu$; on the Alexander module it acts by $[c]\mapsto[\mu c\mu^{-1}]$.
+A metabolizer is a subgroup $L=L^\perp$ for $\lambda$.
+
+Let $\chi:H\to\Q/\Z$ have image of order $m$, and put $\zeta_m=\exp(2\pi i/m)$, $F=\Q(\zeta_m)$ and $R=F[t^{\pm1}]$.
+For zero surgery $M_K$ define
+\[
+ P_\chi=\ord_R H_1(M_K;R^n_{\alpha(n,\chi)}).
+\]
+This module is torsion (Section~\ref{sec:square}), so $P_\chi\ne0$, and we choose its unique monic polynomial representative with nonzero constant term.
+Throughout, $\doteq$ allows a factor $ct^j$ with $c\in F^\times$ and $j\in\Z$.
+
+\begin{thm}\label{thm:main}
+If a GA-knot $K$ is slice, then for every prime power $n>1$ there is an $s$-invariant metabolizer $L\subset H$ such that
+\[
+ \boxed{\quad P_\chi\text{ is a square in }F[t]\quad}
+\]
+for every nonzero character $\chi$ of prime-power order vanishing on $L$.
+This includes characters of $2$-power order.
+The same conclusion holds for $2$-solvable GA-knots.
+\end{thm}
+
+The proof occupies Sections~\ref{sec:field}--\ref{sec:square}.
+The topological input is the metabolicity theorem of Miller and Powell \cite{MP}.
+The additional fact for GA-knots is that every root of $P_\chi$ is a root of unity.
+
+\paragraph{How to use the theorem.}
+Fix one eligible degree.
+For \emph{each} invariant metabolizer, find \emph{some} nonzero prime-power character vanishing on it for which $P_\chi$ fails the square test.
+The witnesses may differ, but a hypothetical slice disk must furnish one subgroup working for all characters at that degree.
+The absence of any invariant metabolizer already obstructs sliceness.
+A surviving subgroup establishes only that these tests have not excluded it.
+
+\paragraph{A first example.}
+Section~\ref{sec:example} treats a sum of four signed knots whose double branched cover has $3$-primary homology $(\Z/3\Z)^2$.
+Every possible metabolizer is killed by some nonzero character of order three.
+Up to scaling there are only four such characters to test, and each detects a root of odd multiplicity.
+This proves nonsliceness without computing the linking matrix.
+
+\newpage
+\section{The representation and the extension field}\label{sec:field}
+Write $\mathcal A$ for the Alexander module and $\mu$ for the chosen meridian.
+The standard identification $H=\mathcal A/(s^n-1)\mathcal A$ gives a projection $q_K$ from the commutator subgroup of $\pi_1(M_K)$ to $H$.
+Modulo $p$ the polynomial $s^n-1$ is $(s-1)^n$, coprime to $\Delta_K(s)$ since $\Delta_K(1)=\pm1$.
+As $\Delta_K$ annihilates $\mathcal A$ by a square Seifert presentation, $H/pH=0$.
+Thus $H$ is finite with order prime to $p$, and any character prime $q$ occurring below differs from $p$.
+This argument does not extend to every degree, as the six-fold trefoil cover has first Betti number two.
+
+With $\ee(u)=\exp(2\pi i u)$ and abelianization $\phi(\mu)=1$, use the row representation
+\[
+ \alpha(n,\chi)(g)=A^{\phi(g)}
+ \operatorname{diag}\bigl(\ee(\chi(s^j q_K(\mu^{-\phi(g)}g)))\bigr)_{0\le j<n},
+ \qquad
+ A=\begin{pmatrix}
+ 0&1&&\\ &\ddots&\ddots&\\ &&0&1\\ t&&&0
+ \end{pmatrix}.
+\]
+Conjugation by $A$ advances the diagonal by one sheet, $A\operatorname{diag}(d_j)A^{-1}=\operatorname{diag}(d_{j+1})$, and $A^n=tI$.
+With the convention $s[c]=[\mu c\mu^{-1}]$ this makes $\alpha(n,\chi)$ a homomorphism; the opposite convention would require $s^{-j}$ in the formula.
+This is the row-vector version of the representation of \cite[Section~6.3]{MP}, which is written for column vectors.
+It is unitary for the involution $\#$ given by coefficient conjugation and $t\mapsto t^{-1}$.
+
+\paragraph{Topological input.}
+Let $W$ be a slice disk exterior, or more generally a $2$-solution.
+Use subscripts $n$ on the exterior $X_K$, surgery $M_K$ and $W$ to denote unbranched cyclic covers.
+By \cite[Lemma~6.3, Proposition~6.8 and Theorem~6.10]{MP}, the image in $H$ of
+\[
+ \ker\bigl(H_1((X_K)_n;\Z)\longrightarrow H_1((M_K)_n;\Z)
+                  \longrightarrow H_1(W_n;\Z)\bigr)
+\]
+is a metabolizer $L$.
+The maps commute with deck transformations, so $sL=L$.
+For every nonzero $\chi$ of order $q^a$ vanishing on $L$, the twisted Blanchfield pairing on zero surgery is metabolic over $R_b=\Q(\zeta_{q^b})[t^{\pm1}]$ for some $b\ge a$.
+Here $b$ may depend on $\chi$.
+
+\paragraph{Two meanings of extension.}
+The character descends to the image in $H_1(W_n;\Z)$ because it kills the kernel above.
+It extends to the ambient group with values in the divisible $q$-primary subgroup of $\Q/\Z$, and finite generation bounds the denominators by some $q^b$.
+For example, sending $q$ in $q\Z/q^2\Z$ to $1/q$ requires an image of order $q^2$ for the ambient generator.
+On the boundary the change is just the inclusion
+\[
+ \Z/q^a\Z\hookrightarrow\Z/q^b\Z,\qquad
+ x\mapsto q^{b-a}x,\qquad \zeta_{q^b}^{q^{b-a}x}=\zeta_{q^a}^x.
+\]
+Thus all boundary phases, $n$ and $t$ stay fixed.
+Extending a presentation matrix shows that the normalized order stays $P_\chi$.
+Choosing an arbitrary lift of a residue modulo $q^a$ would instead change the character.
+
+\newpage
+\section{From torsion to roots of unity}\label{sec:roots}
+We recall the ingredients of \cite[Propositions~1--4]{GA} to track all possible zeros and poles.
+Write $E$ and $S$ for the exterior and zero-surgery torsions, respectively.
+The filling solid torus has core holonomy $A$, so
+\[
+ D=\det(A-I)=(-1)^{n-1}(t-1),\qquad S\doteq E/D .
+\]
+
+In this section the degree $n\ge2$ is arbitrary, since the induction below passes to companion covers of degree $n/\gcd(n,w)$, which need not be prime powers.
+Then $H_1(\Sigma_n)$ may be infinite, as for the six-fold trefoil cover.
+The formula of Section~\ref{sec:field} still defines $\alpha(n,\chi)$ for every character $\chi$ of finite order, and the complexes below are acyclic over $F(t)$ by \cite[Propositions~1--3]{GA}.
+
+\begin{lem}\label{lem:support}
+Let $K$ be a GA-knot, $n\ge2$ any degree and $\chi$ any character of finite order on $H_1(\Sigma_n(K);\Z)$.
+Then all finite nonzero zeros and poles of $E$ and $S$ are roots of unity.
+\end{lem}
+\begin{proof}
+For $T(u,v)$ use $\langle X,Y\mid X^u=Y^v\rangle$, with abelianization weights $v,u$.
+The longitude is trivial under the metabelian representation, hence the matrix images satisfy $X^u=Y^v=A^{uv}$.
+Deleting the $Y$ column gives the Fox quotient
+\[
+ E\doteq\frac{\det(I-A^{uv})}{\det(I-X)\det(I-Y)}.
+\]
+For a monomial matrix, the determinant of its difference from the identity is, up to sign, the product over cycles of one minus the cycle weight.
+For a word of positive weight $w$ the cycles of the shift by $w$ have length $d=n/h$, where $h=\gcd(n,w)$.
+Each cycle weight is $\theta t^{w/h}$ with $\theta$ a root of unity, since the total shift is $wd$ and all diagonal phases have finite order.
+Thus every factor has the required support.
+
+For a cable of winding $w$ let $Y$ be the axis matrix of the pattern.
+If $Y=A^w\operatorname{diag}(\ee(a_j))$, the $h$ companion variables are
+\[
+ u_i=t^{w/h}\ee\left(\sum_{k=0}^{d-1}a_{i+kw\bmod n}\right),
+ \qquad 0\le i<h .
+\]
+Each phase uses the full closed lift, including repeated values on distinct sheets.
+Removing the axis multiplies the pattern torsion by $\det(Y-I)$.
+Gluing in the companion multiplies by the product of its degree-$d$ exterior torsions at $u_i$ with the corresponding restricted characters.
+When $d=1$ use $\Delta_{\rm comp}(u_i)/(u_i-1)$.
+The ordinary Alexander polynomial has root-of-unity support by the torus formula and the classical cabling identity.
+A preimage of a root of unity under $t\mapsto\theta t^j$ for $j>0$ and $\theta$ of finite order is again a root of unity.
+This proves the induction over cabling layers.
+
+Reflection with reversal of knot orientation preserves the meridian and transports the marking, leaving the torsion unchanged up to units.
+Each connected sum multiplies the two exterior torsions by one further factor $D$ from the meridional annulus.
+Filling only divides by $D$, completing the proof.
+\end{proof}
+
+\newpage
+\section{Norms, squares and exact witnesses}\label{sec:square}
+Let $\epsilon=1$ for $\chi=0$ and $\epsilon=0$ otherwise.
+The exterior order $P_X$ and the surgery order satisfy
+\begin{equation}\label{eq:orders}
+ P_X\doteq D^\epsilon E,\qquad P_\chi\doteq D^{2\epsilon}S
+             \doteq P_X/(t-1)^{1-\epsilon}.
+\end{equation}
+Indeed, meridian coinvariants have one generator killed by $t-1$.
+A nonzero character gives a commutator with a nonidentity diagonal entry, killing that generator by a scalar unit.
+Thus $H_0$ has order $D^\epsilon$.
+The exterior has a two-dimensional spine and its twisted $H_2$ is free and torsion, hence zero.
+For surgery $H_3$ vanishes for the same reason, as a submodule of the free top chain module that is torsion.
+Its $H_2$ has the conjugate order of $H_0$ by duality and universal coefficients.
+The torsion identities follow as in \cite[Proposition~4]{GA}.
+In particular Lemma~\ref{lem:support} applies to $P_\chi$.
+
+\begin{lem}\label{lem:norm}
+A nonsingular metabolic linking form over $R_b$ has order $ff^\#$ up to a Laurent unit.
+\end{lem}
+\begin{proof}
+Put $Q_b=\operatorname{Frac}(R_b)$.
+For a Lagrangian $B=B^\perp$ in the twisted module $T$, restriction of the adjoint of the pairing gives
+\[
+ 0\longrightarrow B\longrightarrow T\longrightarrow
+ \overline{\Hom_{R_b}(B,Q_b/R_b)}\longrightarrow0 .
+\]
+Here the bar twists the module action by $\#$.
+Surjectivity follows since $Q_b/R_b$ is divisible and therefore injective over the PID $R_b$.
+Decomposition into cyclic modules gives order $f^\#$ for the last term when $f=\ord B$.
+Multiplicativity of orders proves the claim.
+\end{proof}
+
+\begin{prop}\label{prop:square}
+For a monic $P\in F[t]$ with all roots on the unit circle the following are equivalent.
+\begin{enumerate}
+\item $P\doteq ff^\#$ over some conjugation-stable subfield of $\C$ containing $F$.
+\item Every complex root of $P$ has even multiplicity.
+\item $P=g^2$ for a monic $g\in F[t]$.
+\item $P\doteq gg^\#$ over $F$.
+\end{enumerate}
+\end{prop}
+\begin{proof}
+The involution sends a root $z$ to $1/\bar z$, fixing each point of the unit circle.
+Thus (1) gives (2).
+Every irreducible factor over $F$ is separable, so its exponent is even by (2).
+Halving exponents gives (3).
+The roots of $g$ imply $g^\#\doteq g$, proving (4), which implies (1).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Apply Lemma~\ref{lem:norm} to the twisted Lagrangian supplied by Section~\ref{sec:field}.
+Lemma~\ref{lem:support} and \eqref{eq:orders} allow Proposition~\ref{prop:square} to be applied over the original phase field for every such $\chi$.
+\end{proof}
+
+\newpage
+\section{Computing the obstruction}\label{sec:compute}
+\paragraph{Coefficient fields.}
+In general a norm has even exponents at self-conjugate reciprocal irreducibles and equal exponents in each exchanged pair.
+Conversely these conditions suffice by selecting half of each fixed exponent and one side of each pair.
+The field can affect this test.
+For example $t^2-6t+1$ is reciprocal and irreducible over $\Q$, but its real roots $3\pm2\sqrt2$ are exchanged by inversion over $\Q(\zeta_8)$.
+This illustrates why the extension in Section~\ref{sec:field} matters for general knots.
+For odd $q$, taking the product over the Galois group of $\Q(\zeta_{q^b})/\Q(\zeta_{q^a})$ gives a norm for an odd power of $P_\chi$, hence for $P_\chi$ by the exponent test.
+This is essentially \cite[Lemma~6.4]{KL}, as noted after \cite[Theorem~6.10]{MP}.
+For $q=2$ this argument need not work.
+Proposition~\ref{prop:square} avoids any degree restriction for GA-knots.
+Even if the implementation retains a larger cyclotomic field for a torus summand, the verdict is unchanged.
+Use compatible embeddings for all summands.
+
+\paragraph{Exact certificates.}
+For a monic order $P=\prod_{i\ge1}Z_i^i$ with square-free, pairwise coprime monic $Z_i$, set
+\[
+ O=\oddpart(P)=\prod_{i\ \mathrm{odd}} Z_i .
+\]
+Then $P=Og^2$ for some monic $g$.
+A certificate of failure consists of this identity, $\gcd(O,O')=1$ and $\deg O>0$.
+All are exact polynomial checks, including at the root $1$.
+To compute $O$, start with $U=P$ and $O=1$.
+While $\deg U>0$, set
+\[
+ G=\gcd(U,U'),\quad B=U/G,\qquad
+ O\gets OB/\gcd(O,B)^2,\quad U\gets G .
+\]
+Use monic gcds.
+In characteristic zero the update subtracts one from every positive multiplicity of $U$, and toggles exactly those roots in $O$.
+Thus the procedure terminates with the stated odd part, including $O=1$ when $P=1$.
+
+\paragraph{Zero restrictions and connected sums.}
+For $\chi=0$, restriction of scalars via $x^n=t$ realizes the meridian shift as multiplication by $x$.
+Consequently
+\[
+ P_0\doteq\prod_{x^n=t}\Delta_K(x).
+\]
+In particular at $T(u,v)$ in degree $u$ this gives $((1-t^v)/(1-t))^{u-1}$ by the ordinary torus formula.
+For a sum of $r$ signed knots with $k$ nonzero restrictions, \eqref{eq:orders} and $E\doteq D^{r-1}\prod E_i$ give
+\[
+ P_\chi\doteq D^{2\max(k-1,0)}\prod_{i=1}^r P_{\chi_i}.
+\]
+Thus the odd part records roots occurring in an odd number of component odd parts.
+Zero restrictions still contribute.
+In \texttt{gaknot} use \texttt{twisted\_alexander\_h1\_order} with \texttt{zero\_surgery=True}.
+Testing the exterior order directly for a nonzero character introduces one spurious factor $t-1$.
+
+\newpage
+\section{Which characters must pass?}\label{sec:search}
+Write $H=\bigoplus_q H_q$ for the primary decomposition.
+Elements of coprime orders pair trivially, since each order kills their pairing.
+Every subgroup splits into its primary parts, and the deck transformation preserves the splitting.
+Hence an invariant metabolizer is precisely a sum of invariant primary metabolizers.
+Every nonzero prime-power character is supported on just one such part.
+At a fixed degree the search therefore separates by character prime, and excluding one primary part suffices.
+
+Fix a nonzero $H_q$.
+Nonsingularity gives $|L_q|\,|L_q^\perp|=|H_q|$ by restriction to the character group of $L_q$.
+Thus a nonsquare group order already obstructs sliceness.
+Write $|H_q|=q^{2\kappa}$ otherwise.
+An isotropic subgroup of order $q^\kappa$ equals its orthogonal complement.
+For a candidate $L_q$ put
+\[
+ \widehat H_q=\Hom(H_q,\Q/\Z),\qquad
+ \Xi=\Ann(L_q)=\{\chi\in \widehat H_q:\chi(L_q)=0\}.
+\]
+Then $\Xi$ is the dual of $H_q/L_q$, so $|\Xi|=q^\kappa$.
+The deck action on characters is $\chi\mapsto\chi\circ s^{-1}$.
+
+\begin{cor}\label{cor:dual}
+Suppose $H_q$ has exponent $q^e$ and order $q^{2\kappa}>1$.
+If $K$ is slice, then the characters passing the square test, together with zero, contain an invariant subgroup $\Xi$ of order $q^\kappa$.
+Its order-dividing-$q$ subgroup $\Xi[q]$ has dimension at least $\lceil \kappa/e\rceil$ over $\F_q$.
+In particular, if every nonzero order-$q$ character fails, $K$ is not slice.
+\end{cor}
+\begin{proof}
+Take the annihilator above for the subgroup from Theorem~\ref{thm:main}.
+If $\Xi$ has $d$ nontrivial cyclic factors, then $q^\kappa\le q^{ed}$ and $\dim_{\F_q}\Xi[q]=d$.
+\end{proof}
+
+\paragraph{Searching without a linking matrix.}
+Excluding all subgroups of the required size in the dual is sufficient even when isotropy or deck invariance cannot be tested.
+A surviving subgroup in this larger search can be spurious.
+One may first search for a subspace of dimension $\lceil \kappa/e\rceil$ all of whose nonzero vectors pass.
+If requiring invariance, search all feasible dimensions at least this large, since an invariant space need not have an invariant subspace of a prescribed smaller dimension.
+Testing a basis alone is insufficient because the square condition has no assumed linearity.
+For elementary $H_q$ the dimension is exactly $\kappa$.
+With a verified linking matrix, recover $L_q$ as the common kernel of the characters in $\Xi$ by finite duality, then test isotropy and invariance.
+
+\paragraph{Higher exponents.}
+For $H_q=\Z/q^2\Z$ the unique metabolizer $qH_q$ maps to zero in $H_q/qH_q$.
+Its annihilator consists of all characters killed by $q$ and contains no faithful character.
+Thus reducing a metabolizer modulo $q$ does not in general halve the dimension.
+
+\newpage
+\section{Markings, symmetries and examples}
+\paragraph{Coordinates.}
+For marked cyclic factors $\Z/d_i\Z$, a character killed by $q^a$ has generator values
+$x_i=k_i/\gcd(d_i,q^a)$ modulo $1$.
+Its exact order is the lcm of their reduced denominators.
+It kills a generator $y$ precisely when $\sum_i x_i y_i=0\bmod1$.
+Use the actual structural generators of the branched cover, retaining the layer and component order.
+If the deck action on columns is the matrix $s_*$, the action on character rows is $x\mapsto xs_*^{-1}$.
+On an elementary block with linking matrix $B/q$, a column $y$ represents the character with numerator row $y^TB$, so the dual matrix is $B^{-1}/q$, with $B^{-1}$ the inverse of $B$ modulo $q$.
+The abstract Smith factors do not determine the marked pairing.
+For $n=2$ the deck action is $-1$ since $s^2-1=0$ and $s-1$ is invertible on $H$ by the Alexander identity.
+
+\paragraph{Orbit reductions.}
+Multiplying $\chi$ by a unit modulo its order preserves its kernel and applies a Galois automorphism to the phase field.
+Hence the order polynomials are conjugate and the square verdict agrees.
+For order $q$ it suffices to test one representative per projective line.
+For higher powers take one generator per cyclic character subgroup, including its nonzero proper subgroups as separate cases.
+A deck translate conjugates the representation by a power of the unitary shift and preserves vanishing on invariant candidates.
+Independent rescaling of different summands need not preserve the combined order or vanishing on a given subgroup.
+
+\paragraph{Two checks on the search.}
+For $T(2,9)$ in degree two, $H=\Z/9\Z$.
+The character taking a generator to $1/3$ kills $3H$ and has order polynomial $\Phi_9(t)=t^6+t^3+1$ by the Fox formula of Section~\ref{sec:roots}.
+Its simple roots exclude the unique metabolizer.
+The faithful character taking that generator to $1/9$ does not vanish on $3H$.
+
+For $T(3,4)$ in degree three, $H=(\Z/4\Z)^2$.
+Indeed the cyclic Alexander presentation of \cite[Section~2]{GA} imposes $s^2+s+1=0$ by invertibility of $s-1$.
+Modulo this relation $\Delta_{3,4}=(s^2-s+1)(s^4-s^2+1)$ reduces to $(-2s)(-2s^2)=4$.
+For sheet exponents $(2,1,1)$ modulo $4$ as in \cite[Section~2]{GA}, the order is
+\[
+ \frac{(1-t^4)^2}{(1-t)(1+t)(1-it)^2}
+ = (1-t^2)(1+it)^2 .
+\]
+Its odd part is $t^2-1$.
+Doubling the character gives exponents $(0,2,2)$ and order $(1+t^2)^2$.
+Thus a nonunit multiple can change the verdict.
+
+\paragraph{A ribbon control.}
+In $C\mathbin{\#}(-C)$ the two linking forms are opposite in the transported marking.
+The diagonal is an invariant metabolizer, and its annihilator consists of $(\chi,-\chi)$.
+For degree two the two restrictions differ by deck action, so the component orders coincide and the surgery order is a square.
+A one-sided nonzero character does not test this metabolizer.
+For instance, take $C=T(2,5)$ and a character of order five on just one side.
+There is one nonzero restriction, so by the connected-sum formula of Section~\ref{sec:compute} the surgery order is $P_5(w)P_5(1)$ in the notation of Section~\ref{sec:example}, and these two factors differ by the pair of simple roots $w^{\pm1}$.
+So the resulting order fails the square test even though the knot is ribbon.
+
+\newpage
+\section{A certificate from four character lines}\label{sec:example}
+Let $C_\ell$ denote the $(2,\ell)$-cable of the trefoil and put
+\[
+ J=C_{13}\mathbin{\#}T(2,15)\mathbin{\#}(-C_{15})\mathbin{\#}(-T(2,13)).
+\]
+This knot is due to Hedden, Kirk and Livingston \cite{HKL} and is also the example of \cite[(8.1)]{BCP}.
+We prove nonsliceness by the polynomial criterion alone.
+The double branched cover has
+\[
+ H=\Z/13\Z\oplus\Z/15\Z\oplus\Z/15\Z\oplus\Z/13\Z .
+\]
+Indeed the axis winding is two, so the two companion covers have degree one and contribute no homology.
+The pattern group is cyclic of order $\ell$ by the Alexander quotient at $s=-1$.
+
+Write $w$ for the complex character value on a marked axis lift.
+The other lift has value $w^{-1}$.
+For $T(2,\ell)$ the zero-surgery orders of Section~\ref{sec:roots} and \eqref{eq:orders} give
+\[
+ P_\ell(w)\doteq
+ \begin{cases}
+ (1-t^\ell)/(1-t),&w=1,\\[2pt]
+ \displaystyle\frac{1-t^\ell}{(1-t)(1-wt)(1-w^{-1}t)},&w\ne1 .
+ \end{cases}
+\]
+For $C_\ell$ multiply this by $\Delta_{2,3}(wt)\Delta_{2,3}(w^{-1}t)$.
+This follows directly by cancelling the two companion denominators against the axis determinant in Section~\ref{sec:roots}.
+
+An order-three character is supported on the middle two summands.
+In numerator coordinates modulo three the lines are represented by
+$(1,0),(0,1),(1,1),(1,-1)$.
+On either coordinate line exactly one $15$ pattern has a simple root at $\zeta_3$.
+Neither $13$ pattern has a root there.
+The shifted trefoil roots computed below are roots of unity of even order, namely $2$ and $6$, so they avoid $\zeta_3$.
+Thus the total multiplicity at $\zeta_3$ is odd.
+
+On the other two lines both $15$ patterns carry a nonzero character, so their orders coincide and cancel modulo squares.
+The trefoil pair of $C_{13}$, which is never shifted, contributes the square $\Delta_{2,3}(t)^2$.
+With $\rho=\exp(2\pi i/6)$ the shifted trefoil roots, counted with multiplicity, are
+\[
+ \{\rho^{\pm1}\zeta_3^{\pm1}\}=\{-1,-1,\rho,\rho^{-1}\}.
+\]
+The root $\rho$ therefore has odd total multiplicity.
+The joining factors are squares in every case.
+In fact, writing $\Phi_j$ for the $j$th cyclotomic polynomial, the complete odd parts are
+\[
+\begin{array}{c|cccc}
+ \text{character}&(1,0)&(0,1)&(1,1)&(1,-1)\\ \hline
+ \oddpart(P_\chi)&\Phi_3&\Phi_3\Phi_6&\Phi_6&\Phi_6
+\end{array}
+\]
+since precisely the second coordinate shifts the trefoil pair on the $15$ side.
+Corollary~\ref{cor:dual} excludes sliceness without computing a linking matrix.
+
+\begingroup\small
+\begin{thebibliography}{HKL}
+\bibitem[BCP]{BCP}
+M.~Borodzik, A.~Conway and W.~Politarczyk,
+\href{https://doi.org/10.1017/S0017089524000077}{Twisted Blanchfield pairings and twisted signatures III: Applications},
+Glasg. Math. J. \textbf{66} (2024), 501--540.
+\bibitem[GA]{GA}
+\emph{Metabelian Alexander torsion of GA-knots}, accompanying project note, \texttt{notes/ga-torsion.tex}.
+\bibitem[HKL]{HKL}
+M.~Hedden, P.~Kirk and C.~Livingston,
+\href{https://doi.org/10.4171/JEMS/330}{Non-slice linear combinations of algebraic knots},
+J. Eur. Math. Soc. \textbf{14} (2012), 1181--1208.
+\bibitem[KL]{KL}
+P.~Kirk and C.~Livingston,
+\href{https://doi.org/10.1016/S0040-9383(98)00039-1}{Twisted Alexander invariants, Reidemeister torsion, and Casson--Gordon invariants},
+Topology \textbf{38} (1999), 635--661.
+\bibitem[MP]{MP}
+A.~N.~Miller and M.~Powell,
+\href{https://msp.org/agt/2018/18-6/agt-v18-n6-p09-p.pdf}{Symmetric chain complexes, twisted Blanchfield pairings and knot concordance},
+Algebr. Geom. Topol. \textbf{18} (2018), 3425--3476.
+\end{thebibliography}
+\endgroup
+\end{document}
