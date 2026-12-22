@@ -8,13 +8,27 @@ vanishing on L. Every root of P_chi is a root of unity (Lemma 2), so by
 Proposition 4 the square condition does not depend on the coefficient
 field and is decided by the odd part of P_chi.
 
-SquareCertificate and square_certificate implement the exact odd-part
-algorithm of Section 5 of the note, with a self-checking certificate.
+This module currently provides the first two stages of
+IMPLEMENTATION-PLAN-twisted-sliceness.md:
+
+* SquareCertificate and square_certificate implement the exact odd-part
+  algorithm of Section 5 of the note, with a self-checking certificate.
+* SurgeryOrderCache computes odd(P_chi) for a character on a signed sum by
+  combining memoized component odd parts. By equation (1) and the
+  connected-sum formula of Section 5,
+
+      P_chi = D^(2 max(k-1, 0)) * prod_i P_(chi_i)   up to units,
+
+  so odd(P_chi) = odd(prod_i odd(P_(chi_i))).
 """
 
 from dataclasses import dataclass
 
+from sage.all import CyclotomicField, Integer, QQ, lcm, prod
 from sage.rings.polynomial.polynomial_ring import PolynomialRing_generic
+
+from gaknot.invariants.character import Character
+from gaknot.invariants.twisted_alexander import twisted_alexander_h1_order
 
 
 # ----------------------------------------------------------------------
@@ -150,3 +164,138 @@ def square_certificate(P):
     P = _validated_polynomial(P)
     odd, root = odd_part_and_root(P)
     return SquareCertificate(P.monic(), odd, root)
+
+
+# ----------------------------------------------------------------------
+# Step 2: zero-surgery orders modulo squares, with component caching
+# ----------------------------------------------------------------------
+
+def _cyclotomic_order(field):
+    """Return m with field == Q(zeta_m), using the order of its generator.
+
+    QQ, which arises for the trivial character, counts as Q(zeta_1).
+    """
+    if field is QQ:
+        return Integer(1)
+    return Integer(field.gen().multiplicative_order())
+
+
+def _to_common_field(polynomials):
+    """Move polynomials over cyclotomic fields into Q(zeta_L)[t], L the lcm.
+
+    Sage's coercion CyclotomicField(a) -> CyclotomicField(L) for a | L sends
+    zeta_a to zeta_L^(L/a), so both are evaluated at the standard complex
+    embeddings. This is the compatible choice required by Section 5 of the note.
+    """
+    order = lcm([_cyclotomic_order(P.base_ring()) for P in polynomials] or [1])
+    field = CyclotomicField(order)
+    return [P.change_ring(field) for P in polynomials]
+
+
+class SurgeryOrderCache:
+    r"""Odd parts of zero-surgery orders for characters in one cover degree.
+
+    For a character on a signed sum, the order of the filled manifold is
+    ``D^(2 max(k-1, 0))`` times the product of the component orders, where
+    ``k`` counts the nonzero restrictions (note, Section 5). The power of
+    ``D`` is a square, so the odd part of the whole order is the odd part of
+    the product of the component odd parts. Zero restrictions still
+    contribute their own orders.
+
+    Component certificates are memoized by cable description and character
+    values, ignoring the sign of the summand: the transported marking on the
+    orientation-reversed mirror gives the same order (note, Section 3).
+    """
+
+    def __init__(self, cover_degree):
+        """Create an empty cache for characters on n-fold covers.
+
+        Raises:
+            TypeError: The degree is not an integer.
+            ValueError: The degree is smaller than two.
+        """
+        if isinstance(cover_degree, bool) or not isinstance(cover_degree, (int, Integer)):
+            raise TypeError(f"cover_degree must be an integer, got {type(cover_degree)}.")
+        if cover_degree < 2:
+            raise ValueError(f"cover_degree must be at least two, got {cover_degree}.")
+        self._cover_degree = Integer(cover_degree)
+        self._components = {}
+
+    @property
+    def cover_degree(self):
+        """Return the cyclic degree n shared by all cached characters."""
+        return self._cover_degree
+
+    def __len__(self):
+        """Return the number of distinct component restrictions computed so far."""
+        return len(self._components)
+
+    def _validated_character(self, character):
+        if not isinstance(character, Character):
+            raise TypeError(f"Expected a Character object, got {type(character)}.")
+        if character.homology.cover_degree != self._cover_degree:
+            raise ValueError(
+                f"Character lives on a degree {character.homology.cover_degree} cover, "
+                f"but this cache uses degree {self._cover_degree}."
+            )
+        return character
+
+    def component_certificate(self, component_character):
+        """Return the memoized square certificate of one summand's surgery order.
+
+        Args:
+            component_character: A Character on a single signed iterated
+                torus knot, as produced by Character.restrict_to_component.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: The character has another cover degree or lives on
+                more than one summand.
+        """
+        character = self._validated_character(component_character)
+        knot = character.homology.knot
+        if len(knot) != 1:
+            raise ValueError("Expected a character on a single connected-sum component.")
+        _, cables = knot.description[0]
+        key = (tuple(tuple(pair) for pair in cables), tuple(character.values))
+        if key not in self._components:
+            order = twisted_alexander_h1_order(knot, character, zero_surgery=True)
+            self._components[key] = square_certificate(order)
+        return self._components[key]
+
+    def odd_part(self, character):
+        """Return odd(P_chi) for the whole knot, in Q(zeta_L)[t].
+
+        L is the lcm of the component coefficient fields, so the full order of
+        twisted_alexander_h1_order coerces into the same ring.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: The character has another cover degree.
+        """
+        character = self._validated_character(character)
+        parts = [
+            self.component_certificate(component).odd_part
+            for component in character.iter_component_characters()
+        ]
+        return odd_part(prod(_to_common_field(parts)))
+
+    def passes_square_test(self, character):
+        """Return whether P_chi is a square, i.e. whether its odd part is constant."""
+        return self.odd_part(character).degree() == 0
+
+    def full_certificate(self, character):
+        """Return the certificate of the full order P_chi, without component shortcuts.
+
+        Use this for stored obstruction certificates: it depends only on
+        twisted_alexander_h1_order for the whole knot.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: The character has another cover degree.
+        """
+        character = self._validated_character(character)
+        order = twisted_alexander_h1_order(
+            character.homology.knot, character, zero_surgery=True
+        )
+        return square_certificate(order)

@@ -127,6 +127,7 @@ from .invariants.twisted_alexander import (
 )
 from .invariants.twisted_sliceness import (
     SquareCertificate,
+    SurgeryOrderCache,
     odd_part,
     odd_part_and_root,
     square_certificate,
@@ -199,6 +200,7 @@ __all__ = [
     'twisted_alexander_iterated_torus_knot',
     'zero_surgery_twisted_alexander_iterated_torus_knot',
     'SquareCertificate',
+    'SurgeryOrderCache',
     'odd_part',
     'odd_part_and_root',
     'square_certificate',
