@@ -15,9 +15,11 @@ objects introduced earlier.
 | [`06_marchwicka_politarczyk_computation.ipynb`](06_marchwicka_politarczyk_computation.ipynb) | Theorem 1.1 of Marchwicka--Politarczyk, its eight-summand knot, primary linking forms, metabolizer interpretation, exhaustive isotropic-line searches, and optional text logging |
 | [`07_conway_kim_politarczyk_computation.ipynb`](07_conway_kim_politarczyk_computation.ipynb) | CKP `s`-levels, branched-cover character orbits, Proposition 3.2 representation matrices, Fox determinants, exterior and zero-surgery twisted Alexander representatives, cyclotomic root supports, and optional audit logging |
 | [`08_algebraic_sliceness_and_discriminants.ipynb`](08_algebraic_sliceness_and_discriminants.ipynb) | Collected cabling coordinates, the three algebraic-concordance orders (`1`, `2`, `Infinity`), local unramified inert-prime valuation parities, the level-30 relation `R_30` and its cabling dichotomy, optional exact cyclotomic discriminants, Yanagida's ordinary Blanchfield backend, and saturated relation lattices |
+| [`09_twisted_sliceness.ipynb`](09_twisted_sliceness.ipynb) | The twisted Alexander sliceness criterion in prime-power degrees, the certified obstruction for the Hedden--Kirk--Livingston knot, a ribbon control, deck invariance, several degrees, and optional logging |
 
 For the formulas behind notebooks 02 and 07, see the
-[mathematical note](../notes/ga-torsion.tex) and the
+[mathematical note](../notes/ga-torsion.tex); notebook 09 follows the
+[note on twisted sliceness](../notes/ga-twisted-sliceness.tex). See also the
 [guide to the implementation and regression tests](../README.md#twisted-alexander-calculations).
 
 ## Starting Jupyter with SageMath
