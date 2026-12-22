@@ -158,10 +158,15 @@ def test_invariance_can_be_turned_off():
 
 def test_search_limit_is_recorded_as_incomplete():
     knot = Knot.torus_knot(3, 4)
-    result = twisted_sliceness_obstruction(knot + (-knot), 4, search_limit=2)
+    result = twisted_sliceness_obstruction(knot + (-knot), 4, search_limit=2, rigid=False)
     record = result.record(3)
     assert not record.search_complete and not record.obstructed
     assert record.reason == "search limit reached"
+    assert result.verdict == "inconclusive"
+    result = twisted_sliceness_obstruction(knot + (-knot), 4, search_limit=2)
+    record = result.record(3)
+    assert not record.block_search.complete and not record.obstructed
+    assert record.reason == "block search limit reached"
     assert result.verdict == "inconclusive"
 
 

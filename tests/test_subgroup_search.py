@@ -272,17 +272,26 @@ def test_order_nine_characters_obstruct_where_subspaces_pass(sign):
     )
     assert search.total_subgroups == 16
     assert search.reason == "no invariant subgroup of order 3^2 has every character passing"
-    assert twisted_sliceness_obstruction(knot, 2).verdict == "inconclusive"
-    result = twisted_sliceness_obstruction(knot, 2, exact_subgroups=True)
+    assert twisted_sliceness_obstruction(knot, 2, rigid=False).verdict == "inconclusive"
+    result = twisted_sliceness_obstruction(knot, 2, exact_subgroups=True, rigid=False)
     record = result.record(3)
     assert result.is_obstructed and result.obstructing_primes == (3,)
     assert record.subgroup_search.candidates_exist
     assert len(record.subgroup_certificates) == 12
     assert result.verify()
+    # By default the block search of Step 13 decides it, with the same verdicts.
+    result = twisted_sliceness_obstruction(knot, 2)
+    record = result.record(3)
+    assert result.is_obstructed and record.subgroup_search is None
+    assert record.block_search.obstructed and record.block_search.uses_rigidity
+    assert record.block_search.failing_subgroups == search.failing_subgroups
+    assert len(record.block_certificates) == 12
+    assert result.verify()
+
 
 def test_verify_rejects_a_forged_subgroup_obstruction():
     knot = Knot.torus_knot(2, 9)
-    result = twisted_sliceness_obstruction(knot + (-knot), 2, exact_subgroups=True)
+    result = twisted_sliceness_obstruction(knot + (-knot), 2, exact_subgroups=True, rigid=False)
     record = result.record(3)
     assert record.subgroup_search.witness is not None
     forged_search = dataclasses.replace(record.subgroup_search, witness=None)
@@ -305,12 +314,21 @@ def test_verify_rejects_a_forged_subgroup_obstruction():
 )
 def test_k_sharp_minus_k_survives_the_exact_search(knot, degrees):
     for n in degrees:
-        result = twisted_sliceness_obstruction(knot + (-knot), n, exact_subgroups=True)
+        result = twisted_sliceness_obstruction(
+            knot + (-knot), n, exact_subgroups=True, rigid=False
+        )
         assert result.verdict == "inconclusive"
         searched = [r for r in result.primes if r.subgroup_search is not None]
         assert searched
         for record in searched:
             assert record.subgroup_search.complete and record.subgroup_search.witness
+        # The block search of Step 13 subsumes Step 7 and survives as well.
+        result = twisted_sliceness_obstruction(knot + (-knot), n, exact_subgroups=True)
+        assert result.verdict == "inconclusive"
+        assert all(r.subgroup_search is None for r in result.primes)
+        for record in result.primes:
+            if record.block_search is not None:
+                assert record.block_search.complete and record.block_search.witness
 
 
 def test_exact_search_runs_only_for_higher_exponents():

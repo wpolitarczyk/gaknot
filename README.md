@@ -803,7 +803,18 @@ characters of dimension between $\lceil \kappa/e \rceil$ and $\kappa$ has
 every line passing the square test, where $|H_q| = q^{2\kappa}$ and $q^e$ is
 the exponent of $H_q$. With `exact_subgroups=True`, primes of higher exponent
 are also searched for a deck-invariant subgroup of characters of order exactly
-$q^\kappa$, testing characters of every order. Characters are grouped into
+$q^\kappa$, testing characters of every order. By default (`rigid=True`) a
+prime the subspace search leaves open is instead searched over sums of
+invariant submodules of the blocks $H_u$, testing characters of every order.
+A candidate group $\Xi$ must satisfy
+$\operatorname{type}(\Xi_u) = \operatorname{type}(C_{-u}/\Xi_{-u})$ on every
+block, where $C_u$ holds the characters supported on $H_u$; this holds for the
+annihilator of a metabolizer of any invariant linking form, so the obstruction
+needs no form. On elementary blocks it says $\xi_u + \xi_{-u} = d_u$ for every
+dual pair, and in odd degree the rigidity of equivariant linking forms
+(Politarczyk, arXiv:2612.12781, Thm. 5.2.6) shows that no better filter is
+available without the form. This search replaces `exact_subgroups`, and
+`rigid=False` restores the earlier behaviour. Characters are grouped into
 deck and Galois orbits so that each orbit costs one twisted computation, and a
 line is evaluated only when the search reaches it, so a witness found early
 leaves most lines untouched. An obstructed record stores the full order
