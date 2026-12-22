@@ -25,7 +25,12 @@ TEST_TARGET := $(if $(strip $(TEST_FILE)),$(TEST_FILE),tests/)
 NOTEBOOK_FILE ?=
 NOTEBOOK_TARGET := $(if $(strip $(NOTEBOOK_FILE)),$(NOTEBOOK_FILE),notebooks)
 
-.PHONY: test notebooks benchmark_signature clean clean_notebooks prep_commit check_env install build
+.PHONY: test notebooks benchmark_signature clean clean_notebooks prep_commit check_env install build docs doctest
+
+# Documentation is built by Sphinx into DOCS_BUILD. Warnings fail the build.
+# Doctests are the ``sage:`` examples in the docstrings of the active sources.
+DOCS_BUILD ?= docs/_build
+DOCTEST_FILES := $(SAGE_FILES) src/gaknot/utils/utility.py
 
 # Check that a Sage installation is available. The recommended Conda
 # environment is named sage_env, but native and differently named Sage
@@ -71,11 +76,21 @@ clean:
 	find src/gaknot -name "*.sage.py" -delete
 	find src/gaknot tests scripts benchmarks -name "__pycache__" -type d -exec rm -rf {} +
 	find src tests scripts benchmarks -name "*.pyc" -delete
+	rm -rf "$(DOCS_BUILD)"
 
 # Remove saved outputs, execution counts, and transient execution metadata
 # from every current and historical notebook in the repository.
 clean_notebooks:
 	python3 scripts/clean_notebooks.py
+
+# Build the HTML documentation, including the API reference, into
+# $(DOCS_BUILD)/html. autodoc imports the preparsed modules.
+docs: build | check_env
+	PYTHONPATH=src sage -python -m sphinx -W --keep-going -b html docs "$(DOCS_BUILD)/html"
+
+# Run the ``sage:`` examples in the docstrings of the active sources.
+doctest: build | check_env
+	PYTHONPATH=src sage -t $(DOCTEST_FILES)
 
 # Perform all pre-commit cleanup steps
 prep_commit: clean clean_notebooks

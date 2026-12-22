@@ -923,6 +923,12 @@ make test TEST_FILE=tests/test_character.py TEST_VERBOSITY=-v
 make notebooks
 make notebooks NOTEBOOK_FILE=notebooks/02_branched_covers_and_characters.ipynb
 
+# Run the sage: examples in the docstrings with Sage's doctest runner.
+make doctest
+
+# Build the HTML documentation and API reference into docs/_build/html.
+make docs
+
 # Run performance measurements without machine-dependent pass/fail limits.
 make benchmark_signature
 
@@ -935,6 +941,11 @@ tests because timings depend on the machine and current load. `TEST_FILE` may
 also be a pytest node id, for example
 `tests/test_character.py::test_character_values_are_defensively_copied`, when
 only one test function should run.
+
+The documentation is built by Sphinx, which ships with Sage, from `docs/`.
+Its API reference is generated from the docstrings, which use Google-style
+sections and `sage:` examples. Warnings fail the build, and each documented
+object links to its `.sage` source on GitHub.
 
 ## Citing `gaknot`
 

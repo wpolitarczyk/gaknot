@@ -33,12 +33,15 @@ def mod_one(n):
     clamped to ``0`` rather than returning ``1.0``.
 
     Examples:
-        sage: mod_one(9 + 3/4)
-        3/4
-        sage: mod_one(-9 + 3/4)
-        3/4
-        sage: mod_one(-3/4)
-        1/4
+        ::
+
+            sage: from gaknot.utils.utility import mod_one
+            sage: mod_one(9 + 3/4)
+            3/4
+            sage: mod_one(-9 + 3/4)
+            3/4
+            sage: mod_one(-3/4)
+            1/4
     """
     result = n - floor(n)
     if result >= 1:
@@ -103,22 +106,34 @@ def alexander_polynomial_iterated_knot(desc):
 
 
 def import_sage(module_name, package=None, path=''):
-    r"""Import or reload SageMath modules with preparse if the sage file exist.
+    r"""Import or reload a Sage module, preparsing its ``.sage`` file first.
 
-    Arguments:
-        module_name - name of the module (without file extension!)
-        package - use only if module is used as a part of a package
-    Return:
-        module
+    If ``module_name.sage`` exists, it is preparsed with ``sage --preparse``
+    into ``module_name.py``, replacing any earlier copy. Otherwise an
+    existing ``module_name.py`` is used. A module that is already imported
+    is reloaded. Only the legacy scripts use this; the package itself is
+    preparsed by ``make build``.
+
+    Args:
+        module_name: Name of the module, without a file extension.
+        package: Dotted package name, when the module belongs to a package.
+            Its components are appended to ``path``.
+        path: Directory in which the files are looked up.
+
+    Returns:
+        The imported or reloaded module.
+
     Raises:
         EnvironmentError: If ``sage`` is required for preparsing and not on PATH.
         FileNotFoundError: If neither the ``.sage`` nor ``.py`` file exists.
         subprocess.CalledProcessError: If ``sage --preparse`` fails.
-    Examples:
 
-        from utility import import_sage
-         # equivalent to import module_name as my_prefered_shortcut
-        my_prefered_shortcut = import_sage('module_name')
+    Examples:
+        Import ``signature.sage`` from the current directory, as
+        ``import signature as sg`` would for a Python module::
+
+            from utility import import_sage
+            sg = import_sage("signature")
     """
     
     logging.info("\n\nimport_sage called with arguments:" +
