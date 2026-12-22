@@ -829,7 +829,14 @@ groups must then annihilate an isotropic subgroup of the right order, and an
 `inconclusive` record names the surviving metabolizer. The driver checks that
 the form is well defined, symmetric, nonsingular and deck-invariant, but it
 cannot check that it is the true linking form, so an obstruction that needs
-the form is reported as conditional:
+the form is reported as conditional. In odd degree a supplied form is rarely
+worth the trouble: the module determines the form up to equivariant isometry
+(Politarczyk, arXiv:2612.12781, Thm. 5.2.6), so the default block search
+already uses everything the module and the isometry class of the form can
+give; a supplied form only says which of these isometric forms is the true one.
+The note proves this for elementary blocks. The example below is in degree
+two, where the form on the singular block `t + 1` is not determined by the
+module and a supplied form matters:
 
 ```python
 from gaknot import BranchedCoverHomology, StructuralLinkingForm

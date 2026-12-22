@@ -70,6 +70,12 @@ possible invariant for every generalized algebraic knot.
   replaces the `exact_subgroups` search, so the cable sum above is now
   obstructed by default. It is skipped when the subspace witness already
   satisfies the filter; pass `rigid=False` for the earlier behaviour.
+- Add the block lemma to the [mathematical note](notes/ga-twisted-sliceness.tex),
+  with proof: the annihilator of a metabolizer of any invariant form satisfies
+  the blockwise type condition, and on elementary blocks every subgroup that
+  satisfies it annihilates a metabolizer of some invariant form. The parity
+  test is stated as a corollary. In odd degree, rigidity makes the
+  `linking_form=` option unnecessary for anything the module decides.
 - Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
   control, in notebook 09.
 
