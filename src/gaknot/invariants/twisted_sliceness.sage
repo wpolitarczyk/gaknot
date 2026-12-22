@@ -505,7 +505,8 @@ def _line_tuples(prime, rank):
     return lines
 
 
-def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5, candidates=None):
+def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5, candidates=None,
+                     maximum=None):
     r"""Find a subspace of ``F_q^rank`` of dimension ``>= target`` with all lines passing.
 
     Args:
@@ -521,6 +522,8 @@ def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5, candi
         limit: The maximal number of search nodes.
         candidates: With a verdict function, every normalized line in
             increasing order, e.g. ``_line_tuples(prime, rank)``.
+        maximum: Optional largest admissible dimension; larger subspaces
+            are pruned before their lines are tested.
 
     Returns:
         ``(witness, nodes)`` where ``witness`` is the echelonized subspace or
@@ -586,6 +589,8 @@ def _search_subspace(prime, rank, passing, target, dual=None, limit=10**5, candi
             if vector in subspace or not verdict(order[index]):
                 continue
             larger = extend(subspace, vector)
+            if maximum is not None and larger.dimension() > maximum:
+                continue
             key = tuple(tuple(int(x) for x in row) for row in larger.basis_matrix().rows())
             if best_start.get(key, len(order) + 1) <= index + 1:
                 continue
@@ -612,10 +617,16 @@ class SubspaceSearchResult:
     found no witness. A witness does not show that a metabolizer passes:
     the search ignores isotropy and higher-order characters.
 
+    Admissible dimensions run from ``target_dimension`` to ``half_rank``:
+    the annihilator of a metabolizer has order ``q^kappa``, so its
+    order-``q`` part has dimension at most ``kappa``. When
+    ``candidates_exist`` is false, no invariant subspace of an admissible
+    dimension exists at all, and no square verdict was needed.
+
     ``passing_lines`` and ``failing_lines`` list the lines whose verdict the
     search asked for, out of ``total_lines``. A complete search without a
     witness asks for every line, since it tries each one from the empty
-    subspace.
+    subspace, unless no candidate subspace exists.
     """
 
     prime: Integer
@@ -630,6 +641,7 @@ class SubspaceSearchResult:
     passing_lines: tuple
     failing_lines: tuple
     total_lines: int
+    candidates_exist: bool = True
 
     @property
     def obstructed(self):
@@ -644,6 +656,11 @@ class SubspaceSearchResult:
         if self.witness is not None:
             kind = "an invariant" if self.invariant else "a"
             return f"{kind} subspace of dimension {len(self.witness)} passes"
+        if not self.candidates_exist:
+            return (
+                f"no invariant subspace of dimension between {self.target_dimension} "
+                f"and {self.half_rank} exists, so H_1 has no invariant metabolizer"
+            )
         if not self.passing_lines:
             return f"every order-{self.prime} character fails the square test"
         return (
@@ -655,8 +672,8 @@ class SubspaceSearchResult:
 def search_passing_subspace(table, *, invariant=True, limit=10**5):
     r"""Decide one prime by Corollary 5 of the note, without a linking matrix.
 
-    Search for a subspace of order-``q`` characters of dimension at least
-    ``ceil(kappa/e)``, invariant under the dual deck action when
+    Search for a subspace of order-``q`` characters of dimension between
+    ``ceil(kappa/e)`` and ``kappa``, invariant under the dual deck action when
     ``invariant`` is true, all of whose lines pass. A line is evaluated
     through ``table``, whose deck orbits keep the number of twisted
     computations small, only when the search reaches it, so a witness found
@@ -699,13 +716,28 @@ def search_passing_subspace(table, *, invariant=True, limit=10**5):
 
     candidates = _line_tuples(space.prime, space.rank)
     dual = table.deck.order_q_dual_matrix(space) if invariant else None
-    try:
-        witness, nodes = _search_subspace(
-            space.prime, space.rank, passes, target, dual, limit, candidates
-        )
-        complete = True
-    except _SearchLimitReached:
-        witness, nodes, complete = None, int(limit), False
+    exists = True
+    if invariant:
+        # A group-theoretic check first: without any invariant subspace of an
+        # admissible dimension there is no invariant metabolizer.
+        try:
+            some, _ = _search_subspace(
+                space.prime, space.rank, lambda line: True, target, dual, limit,
+                candidates, kappa,
+            )
+            exists = some is not None
+        except _SearchLimitReached:
+            exists = True
+    if exists:
+        try:
+            witness, nodes = _search_subspace(
+                space.prime, space.rank, passes, target, dual, limit, candidates, kappa
+            )
+            complete = True
+        except _SearchLimitReached:
+            witness, nodes, complete = None, int(limit), False
+    else:
+        witness, nodes, complete = None, 0, True
     if witness is not None:
         witness = tuple(tuple(int(x) for x in row) for row in witness.basis_matrix().rows())
     return SubspaceSearchResult(
@@ -721,6 +753,7 @@ def search_passing_subspace(table, *, invariant=True, limit=10**5):
         passing_lines=tuple(sorted(line for line, ok in verdicts.items() if ok)),
         failing_lines=tuple(sorted(line for line, ok in verdicts.items() if not ok)),
         total_lines=len(candidates),
+        candidates_exist=exists,
     )
 
 
@@ -925,7 +958,8 @@ class TwistedSlicenessResult:
             limit = max(record.nodes, DEFAULT_SEARCH_LIMIT)
             try:
                 witness, _ = _search_subspace(
-                    space.prime, space.rank, passing, target, dual, limit=limit
+                    space.prime, space.rank, passing, target, dual, limit=limit,
+                    maximum=space.half_rank,
                 )
             except _SearchLimitReached:
                 raise ValueError(
