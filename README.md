@@ -113,7 +113,7 @@ If `gaknot` is used to obtain or verify calculations reported in a
 mathematical paper, please cite the software itself. A suggested citation is:
 
 > Wojciech Politarczyk and Maria Marchwicka, *gaknot: Generalized Algebraic
-> Knot Invariants*, SageMath software package, version 1.2.0,
+> Knot Invariants*, SageMath software package, version 1.3.0,
 > [https://github.com/wpolitarczyk/gaknot](https://github.com/wpolitarczyk/gaknot),
 > accessed DATE.
 
@@ -126,14 +126,14 @@ entry may be written as follows:
   title        = {{gaknot}: Generalized Algebraic Knot Invariants},
   howpublished = {SageMath software package},
   year         = {2026},
-  note         = {Version 1.2.0; accessed DATE},
+  note         = {Version 1.3.0; accessed DATE},
   url          = {https://github.com/wpolitarczyk/gaknot}
 }
 ```
 
 Replace `DATE` with the date on which the software was accessed. For
 reproducibility, please also identify the exact release tag or Git commit used
-when it differs from version 1.2.0. If an archival DOI is assigned in the
+when it differs from version 1.3.0. If an archival DOI is assigned in the
 future, the DOI should be included in place of, or alongside, the repository
 URL.
 
