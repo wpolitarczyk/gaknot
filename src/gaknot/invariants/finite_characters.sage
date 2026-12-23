@@ -8,7 +8,8 @@ order is supported on a single ``H_q``. Each prime can therefore be
 treated separately.
 
 This module records the characters of one ``H_q`` in the *structural*
-basis of :class:`BranchedCoverHomology`, never in a canonical Smith form,
+basis of :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`,
+never in a canonical Smith form,
 because the twisted order depends on the marked character (note,
 Section 7, "Coordinates"). For structural factors ``Z/d_i``, the
 ``q``-primary part is ``⊕_i Z/q^(v_q(d_i))`` over the positions with
@@ -91,9 +92,23 @@ def _validated_finite_homology(homology):
 def homology_order(homology):
     """Return ``|H_1(Sigma_n K)|`` for a finite branched-cover homology group.
 
+    Args:
+        homology: A :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+
+    Returns:
+        Integer: The order of the group.
+
     Raises:
         TypeError: The argument is not a BranchedCoverHomology.
         ValueError: The group has a free summand.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot, homology_order
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: homology_order(BranchedCoverHomology(K, 2))
+            15
     """
     homology = _validated_finite_homology(homology)
     return prod((Integer(d) for d in homology.all_invariant_factors), Integer(1))
@@ -102,8 +117,22 @@ def homology_order(homology):
 def character_order(character):
     """Return the exact order of a character, the lcm of its value denominators.
 
+    Args:
+        character: A :class:`~gaknot.invariants.character.Character`.
+
+    Returns:
+        Integer: The order of ``character`` in the character group.
+
     Raises:
         TypeError: The argument is not a Character.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot, character_order
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: character_order(Character(BranchedCoverHomology(K, 2), [[[1/3]], [[2/5]]]))
+            15
     """
     if not isinstance(character, Character):
         raise TypeError(f"Expected a Character object, got {type(character)}.")
@@ -123,6 +152,27 @@ class PrimaryCharacterSpace:
     The characters of order dividing ``q`` form the vector space
     ``F_q^rank``; :meth:`character_from_vector` and
     :meth:`vector_from_character` identify the two descriptions.
+
+    Attributes:
+        homology: The finite branched-cover homology group.
+        prime: The prime ``q``.
+        indices: The structural positions ``i`` with ``q | d_i``.
+        exponents: The valuations ``v_q(d_i)`` at those positions.
+
+    Examples:
+        The three-fold cover of ``T(3,4)`` has ``H_2 = (Z/4Z)^2``::
+
+            sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot, PrimaryCharacterSpace
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: space = PrimaryCharacterSpace(H, 2)
+            sage: space.indices, space.exponents
+            ((0, 1), (2, 2))
+            sage: space.rank, space.exponent, space.half_rank
+            (2, 2, 2)
+            sage: space.character([1, 1], level=2)
+            Character(values=[1/4, 1/4])
+            sage: space.character_from_vector([1, 1])
+            Character(values=[1/2, 1/2])
     """
 
     homology: BranchedCoverHomology
@@ -207,7 +257,7 @@ class PrimaryCharacterSpace:
             level: The power ``a >= 1`` of ``q`` killing the character.
 
         Returns:
-            The :class:`Character` with value ``k_j / q^min(exponents[j], a)``
+            The :class:`~gaknot.invariants.character.Character` with value ``k_j / q^min(exponents[j], a)``
             at ``indices[j]`` and zero at every other structural position.
 
         Raises:
@@ -236,6 +286,10 @@ class PrimaryCharacterSpace:
             character: A Character on ``homology``.
             level: The power of ``q`` used for the description; defaults to
                 ``exponent``, which describes every character of ``H_q``.
+
+        Returns:
+            tuple: The numerators ``k_j``, reduced modulo
+            ``q^min(exponents[j], level)``.
 
         Raises:
             TypeError: The argument is not a Character.
@@ -269,6 +323,13 @@ class PrimaryCharacterSpace:
     def character_from_vector(self, vector):
         """Return the character of order dividing ``q`` with these F_q coordinates.
 
+        Args:
+            vector: A vector, or list, of ``rank`` entries of ``F_q``.
+
+        Returns:
+            Character: The character with value ``vector[j] / q`` at
+            ``indices[j]``.
+
         Raises:
             ValueError: The vector has the wrong length or field.
         """
@@ -281,6 +342,12 @@ class PrimaryCharacterSpace:
 
     def vector_from_character(self, character):
         """Return the F_q coordinates of a character of order dividing ``q``.
+
+        Args:
+            character: A character of ``H_q`` killed by ``q``.
+
+        Returns:
+            A vector in :meth:`order_q_space`.
 
         Raises:
             TypeError: The argument is not a Character.
@@ -296,10 +363,26 @@ def primary_character_spaces(homology):
     the order of ``H_1`` is prime to ``p`` (note, Section 2); this is checked
     as an internal consistency condition.
 
+    Args:
+        homology: A finite
+            :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+
+    Returns:
+        tuple: One :class:`PrimaryCharacterSpace` per prime dividing
+        ``|H_1|``.
+
     Raises:
         TypeError: The argument is not a BranchedCoverHomology.
         ValueError: The group has a free summand.
         ArithmeticError: A prime-power degree ``p^nu`` has ``p | |H_1|``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot, primary_character_spaces
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: [(space.prime, space.indices) for space in primary_character_spaces(BranchedCoverHomology(K, 2))]
+            [(3, (0,)), (5, (1,))]
     """
     order = homology_order(homology)
     degree = homology.cover_degree
@@ -454,10 +537,31 @@ class DeckAction:
     values ``x`` and a group element ``g`` with matrix ``G``. The deck group
     acts on characters by ``chi -> chi o s^(-1)`` (note, Section 6), and
     ``s^(-1) = s^(n-1)``.
+
+    Examples:
+        On the three-fold cover of ``T(3,4)`` the deck generator has order
+        three::
+
+            sage: from gaknot import BranchedCoverHomology, DeckAction, GeneralizedAlgebraicKnot
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: s = DeckAction(H)
+            sage: s.matrix
+            [0 3]
+            [1 3]
+            sage: s.factors
+            (4, 4)
+            sage: s.power(3) == identity_matrix(ZZ, 2)
+            True
+            sage: s.apply(H.element([1, 0]))
+            BranchedCoverHomologyElement(homology=BranchedCoverHomology(knot='T(3,4)', N=3), values=[0, 1])
     """
 
     def __init__(self, homology):
         """Compute the deck matrix of a branched-cover homology group.
+
+        Args:
+            homology: A
+                :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
 
         Raises:
             TypeError: The argument is not a BranchedCoverHomology.
@@ -509,7 +613,16 @@ class DeckAction:
     def power(self, exponent):
         """Return the row-reduced matrix of ``s^exponent`` for any integer exponent.
 
-        Negative exponents use ``s^(-1) = s^(n-1)``.
+        Negative exponents use ``s^(-1) = s^(n-1)``.  Powers are cached.
+
+        Args:
+            exponent: Any integer.
+
+        Returns:
+            An immutable integer matrix, with row ``i`` reduced modulo ``d_i``.
+
+        Raises:
+            TypeError: ``exponent`` is not an integer.
         """
         if isinstance(exponent, bool) or not isinstance(exponent, (int, Integer)):
             raise TypeError(f"exponent must be an integer, got {type(exponent)}.")
@@ -522,6 +635,13 @@ class DeckAction:
 
     def apply(self, element, exponent=1):
         """Return ``s^exponent`` applied to a homology element.
+
+        Args:
+            element: An element of :attr:`homology`.
+            exponent: The power of ``s``; defaults to one.
+
+        Returns:
+            BranchedCoverHomologyElement: The translated element.
 
         Raises:
             TypeError: The argument is not a homology element.
@@ -536,6 +656,13 @@ class DeckAction:
 
     def translate_character(self, character, exponent=1):
         """Return ``chi o s^(-exponent)``, the deck translate of a character.
+
+        Args:
+            character: A character on :attr:`homology`.
+            exponent: The power of the deck action; defaults to one.
+
+        Returns:
+            Character: The translated character.
 
         Raises:
             TypeError: The argument is not a Character.
@@ -564,6 +691,13 @@ class DeckAction:
         ``s^(-exponent)`` in rows of ``H_q`` are defined modulo ``d_i``, hence
         modulo ``q``.
 
+        Args:
+            space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+            exponent: The power of the deck action; defaults to one.
+
+        Returns:
+            A ``rank x rank`` matrix over ``GF(q)``.
+
         Raises:
             TypeError: ``space`` is not a PrimaryCharacterSpace.
             ValueError: It belongs to another homology group.
@@ -588,6 +722,13 @@ class DeckAction:
         Row ``j`` holds the numerators of the translate of the ``j``-th basis
         character.
 
+        Args:
+            space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+            exponent: The power of the deck action; defaults to one.
+
+        Returns:
+            tuple: The rows of ``M``, as tuples of Python integers.
+
         Raises:
             TypeError: ``space`` is not a PrimaryCharacterSpace.
             ValueError: It belongs to another homology group.
@@ -609,6 +750,13 @@ def deck_action(homology):
     """Return the :class:`DeckAction` of a branched-cover homology group.
 
     See :class:`DeckAction` for the conventions and errors.
+
+    Args:
+        homology: A
+            :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+
+    Returns:
+        DeckAction: The deck generator on ``homology``.
     """
     return DeckAction(homology)
 
@@ -638,9 +786,29 @@ def subgroup_key(space, character):
     so two characters have the same key exactly when they generate the same
     cyclic subgroup.
 
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+        character: A nonzero character of ``H_q``.
+
+    Returns:
+        tuple: Exact rationals, one per entry of ``space.indices``.
+
     Raises:
         TypeError: As for :meth:`PrimaryCharacterSpace.numerators`.
         ValueError: The character is zero or not a character of ``H_q``.
+
+    Examples:
+        ``3/4`` is a unit multiple of ``1/4``::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, canonical_generator, subgroup_key)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: space = PrimaryCharacterSpace(H, 2)
+            sage: chi = space.character([3, 3], level=2)
+            sage: subgroup_key(space, chi)
+            (1/4, 1/4)
+            sage: canonical_generator(space, chi)
+            Character(values=[1/4, 1/4])
     """
     return _primary_values(space, canonical_generator(space, character))
 
@@ -650,7 +818,15 @@ def canonical_generator(space, character):
 
     The generators of the cyclic subgroup of a character of order ``m`` are
     its multiples by units modulo ``m``. All of them have conjugate twisted
-    orders and the same square verdict.
+    orders and the same square verdict.  See :func:`subgroup_key` for an
+    example.
+
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+        character: A nonzero character of ``H_q``.
+
+    Returns:
+        Character: The canonical generator of ``<character>``.
 
     Raises:
         TypeError: The argument is not a Character.
@@ -674,6 +850,24 @@ def projective_points(space):
     These are the order-``q`` characters of ``H_q`` up to rescaling, and
     their characters are exactly the canonical generators of the subgroups of
     order ``q``. The order is deterministic.
+
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+
+    Returns:
+        tuple: Immutable vectors of :meth:`PrimaryCharacterSpace.order_q_space`,
+        ``(q^rank - 1)/(q - 1)`` of them.
+
+    Raises:
+        TypeError: ``space`` is not a PrimaryCharacterSpace.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot, PrimaryCharacterSpace, projective_points
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: projective_points(PrimaryCharacterSpace(H, 2))
+            ((0, 1), (1, 0), (1, 1))
     """
     if not isinstance(space, PrimaryCharacterSpace):
         raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
@@ -697,9 +891,29 @@ def cyclic_subgroup_generators(space, level=None):
     then by values. ``level`` defaults to ``space.exponent``, giving every
     cyclic subgroup of the character group of ``H_q``.
 
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+        level: The power of ``q`` killing the subgroups; defaults to
+            ``space.exponent``.
+
+    Returns:
+        tuple: One canonical :class:`~gaknot.invariants.character.Character`
+        per subgroup.
+
     Raises:
         TypeError: ``space`` is not a PrimaryCharacterSpace.
         ValueError: ``level`` is not a positive integer.
+
+    Examples:
+        ``(Z/4Z)^2`` has three subgroups of order two and six cyclic
+        subgroups of order four::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, cyclic_subgroup_generators)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: space = PrimaryCharacterSpace(H, 2)
+            sage: len(cyclic_subgroup_generators(space, level=1)), len(cyclic_subgroup_generators(space))
+            (3, 9)
     """
     if not isinstance(space, PrimaryCharacterSpace):
         raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
@@ -736,10 +950,28 @@ def deck_orbit(space, deck, character):
     order of first appearance, starting with the canonical generator of
     ``<chi>``. All of them have equal twisted orders.
 
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+        deck: The :class:`DeckAction` on the same homology group.
+        character: A nonzero character of ``H_q``.
+
+    Returns:
+        tuple: Canonical generators, one per subgroup in the orbit.
+
     Raises:
         TypeError: An argument has the wrong type.
         ValueError: The deck action or the character belongs to another
             group, or the character is zero.
+
+    Examples:
+        The three lines of ``F_2^2`` form one orbit for ``T(3,4)``::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, deck_action, deck_orbit)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: space = PrimaryCharacterSpace(H, 2)
+            sage: deck_orbit(space, deck_action(H), space.character_from_vector([1, 0]))
+            (Character(values=[1/2, 0]), Character(values=[1/2, 1/2]), Character(values=[0, 1/2]))
     """
     _validated_deck(space, deck)
     orbit = {}
@@ -757,6 +989,29 @@ def deck_orbits(space, deck, characters):
     Orbits appear in the order of their first member in ``characters``; every
     subgroup generated by an entry of ``characters`` occurs in exactly one
     orbit, which may contain subgroups not generated by any entry.
+
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+        deck: The :class:`DeckAction` on the same homology group.
+        characters: Nonzero characters of ``H_q``.
+
+    Returns:
+        tuple: The orbits, each a tuple of canonical generators.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+        ValueError: As for :func:`deck_orbit`.
+
+    Examples:
+        The nine cyclic subgroups for ``T(3,4)`` fall into three orbits::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, cyclic_subgroup_generators, deck_action, deck_orbits)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: space = PrimaryCharacterSpace(H, 2)
+            sage: orbits = deck_orbits(space, deck_action(H), cyclic_subgroup_generators(space))
+            sage: [len(orbit) for orbit in orbits]
+            [3, 3, 3]
     """
     _validated_deck(space, deck)
     seen, orbits = set(), []
@@ -795,13 +1050,37 @@ class StructuralLinkingForm:
     :class:`PrimaryCharacterSpace`: ``c_j`` modulo ``q^exponents[j]``
     stands for the element with structural coordinate
     ``c_j * d_i / q^exponents[j]`` at ``i = indices[j]``.
+
+    Examples:
+        The form ``lambda ⊕ -lambda`` on the double cover of
+        ``T(2,3) # -T(2,3)`` has the diagonal as a metabolizer::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, StructuralLinkingForm, deck_action)
+            sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: H = BranchedCoverHomology(trefoil - trefoil, 2)
+            sage: form = StructuralLinkingForm.diagonal(H, [1, -1])
+            sage: form.pairing
+            [1/3   0]
+            [  0 2/3]
+            sage: form.is_deck_invariant(deck_action(H))
+            True
+            sage: form.pair(H.element([1, 1]), H.element([1, 1]))
+            0
+            sage: space = PrimaryCharacterSpace(H, 3)
+            sage: form.annihilator(space, [(1, 1)])
+            (((1, 2),), 3)
+            sage: test = form.metabolizer_test(space)
+            sage: test([(1, 1)]), test([(1, 0)])
+            (True, False)
     """
 
     def __init__(self, homology, pairing):
         """Validate and store a pairing matrix.
 
         Args:
-            homology: A finite BranchedCoverHomology.
+            homology: A finite
+                :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
             pairing: A square matrix, or list of rows, of rationals.
 
         Raises:
@@ -843,7 +1122,20 @@ class StructuralLinkingForm:
 
     @classmethod
     def diagonal(cls, homology, numerators):
-        """Return the form with ``lambda(e_i, e_i) = numerators[i] / d_i`` and no cross terms."""
+        """Return the form with ``lambda(e_i, e_i) = numerators[i] / d_i`` and no cross terms.
+
+        Args:
+            homology: A finite
+                :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+            numerators: Integers, one per structural generator.
+
+        Returns:
+            StructuralLinkingForm: The diagonal form.
+
+        Raises:
+            TypeError: ``numerators`` is not a list or tuple.
+            ValueError: As for the constructor, or the length is wrong.
+        """
         homology = _validated_finite_homology(homology)
         factors = [Integer(d) for d in homology.all_invariant_factors]
         if not isinstance(numerators, (list, tuple)) or len(numerators) != len(factors):
@@ -875,6 +1167,13 @@ class StructuralLinkingForm:
         depend only on the knot and the degree, so the pairing carries over
         to a group computed separately for the same data.
 
+        Args:
+            homology: Another homology group for the same knot and degree.
+
+        Returns:
+            StructuralLinkingForm: The form on ``homology``, or ``self`` if
+            ``homology`` is already its group.
+
         Raises:
             TypeError: The argument is not a BranchedCoverHomology.
             ValueError: It belongs to another knot or degree, or has other
@@ -894,7 +1193,15 @@ class StructuralLinkingForm:
         return StructuralLinkingForm(homology, self._pairing)
 
     def pair(self, x, y):
-        """Return ``lambda(x, y)`` in ``[0, 1)`` for structural coordinate vectors or elements."""
+        """Return ``lambda(x, y)`` in ``[0, 1)`` for structural coordinate vectors or elements.
+
+        Args:
+            x: A structural coordinate vector or a homology element.
+            y: A structural coordinate vector or a homology element.
+
+        Returns:
+            The value as an exact rational in ``[0, 1)``.
+        """
         x = list(x.values) if isinstance(x, BranchedCoverHomologyElement) else list(x)
         y = list(y.values) if isinstance(y, BranchedCoverHomologyElement) else list(y)
         size = self._pairing.nrows()
@@ -908,7 +1215,14 @@ class StructuralLinkingForm:
         return QQ(mod_one(total))
 
     def is_deck_invariant(self, deck):
-        """Return whether ``lambda(s x, s y) = lambda(x, y)`` for the deck generator ``s``."""
+        """Return whether ``lambda(s x, s y) = lambda(x, y)`` for the deck generator ``s``.
+
+        Args:
+            deck: The :class:`DeckAction` on the form's homology group.
+
+        Returns:
+            bool: Whether the form is deck invariant.
+        """
         if not isinstance(deck, DeckAction):
             raise TypeError(f"Expected a DeckAction, got {type(deck)}.")
         if deck.homology is not self._homology:
@@ -940,7 +1254,7 @@ class StructuralLinkingForm:
         r"""Return generators and the order of ``L = {y in H_q : chi(y) = 0 for all chi}``.
 
         Args:
-            space: The PrimaryCharacterSpace of the characters.
+            space: The :class:`PrimaryCharacterSpace` of the characters.
             characters: Numerator tuples at level ``space.exponent``.
 
         Returns:
@@ -977,7 +1291,15 @@ class StructuralLinkingForm:
         return tuple(generators), Integer(order)
 
     def is_isotropic(self, generators):
-        """Return whether ``lambda`` vanishes on the subgroup generated by these vectors."""
+        """Return whether ``lambda`` vanishes on the subgroup generated by these vectors.
+
+        Args:
+            generators: Structural coordinate vectors or homology elements.
+
+        Returns:
+            bool: Whether every pair of generators, and every generator with
+            itself, pairs to zero.
+        """
         generators = list(generators)
         return all(
             self.pair(x, y) == 0
@@ -990,6 +1312,12 @@ class StructuralLinkingForm:
         The predicate takes ``Xi`` as an iterable of numerator tuples and
         returns whether its annihilator is a metabolizer of ``H_q``: of order
         ``q^kappa`` and isotropic.
+
+        Args:
+            space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+
+        Returns:
+            A function from iterables of numerator tuples to ``bool``.
         """
         space = self._validated_space(space)
         half = space.prime ** space.half_rank
@@ -1183,7 +1511,36 @@ class PrimaryBlock:
     ``moduli`` are the orders ``q^exponents[j]`` of the numerator
     coordinates. ``projector`` (``P``, acting on columns) and ``character_projector``
     (``Q``, acting on rows) are the matrices of ``epsilon_u(s)`` on elements
-    and of ``chi -> chi o epsilon_u(s)`` on characters.
+    and of ``chi -> chi o epsilon_u(s)`` on characters.  Blocks are built by
+    :func:`primary_blocks`.
+
+    Attributes:
+        prime: The prime ``q``.
+        moduli: The orders of the numerator coordinates.
+        label: Index of ``f_u`` among the sorted factors of ``t^n - 1``.
+        factor: The irreducible factor ``f_u`` over ``GF(q)``.
+        dual: Label of the reciprocal factor's block.
+        degree: The degree of ``f_u``, that is ``[F_u : F_q]``.
+        type: ``type[k-1]`` is the number of summands ``O_u/q^k``.
+        generators: Numerator vectors spanning ``H_u``.
+        character_generators: Numerator vectors spanning the characters
+            supported on ``H_u``.
+        idempotent: Coefficients of the lifted idempotent ``epsilon_u(t)``.
+        projector: The matrix ``P`` of ``epsilon_u(s)`` on elements.
+        character_projector: The matrix ``Q`` on characters.
+
+    Examples:
+        On the three-fold cover of ``T(3,4)``, ``H_2`` is one self-dual block
+        over ``F_4``::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, deck_action, primary_blocks)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(3, 4), 3)
+            sage: (block,) = primary_blocks(PrimaryCharacterSpace(H, 2), deck_action(H))
+            sage: block
+            PrimaryBlock(q=2, f_u=t^2 + t + 1, self-dual, F_u of degree 2, type (0, 1))
+            sage: block.length, block.rank, block.elementary, block.self_dual
+            (2, 1, False, True)
     """
 
     prime: Integer
@@ -1231,7 +1588,14 @@ class PrimaryBlock:
         return self.degree * self.length
 
     def project(self, element):
-        """Return ``epsilon_u(s) c`` for numerator coordinates ``c`` of an element."""
+        """Return ``epsilon_u(s) c`` for numerator coordinates ``c`` of an element.
+
+        Args:
+            element: Numerator coordinates, one per entry of :attr:`moduli`.
+
+        Returns:
+            tuple: The coordinates of the projection to ``H_u``.
+        """
         moduli = self.moduli
         c = [Integer(x) for x in element]
         if len(c) != len(moduli):
@@ -1242,7 +1606,14 @@ class PrimaryBlock:
         )
 
     def project_character(self, numerators):
-        """Return the numerators of ``chi o epsilon_u(s)`` for a character's numerators."""
+        """Return the numerators of ``chi o epsilon_u(s)`` for a character's numerators.
+
+        Args:
+            numerators: Character numerators at level ``space.exponent``.
+
+        Returns:
+            tuple: The numerators of the projected character.
+        """
         moduli = self.moduli
         k = [Integer(x) for x in numerators]
         if len(k) != len(moduli):
@@ -1269,14 +1640,34 @@ def primary_blocks(space, deck):
     ``t^n - 1`` over GF(q) (by degree, then coefficients); labels of
     factors whose block is zero are skipped.
 
+    Args:
+        space: The :class:`PrimaryCharacterSpace` of ``H_q``.
+        deck: The :class:`DeckAction` on the same homology group.
+
+    Returns:
+        tuple: The nonzero :class:`PrimaryBlock` objects.
+
     Raises:
         TypeError: An argument has the wrong type.
         ValueError: ``deck`` belongs to another homology group.
         ArithmeticError: An internal consistency check fails: the block of
-            ``t - 1`` is not zero (it is, by [Pol26, Lemma 5.2.1]), the
+            ``t - 1`` is not zero (it is, by [Pol26]_, Lemma 5.2.1), the
             blocks do not add up to ``H_q``, a block and its dual block have
             different types, or a character block has another type than its
             element block.
+
+    Examples:
+        The four-fold cover of ``T(4,5)`` at ``q = 5`` has the singular block
+        of ``t + 1`` and the dual pair ``t + 2``, ``t + 3``::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, deck_action, primary_blocks)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(4, 5), 4)
+            sage: for block in primary_blocks(PrimaryCharacterSpace(H, 5), deck_action(H)):
+            ....:     print(block)
+            PrimaryBlock(q=5, f_u=t + 1, self-dual, singular, F_u of degree 1, type (1,))
+            PrimaryBlock(q=5, f_u=t + 2, dual to 2, F_u of degree 1, type (1,))
+            PrimaryBlock(q=5, f_u=t + 3, dual to 1, F_u of degree 1, type (1,))
     """
     if not isinstance(space, PrimaryCharacterSpace):
         raise TypeError(f"Expected a PrimaryCharacterSpace, got {type(space)}.")
@@ -1345,8 +1736,29 @@ def odd_self_dual_blocks(blocks):
     multiplicity in ``L``. Each such block therefore obstructs an invariant
     metabolizer, in every degree and for every invariant form.
 
+    Args:
+        blocks: The :class:`PrimaryBlock` objects of one primary part.
+
+    Returns:
+        tuple: The self-dual blocks of odd length.
+
     Raises:
         TypeError: An entry is not a PrimaryBlock.
+
+    Examples:
+        For ``T(2,9) # T(3,4)`` on the three-fold cover, ``H_2`` is a single
+        self-dual block of length three::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, deck_action, invariant_metabolizer_exists,
+            ....:     odd_self_dual_blocks, primary_blocks)
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 9) + GeneralizedAlgebraicKnot.torus_knot(3, 4)
+            sage: H = BranchedCoverHomology(K, 3)
+            sage: blocks = primary_blocks(PrimaryCharacterSpace(H, 2), deck_action(H))
+            sage: odd_self_dual_blocks(blocks)
+            (PrimaryBlock(q=2, f_u=t^2 + t + 1, self-dual, F_u of degree 2, type (1, 1)),)
+            sage: invariant_metabolizer_exists(blocks)
+            False
     """
     blocks = tuple(blocks)
     if not all(isinstance(b, PrimaryBlock) for b in blocks):
@@ -1365,7 +1777,7 @@ def invariant_metabolizer_exists(blocks, *, singular_metabolic=None):
     form, which is metabolic exactly when that form's ``q``-part is.
 
     Args:
-        blocks: The PrimaryBlock objects of one primary part.
+        blocks: The :class:`PrimaryBlock` objects of one primary part.
         singular_metabolic: Whether the singular block's form is metabolic,
             if known.
 
@@ -1376,6 +1788,22 @@ def invariant_metabolizer_exists(blocks, *, singular_metabolic=None):
 
     Raises:
         TypeError: An argument has the wrong type.
+
+    Examples:
+        On the three-fold cover of ``T(3,4)`` the only block is self-dual of
+        even length; for ``T(4,5)`` on the four-fold cover the singular block
+        has odd length::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     PrimaryCharacterSpace, deck_action, invariant_metabolizer_exists,
+            ....:     primary_blocks)
+            sage: def blocks(p, q, n, prime):
+            ....:     H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(p, q), n)
+            ....:     return primary_blocks(PrimaryCharacterSpace(H, prime), deck_action(H))
+            sage: invariant_metabolizer_exists(blocks(3, 4, 3, 2))
+            True
+            sage: invariant_metabolizer_exists(blocks(4, 5, 4, 5))
+            False
     """
     if singular_metabolic is not None and not isinstance(singular_metabolic, bool):
         raise TypeError("singular_metabolic must be a bool or None.")

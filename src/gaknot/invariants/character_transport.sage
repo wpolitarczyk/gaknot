@@ -5,7 +5,7 @@ character ``chi`` be defined on the ``n``-fold branched cover.  Put
 
 ``h = gcd(n, w)``.
 
-Equations (4.17)--(4.18) of Borodzik--Conway--Politarczyk II identify ``h``
+Equations (4.17)--(4.18) of [BCP-II]_ identify ``h``
 deck-translated copies of ``H_1(Sigma_(n/h)(K))`` inside the satellite cover.
 The characters used by the nondivisible branch of Theorem 4.19 are
 
@@ -72,7 +72,8 @@ def outer_torus_pattern_phase_orbit(
     r"""Evaluate ``character`` on the selected outer cable's phase classes.
 
     This is the concrete GA-knot bridge to
-    :func:`torus_pattern_phase_orbit`.  It selects the outermost ``(p,q)``
+    :func:`~gaknot.invariants.torus_character.torus_pattern_phase_orbit`.
+    It selects the outermost ``(p,q)``
     pattern of one connected-sum component, extracts the character values on
     its unique homology copy, and checks that independently computed Smith
     factors agree with the structural homology layer.
@@ -80,6 +81,38 @@ def outer_torus_pattern_phase_orbit(
     The default returns all single-sheet evaluations. A shorter orbit
     gives a prefix only. Companion substitutions need the full orbit
     summed over the cycles of the meridian.
+
+    Args:
+        character: A :class:`~gaknot.invariants.character.Character` on the
+            branched-cover homology of a GA-knot.
+        component_index: The connected-sum component whose outermost
+            ``(p,q)`` pattern is evaluated.
+        orbit_length: Number of deck translates ``t_Q^j x_0`` to evaluate;
+            defaults to the cover degree.
+
+    Returns:
+        TorusPatternPhaseOrbit: The phase arguments and their Smith
+        coordinates.
+
+    Raises:
+        TypeError: If ``character`` or ``component_index`` has the wrong type.
+        IndexError: If ``component_index`` does not select a component.
+        ValueError: If the component has no torus-pattern layer.
+        ArithmeticError: If the recomputed Smith factors disagree with the
+            structural homology layer.
+
+    Examples:
+        The ``(2,5)``-cable of the trefoil on its four-fold cover::
+
+            sage: from gaknot import (BranchedCoverHomology, Character,
+            ....:     GeneralizedAlgebraicKnot, outer_torus_pattern_phase_orbit)
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 4), [[[1/5], [1/3, 2/3]]])
+            sage: orbit = outer_torus_pattern_phase_orbit(chi)
+            sage: orbit.phase_arguments
+            (4/5, 1/5, 4/5, 1/5)
+            sage: outer_torus_pattern_phase_orbit(chi, orbit_length=2).phase_arguments
+            (4/5, 1/5)
     """
 
     if not isinstance(character, Character):
@@ -139,7 +172,39 @@ class InducedCompanionCharacters:
 
     The object implements the sequence operations ``len``, iteration and
     indexing as conveniences, while retaining the cover and winding metadata
-    needed to audit how the sequence was obtained.
+    needed to audit how the sequence was obtained.  Build it with
+    :func:`induced_companion_characters`; the constructor only validates the
+    fields.
+
+    Attributes:
+        source_character: The satellite character ``chi`` on the ``n``-fold
+            cover.
+        component_index: Index of the restricted connected-sum component.
+        companion_knot: The inner companion ``K``, with the component's sign.
+        companion_homology: ``H_1`` of the ``n/h``-fold cover of ``K``, the
+            common parent of all :attr:`characters`.
+        cover_degree: The satellite cover degree ``n``.
+        winding: The outer winding number ``w``.
+        h: ``gcd(n, w)``, the number of companion characters.
+        lower_cover_degree: The companion cover degree ``n/h``.
+        pattern_phase_orbit: The single-sheet phases of the outer pattern, as
+            a :class:`~gaknot.invariants.torus_character.TorusPatternPhaseOrbit`.
+        characters: The tuple ``(chi_1, ..., chi_h)``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import (BranchedCoverHomology, Character,
+            ....:     GeneralizedAlgebraicKnot, induced_companion_characters)
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 4), [[[1/5], [1/3, 2/3]]])
+            sage: transport = induced_companion_characters(chi)
+            sage: transport
+            InducedCompanionCharacters(component_index=0, companion_knot=GeneralizedAlgebraicKnot([(1, [(2, 3)])]), cover_degree=4, winding=2, h=2, lower_cover_degree=2)
+            sage: len(transport), transport.theorem_indices, transport.deck_powers
+            (2, (1, 2), (0, 1))
+            sage: transport.phase_arguments
+            (3/5, 2/5)
     """
 
     source_character: Character = field(repr=False)
@@ -287,7 +352,10 @@ class InducedCompanionCharacters:
     def phase_arguments(self):
         """Return the arguments of the closed-lift phases in companion order.
 
-        Phases correspond to the unsigned positive outer pattern ``(p, q)``
+        Entry ``j`` is the fractional part of the sum of the single-sheet
+        phases on the sheets congruent to ``j`` modulo ``h``, which is the
+        value on the closed lift of the axis starting on sheet ``j``.  Phases
+        correspond to the unsigned positive outer pattern ``(p, q)``
         regardless of the component sign.
         """
         phases = self.pattern_phase_orbit.phase_arguments
@@ -316,13 +384,13 @@ def induced_companion_characters(character, component_index=0):
     r"""Restrict a satellite character to its ``h`` companion-cover copies.
 
     Args:
-        character: A :class:`Character` on the branched-cover homology of a
+        character: A :class:`~gaknot.invariants.character.Character` on the branched-cover homology of a
             GA-knot containing the selected iterated-torus component.
         component_index: The structural connected-sum component whose
             outermost cabling operation is being removed.
 
     Returns:
-        An immutable :class:`InducedCompanionCharacters` record.  Entry ``j``
+        InducedCompanionCharacters: An immutable record.  Entry ``j``
         is the character ``chi_(j+1)`` from [BCP-II]_, equation (4.18), on the
         ``n/h``-fold cover of the inner companion.
 
@@ -339,6 +407,28 @@ def induced_companion_characters(character, component_index=0):
     preserves its sign in ``companion_knot``.  It performs no signature or
     orientation calculation; the sign is retained solely as structural
     provenance for later phases.
+
+    Examples:
+        Here ``n = 4`` and ``w = 2``, so ``h = 2`` and the companion cover
+        has degree two::
+
+            sage: from gaknot import (BranchedCoverHomology, Character,
+            ....:     GeneralizedAlgebraicKnot, induced_companion_characters)
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 4), [[[1/5], [1/3, 2/3]]])
+            sage: transport = induced_companion_characters(chi)
+            sage: [psi.values for psi in transport]
+            [[1/3], [2/3]]
+            sage: print(transport.companion_homology)
+            (Z/3Z)[T(2,3)]
+
+        A torus knot has no companion::
+
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 3), 2)
+            sage: induced_companion_characters(Character(H, [[[1/3]]]))
+            Traceback (most recent call last):
+            ...
+            ValueError: ...
     """
 
     if not isinstance(character, Character):
