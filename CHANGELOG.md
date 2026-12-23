@@ -9,6 +9,12 @@ possible invariant for every generalized algebraic knot.
 
 ### Documentation
 
+- Rewrite both mathematical notes for human readers: every section now opens
+  with its purpose and the parts of `gaknot` that implement it, the
+  literature on Reidemeister torsion and twisted Alexander polynomials is
+  cited, and the sliceness note gains a flowchart of the procedure (Section
+  6.5) and a table of where the block analysis is implemented (Section 6.6).
+  The twisted sliceness guide, reference page and docstrings point to them.
 - Shorten the README to an overview, installation, a first example,
   development commands, citation and authorship, and point it at the
   documentation site. The usage sections now live in the guide pages and the

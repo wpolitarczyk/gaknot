@@ -44,6 +44,10 @@ The module provides, in order:
   out an invariant metabolizer outright (Corollary 7). An obstruction shows
   that the knot is not 2-solvable, hence not slice; an inconclusive result
   is not evidence of sliceness.
+
+Section 6.5 of the note explains every step of the driver exactly, with a
+flowchart (Figure 1) that points each step to the result it rests on, and
+Section 6.6 tabulates where the block analysis of Section 6.3 is implemented.
 """
 
 import os
@@ -2220,7 +2224,8 @@ def twisted_sliceness_obstruction(
     order-``q`` characters of dimension at least ``ceil(kappa/e)``
     (:func:`search_passing_subspace`); a prime this leaves open is searched
     again over sums of block submodules (:func:`search_passing_block_subgroup`)
-    when ``rigid`` is set. One obstructed prime suffices.
+    when ``rigid`` is set. One obstructed prime suffices. Section 6.5 of the
+    note explains each of these steps exactly, with a flowchart (Figure 1).
 
     An obstruction shows that the knot is not 2-solvable, hence not slice.
     An inconclusive result is not evidence of sliceness: the search uses the
