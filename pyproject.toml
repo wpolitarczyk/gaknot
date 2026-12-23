@@ -38,6 +38,7 @@ docs = [
 
 [project.urls]
 "Homepage" = "https://github.com/wpolitarczyk/gaknot"
+"Documentation" = "https://wpolitarczyk.github.io/gaknot/"
 "Bug Tracker" = "https://github.com/wpolitarczyk/gaknot/issues"
 
 [tool.setuptools]

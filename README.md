@@ -1,11 +1,15 @@
 # Generalized Algebraic Knot Invariants
 
 [![CI Tests](https://github.com/wpolitarczyk/gaknot/actions/workflows/test-package.yml/badge.svg)](https://github.com/wpolitarczyk/gaknot/actions/workflows/test-package.yml)
+[![Documentation](https://github.com/wpolitarczyk/gaknot/actions/workflows/docs.yml/badge.svg)](https://github.com/wpolitarczyk/gaknot/actions/workflows/docs.yml)
 [![pipeline status](https://gitlab.mimuw.edu.pl/wpolitarczyk/signature-function/badges/master/pipeline.svg)](https://gitlab.mimuw.edu.pl/wpolitarczyk/signature-function/-/commits/master)
 
 `gaknot` is a SageMath package for calculations with generalized algebraic
 knots (GA-knots): connected sums of positive iterated torus knots and their
 concordance inverses.
+
+The documentation, with a guide, the tutorials and the API reference, is at
+<https://wpolitarczyk.github.io/gaknot/>.
 
 The package currently provides:
 
@@ -949,7 +953,9 @@ the docstrings, which use Google-style sections and `sage:` examples. The
 guide pages take their text from this README, the tutorials are the notebooks
 without their outputs, and the notes are built as PDFs when `latexmk` is
 installed. Warnings fail the build, and each documented object links to its
-`.sage` source on GitHub.
+`.sage` source on GitHub. The `Documentation` workflow builds the site and
+runs `make doctest` for every push and pull request to `master`, and deploys
+the site from `master` to GitHub Pages.
 
 ## Citing `gaknot`
 

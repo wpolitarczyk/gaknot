@@ -9,6 +9,10 @@ possible invariant for every generalized algebraic knot.
 
 ### Documentation
 
+- Publish the documentation at <https://wpolitarczyk.github.io/gaknot/>. A GitHub Actions workflow builds
+  the site in the Sage container with warnings as errors, runs the docstring
+  examples, and deploys from `master` to GitHub Pages; pull requests are
+  built and checked but not deployed.
 - Add a guide, the tutorials and the notes to the documentation site. The
   guide pages take their sections from the README at build time, so the
   README stays the only copy of the examples. The notebooks appear as pages
