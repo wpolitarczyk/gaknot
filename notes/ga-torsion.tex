@@ -1,13 +1,17 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=26mm]{geometry}
-\usepackage{amsmath,amssymb,amsthm,microtype}
-\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,microtype}
+\usepackage[hidelinks,pdftitle={Metabelian Alexander torsion of GA-knots}]{hyperref}
 \newcommand{\Z}{\mathbb Z}
 \newcommand{\Q}{\mathbb Q}
 \newcommand{\ee}{\mathrm e}
 \newcommand{\ord}{\operatorname{ord}}
 \newcommand{\diag}{\operatorname{diag}}
 \newtheorem{prop}{Proposition}
+\theoremstyle{remark}
+\newtheorem*{example}{Example}
+\newtheorem*{remark}{Remark}
 \setlength{\parindent}{1.2em}
 \raggedbottom
 \begin{document}
@@ -17,75 +21,128 @@
 {\large Cyclic covers, cabling and signed connected sums\par}
 \end{center}
 
-A GA-knot is a nonempty signed connected sum of iterated positive torus knots.
-We compute exterior and zero-surgery torsions for every cyclic degree $n\ge2$ and explain how to recover the orders of twisted first homology.
-The sign $-K$ means the orientation-reversed mirror.
+\begin{abstract}
+A GA-knot is a signed connected sum of iterated positive torus knots.
+For a GA-knot $K$, a cyclic degree $n\ge2$ and a character $\chi$ on the first homology of the $n$-fold branched cover, we compute the metabelian Alexander torsion of the knot exterior and of the zero surgery.
+The answer is assembled from three local formulas: one for torus knots (Proposition~\ref{prop:torus}), one for cabling (Proposition~\ref{prop:cable}) and one for signed connected sums (Proposition~\ref{prop:sum}).
+Proposition~\ref{prop:orders} converts the torsions into orders of twisted first homology.
+These are the formulas implemented in \texttt{gaknot}.
+\end{abstract}
 
-\section{Coefficients and gluing}
-Fix a character $\chi:H_1(\Sigma_n K;\Z)\to\Q/\Z$ of the branched cover.
-When free Smith generators occur, the implementation assigns them value zero in the chosen basis.
-Write $\ee(a)=\exp(2\pi i a)$ and take a cyclotomic field $F$ containing all $\ee(\chi(v))$.
-Work over $R=F[t^{\pm1}]$ and write $\doteq$ for equality up to $ct^j$ with $c\in F^\times$ and $j\in\Z$.
+\section*{Introduction}
+Metabelian twisted Alexander polynomials, in the sense of Kirk and Livingston \cite{KL}, are among the most effective obstructions to sliceness of linear combinations of algebraic knots.
+They depend on a cyclic degree $n$ and on a character of the first homology of the $n$-fold branched cover, and they are usually computed one knot at a time from a presentation of the knot group.
+For GA-knots the computation can be organized recursively instead.
+A torus knot has a two-generator presentation whose metabelian images are monomial matrices, so its torsion is a product of explicit cyclotomic-type factors (Section~\ref{sec:torus}).
+A cable is obtained from a torus-knot pattern by gluing in copies of the companion, and its torsion is the pattern torsion multiplied by companion torsions evaluated at new variables (Section~\ref{sec:cable}).
+Connected sums and mirrors only contribute one simple factor per summand (Section~\ref{sec:sum}).
+Section~\ref{sec:gluing} fixes the coefficients and the gluing rules used throughout.
 
-Let $\mu$ be a positive meridian and $s$ the deck action induced by conjugation by $\mu$.
-Use the metabelian representation sending $\mu$ to the shift $A$ with superdiagonal ones and lower left entry $t$, and a commutator of class $v$ to
+\paragraph{Conventions.}
+\begin{itemize}
+\item A \emph{GA-knot} is a nonempty signed connected sum $\#_i\varepsilon_iK_i$ of iterated positive torus knots $K_i$, with $\varepsilon_i=\pm1$.
+  The knot $-K$ is the orientation-reversed mirror of $K$, so $K\mathbin\#(-K)$ is slice.
+\item $\Sigma_nK$ is the $n$-fold cyclic branched cover of $S^3$ along $K$, and $s$ denotes its deck generator.
+\item $\ee(a)=\exp(2\pi i a)$ for $a\in\Q/\Z$.
+\item Over a Laurent polynomial ring $R=F[t^{\pm1}]$, the symbol $\doteq$ means equality up to a unit $ct^j$ with $c\in F^\times$ and $j\in\Z$.
+\item $D_n=\det(A-I)=(-1)^{n-1}(t-1)$, where $A$ is the cyclic shift matrix of Section~\ref{sec:gluing}.
+\end{itemize}
+
+\section{Coefficients and gluing}\label{sec:gluing}
+
+\subsection{The metabelian representation}
+Fix a character $\chi:H_1(\Sigma_nK;\Z)\to\Q/\Z$ of the branched cover.
+This group may be infinite when $n$ is not a prime power; when its Smith form has free generators, the implementation assigns them the value zero in the chosen basis.
+Take a cyclotomic field $F$ containing all the values $\ee(\chi(v))$, and work over $R=F[t^{\pm1}]$.
+
+Let $\mu$ be a positive meridian, and let $s$ be the deck action induced by conjugation by $\mu$.
+The metabelian representation sends $\mu$ to the $n\times n$ shift matrix
+\[
+ A=\begin{pmatrix}
+ 0&1&&\\ &\ddots&\ddots&\\ &&0&1\\ t&&&0
+ \end{pmatrix},
+\]
+with ones on the superdiagonal and $t$ in the lower left corner, and it sends a commutator of class $v$ to the diagonal matrix
 \[
   \diag\bigl(\ee(\chi(s^j v))\bigr)_{0\le j<n}.
 \]
-Indeed, conjugation by $A$ shifts these diagonal entries by one, and $s^n=1$ on the cyclic quotient of the Alexander module.
-The preferred longitude acts trivially since it bounds a lifted Seifert surface in the infinite cyclic cover.
-Thus the representation extends over zero surgery.
-In particular,
+The $j$th diagonal entry is the phase of $v$ on the $j$th sheet of the cover.
+This is a homomorphism because conjugation by $A$ shifts the diagonal entries by one sheet, which matches the action of $\mu$ on commutators, and because $s^n=1$ on the cyclic quotient of the Alexander module that $\chi$ is defined on.
+The preferred longitude acts trivially, since it bounds a lifted Seifert surface in the infinite cyclic cover.
+Hence the representation extends over the zero surgery.
+
+The characteristic polynomial of $A$ is $x^n-t$.
+In particular
 \[
- A^n=tI,\qquad D_n=\det(A-I)=(-1)^{n-1}(t-1).
+ A^n=tI,\qquad D_n=\det(A-I)=(-1)^n\det(I-A)=(-1)^{n-1}(t-1).
 \]
 
-Denote the torsions over $F(t)$ of the exterior and zero surgery by $E$ and $S$ respectively, with the Fox quotient convention of \cite{CKP,FV}.
-A circle with holonomy $U$ has differential $U-I$, hence torsion $\det(U-I)^{-1}$ when this matrix is invertible.
-A torus with such a circle is acyclic with torsion a unit, since its complex is a mapping cone on the acyclic circle complex.
-For a union along a common subcomplex, the cellular exact sequence gives the product of the two torsions divided by the torsion of the intersection.
-These assertions use acyclicity over $F(t)$, established below for the exteriors by induction.
-The filling solid torus retracts to its core, represented by the meridian up to inversion, so we choose
+\subsection{Torsions and the gluing rules}
+Denote by $E$ and $S$ the torsions over $F(t)$ of the exterior and of the zero surgery, respectively, with the Fox quotient convention of \cite{CKP,FV}.
+Three elementary facts are used repeatedly.
+\begin{enumerate}
+\item A circle with holonomy $U$ has differential $U-I$, hence torsion $\det(U-I)^{-1}$ when this matrix is invertible.
+\item A torus containing such a circle is acyclic with torsion a unit, since its complex is a mapping cone on the acyclic complex of the circle.
+\item For a union of two complexes along a common subcomplex, the cellular exact sequence shows that the torsion of the union is the product of the two torsions divided by the torsion of the intersection.
+\end{enumerate}
+These facts require acyclicity over $F(t)$, which is established for every exterior below, by induction along the construction of the knot.
+
+The zero surgery is obtained by gluing a solid torus to the exterior along the boundary torus.
+The solid torus retracts to its core, which is represented by the meridian up to inversion, so by the rules above it contributes the factor $D_n^{-1}$, and we choose the representative
 \[
  \boxed{S=E/D_n}.
 \]
-Throughout, formulas for representatives fix the Laurent units by the displayed choices.
+Throughout, formulas for torsions fix their Laurent units by the displayed choices.
 
-\paragraph{The zero character.}
-In this case the representation factors through abelianization.
-Over a splitting field $A$ has the distinct eigenvalues $u$ with $u^n=t$.
-The corresponding one-dimensional Fox quotient is $\Delta_K(u)/(u-1)$ by the classical Alexander minor formula.
-The product of these quotients gives
+\subsection{The zero character}
+When $\chi=0$ the representation factors through the abelianization.
+Over a splitting field, $A$ is diagonalizable with the $n$ distinct eigenvalues $u$ satisfying $u^n=t$.
+On the eigenline of $u$ the representation is the abelian one with $t$ replaced by $u$, and its Fox quotient is $\Delta_K(u)/(u-1)$ by the classical Alexander minor formula.
+Since $\prod_{u^n=t}(u-1)\doteq D_n$, the product of these quotients gives
 \[
  D_n E \doteq \prod_{u^n=t}\Delta_K(u)
- =\operatorname{Res}_x(x^n-t,\Delta_K(x)).
+ =\operatorname{Res}_x\bigl(x^n-t,\Delta_K(x)\bigr).
 \]
-For the trefoil at $n=6$ both roots of $\Delta_K(x)=x^2-x+1$ have sixth power one.
-Thus $D_6 E\doteq (1-t)^2$ and $S\doteq 1$.
-This illustrates why the absence of a pole at one does not detect a nonzero character.
 
-\newpage
-\section{A torus knot in arbitrary cyclic degree}
-For $T(p,q)$ take $p,q>1$ coprime and a presentation $\langle X,Y\mid X^p=Y^q\rangle$.
-Choose $1\le k<p$ and $L$ with $qk-pL=1$, so $\mu=X^kY^{-L}$.
-Use the same letters for matrix images.
-Let $a_i=\chi(s^i[\mu^{-p}Y])$ for $0\le i<n$.
-Since $X^p\mu^{-pq}$ is the longitude, we have
+\begin{example}
+For the trefoil, $\Delta_K(x)=x^2-x+1$ has the two primitive sixth roots of unity $\omega$ as roots.
+At $n=6$ we have $\omega^6=1$, so the resultant is $\prod_\omega(\omega^6-t)\doteq(1-t)^2$.
+Hence $D_6E\doteq(1-t)^2$ and $S=E/D_6\doteq1$.
+The surgery torsion of the zero character has no pole at $t=1$ here, so the absence of such a pole does not detect a nonzero character.
+\end{example}
+
+\section{A torus knot in arbitrary cyclic degree}\label{sec:torus}
+
+\subsection{Matrices for the two generators}
+For the torus knot $T(p,q)$ take coprime $p,q>1$ and the presentation $\langle X,Y\mid X^p=Y^q\rangle$, in which $X$ and $Y$ have abelianization weights $q$ and $p$.
+Choose $1\le k<p$ and $L$ with $qk-pL=1$; then $\mu=X^kY^{-L}$ is a meridian, since its weight is $qk-pL=1$.
+We use the same letters $X$ and $Y$ for their images under the metabelian representation.
+
+The element $\mu^{-p}Y$ has weight zero, so it is a commutator, and we record its phases
+\[
+ a_i=\chi\bigl(s^i[\mu^{-p}Y]\bigr),\qquad 0\le i<n .
+\]
+Since $X^p\mu^{-pq}$ is the longitude, which acts trivially, the images satisfy
 \[
  Y=A^p\diag(\ee(a_i)),\qquad X^p=Y^q=A^{pq},
  \qquad X=(AY^L)^q A^{-pqL}.
 \]
-The last identity follows by raising $X^k=AY^L$ to the power $q$.
+The first identity writes $Y=\mu^p\cdot\mu^{-p}Y$.
+For the last, raise $X^k=\mu Y^L$ to the power $q$ and use $X^{kq}=X\cdot X^{pL}=X\,A^{pqL}$, where $X^p=A^{pq}$ is central.
 
-The distinguished class $[\mu^{-p}Y]$ generates the Alexander module under deck translation, since these identities in the metabelian quotient express both generators in terms of $\mu$ and $\mu^{-p}Y$.
-The module is $\Z[s]/(\Delta_{p,q})$ in this marking.
-Indeed, the torus knot is fibered, so its Alexander module is free abelian of rank $\deg\Delta_{p,q}$ and deck action has characteristic polynomial $\Delta_{p,q}$.
-Cayley--Hamilton gives the asserted cyclic presentation by comparing ranks.
-Passing to the branched cover imposes $s^n=1$, since filling kills the extra lifted meridian generator in the unbranched cover.
-Thus the Smith calculation uses $C^n-I$ for multiplication $C$ by $s$ in the power basis.
-The deck norm $1+\cdots+s^{n-1}$ vanishes because $s-1$ is invertible by $\Delta_{p,q}(1)=1$.
+\subsection{The Alexander module of a torus knot}
+The distinguished class $[\mu^{-p}Y]$ generates the Alexander module under deck translation, since the identities above, read in the metabelian quotient, express both generators in terms of $\mu$ and $\mu^{-p}Y$.
+In this marking the module is $\Z[s]/(\Delta_{p,q})$.
+Indeed, the torus knot is fibered, so its Alexander module is free abelian of rank $\deg\Delta_{p,q}$ and the deck action has characteristic polynomial $\Delta_{p,q}$; by Cayley--Hamilton the cyclic module generated by $[\mu^{-p}Y]$ is a quotient of $\Z[s]/(\Delta_{p,q})$, and comparing ranks gives equality.
+Passing to the branched cover imposes $s^n=1$, since filling kills the extra lifted meridian generator of the unbranched cover.
+Thus the Smith calculation of $H_1(\Sigma_nT(p,q))$ uses $C^n-I$, where $C$ is the matrix of multiplication by $s$ in the power basis.
+The deck norm $1+s+\cdots+s^{n-1}$ vanishes on this group, because $s-1$ is invertible there by $\Delta_{p,q}(1)=1$.
 
-\begin{prop}
+\subsection{The torsion}
+The torsion is a product over the cycles of three monomial matrices.
+Recall that a \emph{monomial} matrix has exactly one nonzero entry in each row and column; its nonzero entries follow a permutation, and the \emph{weight} of a cycle of that permutation is the product of the entries along it.
+
+\begin{prop}\label{prop:torus}
 Put $h=\gcd(n,p)$, $b=\gcd(n,q)$ and $c=hb=\gcd(n,pq)$.
 With sheet indices in $[0,n-1]$ and subscripts of $B$ modulo $b$, set
 \[
@@ -99,144 +156,205 @@ Then the Fox numerator $N$ and the exterior representative are
  \boxed{E_{T(p,q)}=\frac{(-1)^n N}{\prod_{j=0}^{h-1}(1-u_j)}}.
 \]
 \end{prop}
+
 \begin{proof}
-For a monomial matrix $U$, $\det(I-U)$ is the product over cycles of one minus the cycle weight, by expanding each cyclic block.
-The $p$-step cycles of $Y$ have weights $u_j$.
-Moving a diagonal past $A^p$ to the right shifts its index by $-p$.
-Thus $Y^L$ contributes the successive indices $i-\ell p$.
-In $X$ each factor $AY^L$ shifts by $1+pL=qk$, and the terminal shift is a multiple of $q$.
-Both preserve residues modulo $b$, so summing over each $q$-step cycle gives precisely the phases of $v_j$.
-The determinant of $I+X+\cdots+X^{p-1}$ equals $\det(I-A^{pq})/\det(I-X)=N$.
-This is the Fox minor after deleting $Y$, and division by $\det(Y-I)$ gives the formula.
-Both determinants are nonzero, proving acyclicity of the presentation spine.
+\emph{Step 1: monomial matrices.}
+For a monomial matrix $U$, expanding the determinant block by block over the cycles of its permutation gives
+\[
+ \det(I-U)=\prod_{\text{cycles}}\bigl(1-\text{weight of the cycle}\bigr).
+\]
+
+\emph{Step 2: the cycles of $Y$.}
+The matrix $A^p$ moves sheet $i$ to sheet $i+p$ modulo $n$ and contributes a factor $t$ each time it wraps around.
+Its cycles are the $h$ residue classes modulo $h$, each of length $n/h$.
+Going once around a cycle shifts by $p\cdot n/h$, that is, wraps $p/h$ times, so the weight of the cycle of $j$ in $Y=A^p\diag(\ee(a_i))$ is $t^{p/h}$ times the phases on that cycle, which is $u_j$.
+
+\emph{Step 3: the cycles of $X$.}
+Moving a diagonal matrix past $A^p$ to the right shifts its index by $-p$, so $Y^L$ contributes the phases at the successive indices $i-\ell p$ for $0\le\ell<L$.
+In $X=(AY^L)^qA^{-pqL}$ each factor $AY^L$ shifts by $1+pL=qk$, and the terminal factor shifts by a multiple of $q$; the total shift is $q(qk-pL)=q$.
+Both kinds of shift preserve residues modulo $b$, so the cycles of $X$ are the $b$ residue classes modulo $b$, and summing the phases over each cycle gives precisely the weights $v_j$.
+
+\emph{Step 4: Fox calculus.}
+The Fox derivative of the relator $X^pY^{-q}$ with respect to $X$ is $I+X+\cdots+X^{p-1}$, and
+\[
+ \det(I+X+\cdots+X^{p-1})=\frac{\det(I-X^p)}{\det(I-X)}=\frac{\det(I-A^{pq})}{\det(I-X)}=N,
+\]
+because $A^{pq}$ has $c=\gcd(n,pq)$ cycles of weight $t^{pq/c}$ and $X$ has the cycles of Step~3.
+This is the Fox minor obtained by deleting the column of $Y$, and the torsion is this minor divided by $\det(Y-I)=(-1)^n\prod_j(1-u_j)$, which gives the formula.
+Both determinants are nonzero, since every cycle weight contains a positive power of $t$; this proves the acyclicity of the presentation spine.
 \end{proof}
 
-When $n\mid p$ we have $h=n$, $b=1$ and $v_0=t^q$ by the deck norm.
-Writing $m=p/n$ yields
+\paragraph{Divisor covers.}
+When $n\mid p$ we have $h=n$ and $b=1$, since $q$ is prime to $p$.
+The phase of $v_0$ is $qL$ times the sum of all the $a_i$, which vanishes by the deck norm, so $v_0=t^q$.
+Writing $m=p/n$, the formula becomes
 \[
  E_{T(p,q)}=\frac{(1-t^{mq})^n}{(1-t^q)\prod_i(t^m\ee(a_i)-1)}.
 \]
-For $n=p$ this recovers the Fox quotient displayed in \cite[Proposition 3.3]{CKP}.
-It represents the twisted first-homology order up to units for $\chi\ne0$.
-For $\chi=0$, Proposition~4 supplies the correction factors for both this quotient and its zero-surgery analogue in \cite[Corollary 3.4]{CKP}.
+For $n=p$ this recovers the Fox quotient of \cite[Proposition~3.3]{CKP}.
+For $\chi\ne0$ it represents the twisted first-homology order up to units.
+For $\chi=0$, Proposition~\ref{prop:orders} supplies the correction factors, both for this quotient and for its zero-surgery analogue in \cite[Corollary~3.4]{CKP}.
 
-\paragraph{Effect of negation.}
-For $T(3,4)$ at $n=3$, take $(a_0,a_1,a_2)=(1/2,1/4,1/4)$ in $(\Q/\Z)^3$.
-The numerator is $(1-t^4)^2$ and the denominator is $(-t-1)(it-1)^2$ with $i^2=-1$.
-Thus the exterior torsion has a double zero at $i$ and no zero at $-i$.
-Negating the character interchanges these two multiplicities.
-This change cannot be absorbed by a Laurent unit.
+\begin{example}[Effect of negation]
+For $T(3,4)$ at $n=3$ we have $m=1$; take the phases $(a_0,a_1,a_2)=(1/2,1/4,1/4)$ in $(\Q/\Z)^3$.
+After cancelling one factor $1-t^4$, the torsion is
+\[
+ E=\frac{(1-t^4)^2}{(-t-1)(it-1)^2},\qquad i^2=-1 .
+\]
+The numerator has double zeros at $\pm1$ and $\pm i$, while the denominator vanishes at $t=-1$ and doubly at $t=-i$.
+Thus $E$ has a double zero at $i$ and no zero at $-i$.
+Negating the character replaces $it-1$ by $-it-1$ and interchanges these two multiplicities.
+A Laurent unit $ct^j$ cannot change multiplicities at $\pm i$, so a character and its negative can have genuinely different torsions.
+\end{example}
 
-\newpage
-\section{Cabling and closed lifts}
-Let $J$ be the $(p,q)$-cable of $K$, with pattern $P=T(p,q)$.
-The infection axis represents $Y$ and has winding $p$.
+\section{Cabling and closed lifts}\label{sec:cable}
+Let $J$ be the $(p,q)$-cable of a knot $K$, with pattern $P=T(p,q)$.
+The infection axis of the pattern represents $Y$ and has winding number $p$.
 Write $h=\gcd(n,p)$ and $d=n/h$.
-There are $h$ lifts of the axis since its sheet permutation adds $p$ modulo $n$.
-Number them by the least sheet in each cycle.
+Going once around the axis moves the sheets of the $n$-fold cover by $p$, so the preimage of the axis consists of $h$ closed lifts, one for each cycle of $i\mapsto i+p$ modulo $n$, and each closed lift covers the axis $d$ times.
+We number the closed lifts by the least sheet in their cycle.
 
-\begin{prop}
+The cover of $J$ is the cover of the pattern with a neighborhood of each closed lift replaced by a copy of the $d$-fold cyclic cover of the companion exterior.
+The next proposition shows that, accordingly, the torsion of $J$ is the pattern torsion with the axis removed, times one companion torsion per closed lift, evaluated at the weight $u_j$ of that lift.
+
+\begin{prop}\label{prop:cable}
 There is a marked splitting
 \[
  H_1(\Sigma_n J)\cong H_1(\Sigma_n P)\oplus
  \bigoplus_{j=0}^{h-1}H_1(\Sigma_d K).
 \]
-Use the pattern restriction in $N,u_j$ of Proposition~1 and write $\chi_j$ for the remaining restrictions in this order.
+Use the pattern restriction of $\chi$ in $N$ and $u_j$ of Proposition~\ref{prop:torus}, and write $\chi_j$ for the remaining restrictions, in this order.
 Then
 \[
  \boxed{E_{J,n,\chi}(t)=N(t)\prod_{j=0}^{h-1}E_{K,d,\chi_j}(u_j)}.
 \]
-At $d=1$ use $E_{K,1,0}(u)=\Delta_K(u)/(u-1)$ with $\Delta_K(0)=1$.
+At $d=1$ use $E_{K,1,0}(u)=\Delta_K(u)/(u-1)$, normalized by $\Delta_K(0)=1$.
 \end{prop}
+
 \begin{proof}
-Remove tubular neighborhoods of the lifted axes in the pattern cover.
-Each solid torus is replaced by the connected degree-$d$ cover of the companion exterior.
-On its first homology the linking number after projection divided by $d$ sends the lifted $\mu_K^d$ to one.
-Filling along that lift gives the branched cover, so the group splits as the infinite cyclic summand generated by the lift and $H_1(\Sigma_d K)$.
+\emph{Step 1: the homology splitting.}
+Remove tubular neighborhoods of the closed lifts of the axis from the pattern cover.
+Each removed solid torus is replaced by the connected $d$-fold cover of the companion exterior.
+On the first homology of that cover, the linking number with the companion, after projection and division by $d$, sends the lift of $\mu_K^d$ to one.
+Filling along that lift gives the branched cover, so this homology splits as the infinite cyclic summand generated by the lift plus $H_1(\Sigma_dK)$.
 The longitude bounds a lifted Seifert surface.
-Hence the boundary homomorphism on the first summand is the old solid-torus map and the projection to the second summand vanishes.
-The Mayer--Vietoris map on $H_0$ is injective since each boundary meets its own attached piece.
-Taking cokernels on $H_1$ proves the splitting with no finiteness hypothesis.
+Hence, in the Mayer--Vietoris sequence, the boundary map on the first summand is the old map into the solid torus, and its projection to the second summand vanishes.
+The Mayer--Vietoris map on $H_0$ is injective, since each boundary torus meets its own attached piece.
+Taking cokernels on $H_1$ proves the splitting, with no finiteness hypothesis.
 
-On the pattern side the representation extends over the removed solid torus since the companion longitude acts trivially.
-The common complement maps onto the pattern summand because each solid-torus core is represented on its boundary.
+\emph{Step 2: the pattern factor.}
+On the pattern side, the representation extends over the removed solid tori, since the companion longitude acts trivially.
+The common complement maps onto the pattern summand, because each solid-torus core is represented on its boundary.
 Thus the extension uses precisely the pattern restriction of $\chi$.
-Removing that solid torus multiplies the exterior torsion by $\det(Y-I)$, leaving $N$.
+Removing the solid tori multiplies the exterior torsion by $\det(Y-I)$, which leaves the Fox numerator $N$.
 
-Let $\iota_j$ include the companion summand based at sheet $j$, so $\chi_j=\chi\circ\iota_j$.
-Write $s_J,s_K$ for the respective deck generators.
+\emph{Step 3: the companion factors.}
+Let $\iota_j$ include the companion summand based at sheet $j$, so that $\chi_j=\chi\circ\iota_j$, and write $s_J$ and $s_K$ for the deck generators of the two covers.
 The companion meridian has linking number $p$ with $J$, so lifting it advances one companion sheet and $p$ satellite sheets.
-Consequently $s_J^p\iota_j=\iota_j s_K$ and $\iota_j=s_J^j\iota_0$ with the transported basings.
-For a companion commutator $w$ the diagonal entry on sheet $j+kp\bmod n$ is therefore
+Consequently $s_J^p\iota_j=\iota_j s_K$, and $\iota_j=s_J^j\iota_0$ with the transported basings.
+For a companion commutator $w$, the diagonal entry on sheet $j+kp\bmod n$ is therefore
 \[
  \ee\bigl(\chi(s_J^{kp}\iota_j[w])\bigr)
  =\ee\bigl(\chi_j(s_K^k[w])\bigr),\qquad 0\le k<d.
 \]
-Thus each meridian cycle is invariant under the companion group and carries the indicated character in deck order.
-Rescaling the basis around this cycle makes the first $d-1$ weights one and leaves the product of all $d$ original weights, namely $u_j$, on the closing step.
-This leaves the diagonal matrices unchanged.
-Each block thus gives the stated companion torsion, using the ordinary abelian Fox quotient in dimension one.
-Substitution at $u_j$ preserves nonzero determinants because $u_j$ is transcendental over $F$.
-Torus gluing gives the formula and preserves acyclicity.
+So each cycle of the meridian is invariant under the companion group and carries the character $\chi_j$ in deck order.
+Rescaling the basis around the cycle makes the first $d-1$ weights equal to one and leaves the product of all $d$ original weights, namely $u_j$, on the closing step; the diagonal matrices are unchanged.
+On this block the representation is therefore the degree-$d$ representation of the companion with $t$ replaced by $u_j$, and the block contributes $E_{K,d,\chi_j}(u_j)$, using the ordinary abelian Fox quotient when $d=1$.
+The substitution preserves nonzero determinants, because $u_j$ is transcendental over $F$.
+
+\emph{Step 4: gluing.}
+The pieces are glued along tori, which have unit torsion, so the torsion of the union is the product of the factors of Steps~2 and~3.
+Gluing along tori also preserves acyclicity.
 \end{proof}
 
-For example, at $n=4$ and $p=2$ the cycles are $(0,2)$ and $(1,3)$.
-Sheet arguments $(-1,1,-1,1)/5$ give $u_0=t\ee(-2/5)$ and $u_1=t\ee(2/5)$.
-Each sum enters the substitution exactly once.
+\begin{example}
+Take $n=4$ and $p=2$, so $h=d=2$ and the closed lifts are the cycles $(0,2)$ and $(1,3)$.
+If the phases on the sheets are $(a_0,a_1,a_2,a_3)=(-1,1,-1,1)/5$, then
+\[
+ u_0=t\,\ee\bigl(-\tfrac25\bigr),\qquad u_1=t\,\ee\bigl(\tfrac25\bigr).
+\]
+Each closed lift contributes the sum of the phases on its own sheets, and that sum enters exactly one companion factor.
+\end{example}
 
-\newpage
-\section{Signed sums and homology orders}
+\section{Signed sums and homology orders}\label{sec:sum}
 Write $J=\#_{i=1}^{r}\varepsilon_i K_i$ with $\varepsilon_i=\pm1$.
-Let $E_i,S_i$ be the positive component representatives for the restricted characters in the marking below.
-All summands have the same $n,t$ and coefficient field after extending scalars.
+Let $E_i$ and $S_i$ be the torsions of the positive components $K_i$ for the restricted characters, in the marking described below.
+After extending scalars, all summands use the same $n$, the same variable $t$ and the same coefficient field.
 
-\begin{prop}
-Transport the Smith generators and sheet origins on negative components by reflection to the orientation-reversed mirror.
+\begin{prop}\label{prop:sum}
+Transport the Smith generators and sheet origins of the negative components to the orientation-reversed mirror by reflection.
 Then
 \[
  \boxed{E_J=D_n^{r-1}\prod_i E_i,\qquad
  S_J=D_n^{2(r-1)}\prod_i S_i}.
 \]
 \end{prop}
-\begin{proof}
-Reflection $f:X_K\to X_{-K}$ reverses ambient orientation and reverses the specified knot orientation, so the two signs in linking number cancel.
-The positive meridian is preserved and the longitude inverted.
-Based lifts therefore commute with deck translation and extend across branched filling.
-For a character $\psi$ on the negative summand the pullback is $\psi\circ\widetilde f_*$, with unchanged coordinates in this marking.
-The twisted complexes agree by transport of cells and coefficients, also after zero surgery.
-This proves invariance up to units, and we choose the same representative on both signs.
 
-The splitting sphere lifts to a sphere since it has two branch points with full cyclic monodromy.
-Capping the two pieces gives the summand covers, so first homology splits as their direct sum and the characters restrict accordingly.
-The exteriors meet in a meridional annulus with torsion $1/D_n$.
-Gluing preserves acyclicity and introduces one factor $D_n$ per join.
-Filling the resulting exterior once gives the second formula.
+\begin{proof}
+\emph{Mirrors.}
+Reflection $f:X_K\to X_{-K}$ reverses the ambient orientation and the orientation of the knot, so the two sign changes in the linking number cancel.
+Hence $f$ preserves the positive meridian and inverts the longitude.
+Based lifts of $f$ therefore commute with deck translation and extend across the branched filling.
+For a character $\psi$ on the negative summand the pullback is $\psi\circ\widetilde f_*$, which has unchanged coordinates in the transported marking.
+The twisted complexes agree by transport of cells and coefficients, also after zero surgery.
+This proves invariance up to units, and we choose the same representative for both signs.
+
+\emph{Connected sums.}
+The splitting sphere meets the knot in two points, around which the monodromy is the full cyclic group, so it lifts to a single sphere in the branched cover.
+Capping the two pieces gives the covers of the summands, so the first homology splits as their direct sum and the characters restrict accordingly.
+The exteriors meet in a meridional annulus, whose torsion is $1/D_n$ by the first gluing rule of Section~\ref{sec:gluing}.
+Each gluing therefore preserves acyclicity and introduces one factor $D_n$, which gives the formula for $E_J$.
+Filling the resulting exterior once, $S_J=E_J/D_n$, and writing $E_i=D_nS_i$ gives the second formula.
 \end{proof}
 
-\begin{prop}
-For $e=[\chi=0]$ the exterior and surgery orders of twisted $H_1$ satisfy
+The torsions $E$ and $S$ are quotients of orders of homology modules.
+The last proposition identifies the order of the twisted first homology, which is the twisted Alexander polynomial usually used as an obstruction.
+Write $P_X$ and $P_M$ for the orders over $R$ of the twisted first homology of the exterior and of the zero surgery, and let $e=[\chi=0]$, that is, $e=1$ if $\chi=0$ and $e=0$ otherwise.
+
+\begin{prop}\label{prop:orders}
+The orders of twisted $H_1$ of the exterior and of the zero surgery satisfy
 \[
  P_X\doteq D_n^e E,\qquad P_M\doteq D_n^{2e}S.
 \]
-If $k$ restrictions are nonzero and $a=\max(k-1,0)$ then
-$P_X(J)\doteq D_n^a\prod_i P_X(K_i)$ and
-$P_M(J)\doteq D_n^{2a}\prod_i P_M(K_i)$.
+For the signed sum $J$, if $k$ of the restrictions $\chi_i$ are nonzero and $a=\max(k-1,0)$, then
+\[
+ P_X(J)\doteq D_n^a\prod_i P_X(K_i),\qquad
+ P_M(J)\doteq D_n^{2a}\prod_i P_M(K_i).
+\]
 \end{prop}
+
 \begin{proof}
-Meridian coinvariants have one generator killed by $t-1$.
-For nonzero $\chi$ some commutator has a diagonal entry different from one, killing that generator since its difference from one is a unit.
+\emph{$H_0$.}
+The meridian coinvariants have one generator, killed by $t-1$.
+For nonzero $\chi$ some commutator has a diagonal entry different from one, and the difference from one is a unit, so that generator is killed as well.
 Thus $H_0$ has order $D_n^e$ up to units.
-The exterior has a two-dimensional spine, so $H_2$ is both torsion and free and vanishes.
-Likewise $H_3$ vanishes for surgery.
-The representation is unitary for conjugation with $t\mapsto t^{-1}$.
-By duality and universal coefficients, closed $H_2$ has the conjugate order of $H_0$, associated to $D_n^e$.
-The alternating product of orders for torsion over the Laurent PID gives the first two identities.
-Substitution in Proposition~3 gives the rest since $r-1+e-(r-k)=a$.
+
+\emph{Higher homology.}
+The exterior has a two-dimensional spine, so its $H_2$ is a submodule of a free module and, being torsion, vanishes.
+Likewise $H_3$ vanishes for the zero surgery.
+The representation is unitary for coefficient conjugation combined with $t\mapsto t^{-1}$.
+By duality and universal coefficients, the $H_2$ of the closed manifold has the conjugate order of $H_0$, which is associated to $D_n^e$.
+
+\emph{Torsion.}
+The complexes are acyclic over $F(t)$, so over the principal ideal domain $R$ the torsion is, up to units, the alternating product of the orders of homology:
+$E\doteq P_X/D_n^e$ and $S\doteq P_M/D_n^{2e}$.
+This proves the first two identities.
+
+\emph{Sums.}
+Write $e_J$ and $e_i$ for the indicators of $\chi$ and of its restrictions.
+By Proposition~\ref{prop:sum},
+\[
+ P_X(J)\doteq D_n^{e_J}E_J=D_n^{e_J+r-1}\prod_iE_i
+ \doteq D_n^{e_J+r-1-\sum_ie_i}\prod_iP_X(K_i).
+\]
+Here $\sum_ie_i=r-k$, and $e_J=1$ exactly when $k=0$, so the exponent $e_J+r-1-(r-k)=k-1+e_J$ equals $a$.
+The same computation with $S$ gives the formula for $P_M$.
 \end{proof}
 
 \begingroup\small
 \begin{thebibliography}{CKP}
 \bibitem{CKP} A. Conway, M. H. Kim and W. Politarczyk, \href{https://arxiv.org/abs/1910.01368}{Nonslice linear combinations of iterated torus knots}, Algebr. Geom. Topol. 23 (2023), 765--802.
+\bibitem{KL} P. Kirk and C. Livingston, \href{https://doi.org/10.1016/S0040-9383(98)00039-1}{Twisted Alexander invariants, Reidemeister torsion, and Casson--Gordon invariants}, Topology 38 (1999), 635--661.
 \bibitem{FV} S. Friedl and S. Vidussi, \href{https://arxiv.org/abs/0905.0591}{A survey of twisted Alexander polynomials}, Proposition 3.2 and the subsequent remarks.
 \end{thebibliography}
 \endgroup
