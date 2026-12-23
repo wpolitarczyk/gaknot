@@ -5,6 +5,8 @@
 \usepackage[pdftitle={Twisted Alexander obstructions to sliceness for GA-knots}]{hyperref}
 \DeclareUrlCommand\code{\urlstyle{tt}}
 \setlength{\emergencystretch}{3em}
+\usepackage{array,tikz}
+\usetikzlibrary{arrows.meta,positioning}
 \newcommand{\Z}{\mathbb Z}
 \newcommand{\Q}{\mathbb Q}
 \newcommand{\C}{\mathbb C}
@@ -94,6 +96,7 @@ To prove that $K$ is not slice, one must show that \emph{each} invariant metabol
 The witnessing characters may differ from one metabolizer to the next, but a slice disk would furnish a single subgroup that works for all characters at that degree.
 If there is no invariant metabolizer at all, $K$ is already not slice (Corollary~\ref{cor:parity}).
 A subgroup that survives the tests proves nothing: it only shows that these tests do not exclude it.
+Figure~\ref{fig:procedure} in Section~\ref{sec:procedure} shows the whole procedure for one degree, step by step.
 
 \begin{example}
 Section~\ref{sec:example} treats a sum of four signed knots whose double branched cover has $3$-primary homology $(\Z/3\Z)^2$.
@@ -318,7 +321,7 @@ For $q=2$ this argument need not work.
 Proposition~\ref{prop:square} avoids any restriction on the degree for GA-knots.
 Even if the implementation keeps a larger cyclotomic field for a torus summand, the verdict is unchanged, provided compatible embeddings are used for all summands.
 
-\subsection{Exact certificates}
+\subsection{Exact certificates}\label{sec:certificates}
 Write a monic order as $P=\prod_{i\ge1}Z_i^i$ with square-free, pairwise coprime monic $Z_i$, and define its \emph{odd part}
 \[
  O=\oddpart(P)=\prod_{i\ \mathrm{odd}} Z_i .
@@ -339,7 +342,7 @@ In characteristic zero, $B$ is the product of the distinct roots of $U$ and $G$ 
 Each update therefore toggles, in $O$, exactly the roots of $U$, so a root of $P$ is toggled once for each unit of its multiplicity.
 The procedure terminates with the odd part, including $O=1$ when $P=1$.
 
-\subsection{Zero restrictions and connected sums}
+\subsection{Zero restrictions and connected sums}\label{sec:sums}
 For $\chi=0$, restriction of scalars along $x^n=t$ realizes the meridian shift as multiplication by $x$.
 Consequently
 \[
@@ -368,7 +371,7 @@ The blocks of Lemma~\ref{lem:blocks} are \code{primary_blocks} and \texttt{Prima
 A known linking form can be supplied as a \texttt{StructuralLinkingForm} to restrict the candidates further.
 
 
-\subsection{Reduction to one prime}
+\subsection{Reduction to one prime}\label{sec:primes}
 Write $H=\bigoplus_q H_q$ for the primary decomposition.
 Elements of coprime orders pair trivially, since each order kills their pairing.
 Every subgroup splits into its primary parts, and the deck transformation preserves the splitting.
@@ -415,7 +418,7 @@ Its annihilator consists of all characters killed by $q$, and contains no faithf
 So reducing a metabolizer modulo $q$ does not halve the dimension in general.
 \end{example}
 
-\subsection{Blocks of the deck action}
+\subsection{Blocks of the deck action}\label{sec:blocks}
 The candidates $\Xi$ can be cut down further using the deck action alone.
 This subsection summarizes, in the notation of this note, results from the author's paper \cite{Pol} on deck-equivariant linking forms of branched covers, where the roles of the primes $p$ and $q$ are exchanged.
 The block decomposition below, the vanishing of the $t-1$ block, the parity criterion for invariant metabolizers and the rigidity of invariant forms all come from there; we include short proofs of the statements we use, so that the subsection can be read on its own.
@@ -506,7 +509,7 @@ For $T(2,9)\mathbin{\#}T(3,4)$ in degree three, $H_2$ is a single self-dual bloc
 So this sum is not slice, although $|H_2|=2^6$ is a square.
 \end{example}
 
-\subsection{Consequences for the search}
+\subsection{Consequences for the search}\label{sec:consequences}
 Corollary~\ref{cor:dual} can now be sharpened: if $K$ is slice, the passing characters together with zero contain an invariant $\Xi$ of order $q^\kappa$ satisfying condition (a) of Lemma~\ref{lem:blocks} for every $u$.
 The test of $P_\chi$ is not blockwise, so every nonzero character of $\Xi$ must still be evaluated, including those mixing several blocks.
 Condition (a) holds for every invariant form, so discarding the candidates that violate it needs no linking matrix.
@@ -529,6 +532,118 @@ Three facts lead to this conclusion.
 \end{enumerate}
 Even degree is different: the singular block carries the linking form of the double branched cover \cite[Lemma~5.2.2]{Pol}, whose isometry class the module does not determine, so there a known linking form can exclude further candidates.
 
+\subsection{The procedure step by step}\label{sec:procedure}
+Figure~\ref{fig:procedure} assembles the results of Sections~\ref{sec:compute} and~\ref{sec:search} into the procedure that decides one prime-power degree $n$.
+The primes $q$ dividing $|H|$ are treated independently, by Section~\ref{sec:primes}, and one obstructed prime suffices.
+For each prime the cheap tests come first: the order of $H_q$ and the parity of the self-dual blocks need no twisted Alexander polynomial at all.
+Only then are characters evaluated, lazily and one orbit at a time, first in the search over order-$q$ subspaces of Corollary~\ref{cor:dual} and then, if that search finds a witness that does not satisfy condition~(a) of Lemma~\ref{lem:blocks}, in the search over sums of block submodules.
+Every ``obstructed'' exit is a proof that $K$ is not slice, and indeed not $2$-solvable, by Theorem~\ref{thm:main}; every ``inconclusive'' exit only records that these tests do not exclude a metabolizer.
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  node distance=4.2mm and 7mm,
+  proc/.style={draw, rounded corners=2pt, align=flush center, text width=80mm, inner sep=4pt},
+  ask/.style={draw, thick, fill=black!6, align=flush center, text width=80mm, inner sep=4pt},
+  fin/.style={draw, very thick, rounded corners=4pt, align=flush center, text width=30mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}},
+  lab/.style={font=\footnotesize\itshape, inner sep=1pt},
+]
+\node[proc] (in) {Input: a GA-knot $K$ and a prime power $n=p^\nu$.\\
+  $H=H_1(\Sigma_nK)$ is finite (Section~\ref{sec:field}); split $H=\bigoplus_qH_q$ (Section~\ref{sec:primes}).};
+\node[proc, below=of in] (loop) {For each prime $q$ dividing $|H|$:};
+\node[ask, below=of loop] (sq) {Is $|H_q|=q^{2\kappa}$ a square? (Section~\ref{sec:primes})};
+\node[proc, below=of sq] (blocks) {Split $H_q=\bigoplus_uH_u$ into blocks of the deck action (Section~\ref{sec:blocks}).};
+\node[ask, below=of blocks] (par) {Does some self-dual block have odd length? (Corollary~\ref{cor:parity})};
+\node[proc, below=of par] (lines) {Evaluate order-$q$ lines $\chi$ only when the search needs them:
+  $P_\chi$ from cached summands (Section~\ref{sec:sums}), its odd part (Section~\ref{sec:certificates}), one line per orbit of units and deck translations (Section~\ref{sec:orbits}).};
+\node[ask, below=of lines] (sub) {Is there an invariant subspace of dimension ${}\ge\lceil\kappa/e\rceil$ whose nonzero characters all pass? (Corollary~\ref{cor:dual})};
+\node[ask, below=of sub] (rig) {Does that witness satisfy condition (a) of Lemma~\ref{lem:blocks}?};
+\node[proc, below=of rig] (blk) {Search invariant $\Xi=\bigoplus_u\Xi_u$ of order $q^\kappa$ satisfying (a), with every nonzero character of $\Xi$ passing, at all orders (Lemma~\ref{lem:blocks}, Section~\ref{sec:consequences}).};
+\node[ask, below=of blk] (found) {Is such a $\Xi$ found?};
+\node[proc, below=of found] (out) {$K$ is not slice, and not $2$-solvable, if some prime is obstructed (Theorem~\ref{thm:main});\\ otherwise degree $n$ is inconclusive.};
+
+\node[fin, right=of sq] (o1) {obstructed at $q$};
+\node[fin, right=of par] (o2) {obstructed at $q$};
+\node[fin, right=of sub] (o3) {obstructed at $q$};
+\node[fin, right=of rig] (i1) {inconclusive at $q$};
+\node[fin, right=of found, yshift=4mm] (i2) {inconclusive at $q$};
+\node[fin, right=of found, yshift=-8mm] (o4) {obstructed at $q$};
+
+\draw[arr] (in) -- (loop);
+\draw[arr] (loop) -- (sq);
+\draw[arr] (sq) -- node[lab, right] {yes} (blocks);
+\draw[arr] (sq) -- node[lab, above] {no} (o1);
+\draw[arr] (blocks) -- (par);
+\draw[arr] (par) -- node[lab, right] {no} (lines);
+\draw[arr] (par) -- node[lab, above] {yes} (o2);
+\draw[arr] (lines) -- (sub);
+\draw[arr] (sub) -- node[lab, right] {yes} (rig);
+\draw[arr] (sub) -- node[lab, above] {no} (o3);
+\draw[arr] (rig) -- node[lab, right] {no} (blk);
+\draw[arr] (rig) -- node[lab, above] {yes} (i1);
+\draw[arr] (blk) -- (found);
+\draw[arr] (found.east) -- node[lab, above] {yes} (i2.west);
+\draw[arr] (found.east) -- node[lab, below] {no} (o4.west);
+\draw[arr] (found) -- (out);
+\end{tikzpicture}
+\caption{Deciding one prime-power degree $n$, as in \texttt{twisted\_sliceness\_obstruction(K, n)} with its default options.
+Shaded boxes are tests; each prime $q$ ends in one of the boxes on the right, and the results for all primes are combined in the last box.}
+\label{fig:procedure}
+\end{figure}
+
+Two options of the implementation change this picture.
+With \code{require_invariance=False}, the blocks are not used and deck invariance is not imposed, so only the subspace test remains.
+A known linking form, or \code{exact_subgroups=True}, adds a further search over subgroups after an inconclusive answer; it can only add obstructions, and in odd degree it rarely helps, by the rigidity paragraph above.
+
+\subsection{Implementation of the block analysis}\label{sec:blocks-code}
+Table~\ref{tab:blocks} lists where the results of Section~\ref{sec:blocks} are implemented in \code{gaknot}.
+All of them are used by default whenever deck invariance is required, which is the default.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{52mm}>{\raggedright\arraybackslash}p{60mm}>{\raggedright\arraybackslash}p{36mm}@{}}
+\toprule
+Result & Implementation & Use in the driver\\
+\midrule
+Blocks $H_q=\bigoplus_uH_u$: idempotents $\varepsilon_u$, dual factor $\bar u$, self-dual, singular or regular, length $\ell_u$, elementary
+  & \code{primary_blocks} and \code{PrimaryBlock} in \code{gaknot.invariants.finite_characters}
+  & for every prime\\\addlinespace
+The block of $t-1$ vanishes
+  & a check in \code{primary_blocks}, which raises an error if it fails
+  & as a consistency check\\\addlinespace
+Character blocks $C_u$ and the projection $\chi\mapsto\chi\circ\varepsilon_u(s)$
+  & \code{PrimaryBlock.character_generators} and \code{PrimaryBlock.project_character}
+  & in the block search\\\addlinespace
+Lemma~\ref{lem:blocks}(a): $\Xi_u\cong C_{\bar u}/\Xi_{\bar u}$ as $O_u$-modules
+  & \code{_RigidityFilter} in \code{gaknot.invariants.twisted_sliceness}, which compares module types block by block and prunes with $\ell(\Xi_u)+\ell(\Xi_{\bar u})\le\ell_u$
+  & through \code{search_passing_block_subgroup}, with \code{rigid=True} (the default)\\\addlinespace
+Corollary~\ref{cor:parity}: parity of self-dual blocks
+  & \code{odd_self_dual_blocks} and \code{invariant_metabolizer_exists}
+  & before any twisted Alexander polynomial is computed\\\addlinespace
+Lemma~\ref{lem:blocks}(b) and odd-degree rigidity
+  & not computed
+  & justify that the filter is the best possible\\
+\bottomrule
+\end{tabular}
+\caption{The results of Section~\ref{sec:blocks} in \texttt{gaknot}.}
+\label{tab:blocks}
+\end{table}
+
+The tests \code{tests/test_primary_blocks.py}, \code{tests/test_metabolizer_existence.py} and \code{tests/test_block_search.py} check these functions.
+Among other things they compare every block length with the $q$-adic valuation of the Alexander polynomial at the corresponding root of $t^n-1$, and they check, by enumerating all invariant forms, that on elementary blocks the filter keeps exactly the annihilators of invariant metabolizers.
+
+Three parts of the analysis are deliberately not computed.
+\begin{itemize}
+\item \emph{Lemma~\ref{lem:blocks}(b).} The converse of (a) on elementary blocks never runs; it is the reason why the filter is complete, since no candidate it keeps can be excluded without the linking form.
+\item \emph{The singular block.} In even degree, whether the linking form of the double branched cover on the singular block is metabolic is left undecided: \code{invariant_metabolizer_exists} then returns \code{None}, which never produces an obstruction.
+  Only an odd singular block obstructs on its own.
+  Deciding the singular block with the algebraic concordance code is a possible extension.
+\item \emph{A supplied form.} A linking form known by other means can be passed as a \code{StructuralLinkingForm}; this matters mostly in even degree, for the singular block.
+\end{itemize}
+
 \section{Markings, symmetries and examples}\label{sec:marking}
 The search of Section~\ref{sec:search} needs explicit coordinates on $H$ and the action of the deck generator in them, and it is much cheaper if characters that must give the same answer are evaluated only once.
 This section fixes the coordinates, describes the two symmetries that preserve the verdict, multiplication by units and deck translation, and records two consistency checks and a ribbon knot on which the criterion must be inconclusive.
@@ -549,7 +664,7 @@ On an elementary block with linking matrix $B/q$, a column $y$ represents the ch
 The abstract Smith factors do not determine the marked pairing.
 For $n=2$ the deck action is $-1$, since $s^2-1=0$ and $s-1$ is invertible on $H$ by the Alexander identity.
 
-\subsection{Orbit reductions}
+\subsection{Orbit reductions}\label{sec:orbits}
 Multiplying $\chi$ by a unit modulo its order preserves its kernel and applies a Galois automorphism to its field of values $F$.
 Hence the order polynomials are conjugate, and the square verdicts agree.
 For characters of order $q$ it therefore suffices to test one representative per projective line.
