@@ -38,6 +38,12 @@ T25 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
 print(twisted_sliceness_obstruction(T25 + (-T25), 2).verdict)  # inconclusive
 ```
 
+The [note](../notes.md) explains every step of this procedure exactly and
+proves each one. Its Section 6.5 draws the procedure as a flowchart (Figure 1),
+with each step pointing to the result it rests on, and Section 6.6 tabulates
+where the analysis of the deck-action blocks is implemented and what is
+deliberately left out. The rest of this page summarizes the steps.
+
 Each prime $q$ of $|H_1|$ is decided separately. It is obstructed when
 $|H_q|$ is not a square, when a self-dual block of the deck action on $H_q$
 has odd length (then no invariant metabolizer exists), or when no deck-invariant subspace of order-$q$

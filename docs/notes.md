@@ -17,6 +17,8 @@ The square criterion behind
 {func}`~gaknot.invariants.twisted_sliceness.twisted_sliceness_obstruction`:
 which characters must give square orders, how to decide squares exactly, the
 blocks of the deck action, and the certificate for the
-Hedden--Kirk--Livingston knot.
+Hedden--Kirk--Livingston knot. Section 6.5 explains the whole procedure step
+by step, with a flowchart, and Section 6.6 says where each part is
+implemented.
 
 <!-- note: ga-twisted-sliceness -->

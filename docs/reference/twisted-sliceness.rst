@@ -8,6 +8,11 @@ for such metabolizers and stores certificates that can be verified
 independently. Notebook 09 certifies with it that the knot of
 Hedden, Kirk and Livingston [HKL12]_ is not slice.
 
+The note explains each step of the procedure exactly: Section 6.5 gives a
+flowchart of how one degree is decided, with every step pointing to the result
+it rests on, and Section 6.6 lists where the block analysis of Section 6.3 is
+implemented. The PDF is on the :doc:`notes page </notes>`.
+
 Tutorial: `Twisted Alexander sliceness <https://github.com/wpolitarczyk/gaknot/blob/master/notebooks/09_twisted_sliceness.ipynb>`__.
 
 ``gaknot.invariants.twisted_sliceness``
