@@ -44,6 +44,11 @@ possible invariant for every generalized algebraic knot.
   and add examples that follow the README knot `J` from its cabling
   coordinates to the order-two obstruction at `(6, 5)`, the discriminant
   `720`, the level-30 slice lattice and Yanagida's comparison.
+- Document the twisted sliceness module: list the fields of its search and
+  result records, cite the note's numbered results instead of the
+  implementation plan, and add examples, including the
+  Hedden--Kirk--Livingston certificate at `q = 3`, the ribbon control and
+  the odd self-dual block of `T(2,9) # T(3,4)` in degree three.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry

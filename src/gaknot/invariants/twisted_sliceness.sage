@@ -11,27 +11,39 @@ field and is decided by the odd part of P_chi.
 
 The module provides, in order:
 
-* SquareCertificate and square_certificate implement the exact odd-part
-  algorithm of Section 5 of the note, with a self-checking certificate.
-* SurgeryOrderCache computes odd(P_chi) for a character on a signed sum by
-  combining memoized component odd parts. By equation (1) and the
+* :class:`SquareCertificate` and :func:`square_certificate` implement the
+  exact odd-part algorithm of Section 5 of the note, with a self-checking
+  certificate.
+* :class:`SurgeryOrderCache` computes odd(P_chi) for a character on a signed
+  sum by combining memoized component odd parts. By equation (1) and the
   connected-sum formula of Section 5,
 
-      P_chi = D^(2 max(k-1, 0)) * prod_i P_(chi_i)   up to units,
+  .. math::
+
+      P_\chi = D^{2\max(k-1, 0)} \prod_i P_{\chi_i} \quad\text{up to units,}
 
   so odd(P_chi) = odd(prod_i odd(P_(chi_i))).
-* VerdictTable stores the square verdict once per cyclic character
+* :class:`VerdictTable` stores the square verdict once per cyclic character
   subgroup and deck orbit (note, Section 7, "Orbit reductions").
-* search_passing_subspace decides one prime without a linking matrix
+* :func:`search_passing_subspace` decides one prime without a linking matrix
   (Corollary 5): if the knot is slice, the order-q characters vanishing on
   the metabolizer contain a subspace of dimension at least ceil(kappa/e),
   invariant under the deck action, all of whose lines pass. The prime is
   obstructed when no such subspace exists.
-* twisted_sliceness_obstruction runs the test in one prime-power degree and
-  returns a TwistedSlicenessResult, with one PrimeObstructionRecord per
-  prime and certificates that verify() rechecks from scratch. An
-  obstruction shows that the knot is not 2-solvable, hence not slice; an
-  inconclusive result is not evidence of sliceness.
+* :func:`search_passing_subgroup` tests characters of every order, looking
+  for an invariant subgroup of order exactly q^kappa, optionally restricted
+  by a supplied linking form.
+* :func:`search_passing_block_subgroup` searches sums of submodules of the
+  blocks of the deck action that satisfy the type condition of Lemma 6, the
+  condition for their annihilator to be a metabolizer of some invariant
+  linking form.
+* :func:`twisted_sliceness_obstruction` runs the test in one prime-power
+  degree and returns a :class:`TwistedSlicenessResult`, with one
+  :class:`PrimeObstructionRecord` per prime and certificates that
+  ``verify()`` rechecks from scratch. A self-dual block of odd length rules
+  out an invariant metabolizer outright (Corollary 7). An obstruction shows
+  that the knot is not 2-solvable, hence not slice; an inconclusive result
+  is not evidence of sliceness.
 """
 
 import os
@@ -128,6 +140,14 @@ def odd_part_and_root(P):
     Raises:
         TypeError: P is not a univariate polynomial.
         ValueError: P is zero or has coefficients of positive characteristic.
+
+    Examples:
+        ::
+
+            sage: from gaknot import odd_part_and_root
+            sage: R.<t> = QQ[]
+            sage: odd_part_and_root((t - 1)^3 * (t + 1)^2 * (t^2 + t + 1))
+            (t^3 - 1, t^2 - 1)
     """
     P = _validated_polynomial(P)
     one = P.parent().one()
@@ -149,6 +169,21 @@ def odd_part(P):
     """Return the monic product of the roots of ``P`` of odd multiplicity.
 
     See :func:`odd_part_and_root` for the algorithm, accepted inputs and errors.
+
+    Args:
+        P: A nonzero univariate polynomial, as for :func:`odd_part_and_root`.
+
+    Returns:
+        The monic odd part of ``P``.
+
+    Examples:
+        The order of the order-three character of ``T(2,9)`` is the cyclotomic
+        polynomial of order nine, which is square-free::
+
+            sage: from gaknot import odd_part
+            sage: R.<t> = QQ[]
+            sage: odd_part(cyclotomic_polynomial(9)(t))
+            t^6 + t^3 + 1
     """
     return odd_part_and_root(P)[0]
 
@@ -163,6 +198,15 @@ class SquareCertificate:
     shows that it is a square over any field exactly when ``odd_part == 1``.
     A nonconstant odd part, together with this identity and
     ``gcd(odd_part, odd_part') == 1``, certifies failure of the square test.
+
+    Attributes:
+        order: The monic polynomial certified.
+        odd_part: Its monic, square-free odd part.
+        square_root: The monic polynomial ``g`` with
+            ``order == odd_part * g**2``.
+
+    Examples:
+        See :func:`square_certificate`.
     """
 
     order: object
@@ -207,6 +251,25 @@ def square_certificate(P):
     """Return the :class:`SquareCertificate` of the monic normalization of ``P``.
 
     Accepted inputs and errors are those of :func:`odd_part_and_root`.
+
+    Args:
+        P: A nonzero univariate polynomial, as for :func:`odd_part_and_root`.
+
+    Returns:
+        SquareCertificate: The certificate.
+
+    Examples:
+        ::
+
+            sage: from gaknot import square_certificate
+            sage: R.<t> = QQ[]
+            sage: certificate = square_certificate((t - 1)^3 * (t + 1)^2 * (t^2 + t + 1))
+            sage: certificate.odd_part, certificate.square_root
+            (t^3 - 1, t^2 - 1)
+            sage: certificate.is_square, certificate.verify()
+            (False, True)
+            sage: square_certificate((t^2 + 1)^2).is_square
+            True
     """
     P = _validated_polynomial(P)
     odd, root = odd_part_and_root(P)
@@ -232,7 +295,7 @@ def _descend_to_minimal_field(P):
 
     The torus-knot shortcuts compute orders over Q(zeta_m) for the knot's
     own m, even when the character is trivial. Combining such orders over
-    the lcm of these fields makes the gcds of Step 1 needlessly expensive
+    the lcm of these fields makes the odd-part gcds needlessly expensive
     (PARI exhausts its stack over Q(zeta_195) for the HKL knot). The
     descent uses Sage's conversion, which is inverse to the coercion
     zeta_d -> zeta_m^(m/d) of _to_common_field, and is checked by a round
@@ -282,10 +345,34 @@ class SurgeryOrderCache:
     orientation-reversed mirror gives the same order (note, Section 3).
     Each component order is first moved to the smallest cyclotomic field
     containing its coefficients, so the combined field stays small.
+
+    Examples:
+        On ``T(2,5) # -T(2,5)``, the character supported on one summand
+        fails the square test and the diagonal one passes::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot, SurgeryOrderCache
+            sage: T25 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: H = BranchedCoverHomology(T25 - T25, 2)
+            sage: cache = SurgeryOrderCache(2)
+            sage: one_sided = Character(H, [[[1/5]], [[0]]])
+            sage: cache.odd_part(one_sided)
+            t^2 + (zeta5^3 + zeta5^2 + 1)*t + 1
+            sage: cache.passes_square_test(Character(H, [[[1/5]], [[4/5]]]))
+            True
+
+        The order-three character of ``T(2,9)`` gives the cyclotomic
+        polynomial of order nine::
+
+            sage: chi = Character(BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 9), 2), [[[1/3]]])
+            sage: cache.full_certificate(chi)
+            SquareCertificate(order=t^6 + t^3 + 1, odd_part=t^6 + t^3 + 1, square_root=1)
     """
 
     def __init__(self, cover_degree):
         """Create an empty cache for characters on n-fold covers.
+
+        Args:
+            cover_degree: The cyclic degree ``n >= 2`` of the characters.
 
         Raises:
             TypeError: The degree is not an integer.
@@ -328,6 +415,10 @@ class SurgeryOrderCache:
             TypeError: The argument is not a Character.
             ValueError: The character has another cover degree or lives on
                 more than one summand.
+
+        Returns:
+            SquareCertificate: The certificate of the summand's order, over the
+            smallest cyclotomic field containing its coefficients.
         """
         character = self._validated_character(component_character)
         knot = character.homology.knot
@@ -349,6 +440,14 @@ class SurgeryOrderCache:
         Raises:
             TypeError: The argument is not a Character.
             ValueError: The character has another cover degree.
+
+        Args:
+            character: A
+                :class:`~gaknot.invariants.character.Character` of degree
+                ``cover_degree``.
+
+        Returns:
+            The monic odd part of the zero-surgery order.
         """
         character = self._validated_character(character)
         parts = [
@@ -358,7 +457,20 @@ class SurgeryOrderCache:
         return odd_part(prod(_to_common_field(parts)))
 
     def passes_square_test(self, character):
-        """Return whether P_chi is a square, i.e. whether its odd part is constant."""
+        """Return whether P_chi is a square, i.e. whether its odd part is constant.
+
+        Args:
+            character: A
+                :class:`~gaknot.invariants.character.Character` of degree
+                ``cover_degree``.
+
+        Returns:
+            bool: Whether the order is a square.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: The character has another cover degree.
+        """
         return self.odd_part(character).degree() == 0
 
     def full_certificate(self, character):
@@ -370,6 +482,14 @@ class SurgeryOrderCache:
         Raises:
             TypeError: The argument is not a Character.
             ValueError: The character has another cover degree.
+
+        Args:
+            character: A
+                :class:`~gaknot.invariants.character.Character` of degree
+                ``cover_degree``.
+
+        Returns:
+            SquareCertificate: The certificate of the whole order.
         """
         character = self._validated_character(character)
         order = twisted_alexander_h1_order(
@@ -395,15 +515,36 @@ class VerdictTable:
     ``evaluations`` counts the odd parts computed so far, i.e. the orbits
     met. Odd parts are kept for those representatives only, for use in
     certificates.
+
+    Examples:
+        The six order-five characters of ``T(2,5) # -T(2,5)`` up to scalars
+        lie on three lines, so after three queries every verdict is known::
+
+            sage: from gaknot import (BranchedCoverHomology, Character, GeneralizedAlgebraicKnot,
+            ....:     SurgeryOrderCache, VerdictTable, deck_action, primary_character_spaces)
+            sage: T25 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: H = BranchedCoverHomology(T25 - T25, 2)
+            sage: (space,) = primary_character_spaces(H)
+            sage: table = VerdictTable(space, SurgeryOrderCache(2), deck_action(H))
+            sage: table.passes(Character(H, [[[1/5]], [[4/5]]]))
+            True
+            sage: table.passes_vector((1, 0)), table.passes_vector((0, 1))
+            (False, False)
+            sage: table.evaluations
+            3
     """
 
     def __init__(self, space, cache, deck=None):
         """Create an empty table.
 
         Args:
-            space: The PrimaryCharacterSpace of the characters to test.
-            cache: A SurgeryOrderCache for the same cover degree.
-            deck: Optional DeckAction on the same homology group.
+            space: The
+                :class:`~gaknot.invariants.finite_characters.PrimaryCharacterSpace`
+                of the characters to test.
+            cache: A :class:`SurgeryOrderCache` for the same cover degree.
+            deck: Optional
+                :class:`~gaknot.invariants.finite_characters.DeckAction` on the
+                same homology group.
 
         Raises:
             TypeError: An argument has the wrong type.
@@ -468,11 +609,25 @@ class VerdictTable:
         Raises:
             TypeError: The argument is not a Character.
             ValueError: The character is zero or not a character of ``H_q``.
+
+        Args:
+            character: A nonzero character of the table's primary part.
+
+        Returns:
+            bool: Whether ``P_chi`` is a square.
         """
         return self._verdicts[self._evaluate(character)]
 
     def passes_vector(self, vector):
-        """Return the verdict for the order-``q`` character with these F_q coordinates."""
+        """Return the verdict for the order-``q`` character with these F_q coordinates.
+
+        Args:
+            vector: Coordinates in ``F_q^rank`` of a nonzero order-``q``
+                character.
+
+        Returns:
+            bool: Whether its order is a square.
+        """
         return self.passes(self._space.character_from_vector(vector))
 
     def representative(self, character):
@@ -480,6 +635,17 @@ class VerdictTable:
 
         The odd part belongs to the representative; the queried character has
         a Galois-conjugate odd part of the same degree.
+
+        Args:
+            character: A nonzero character of the table's primary part.
+
+        Returns:
+            tuple: The orbit representative, a
+            :class:`~gaknot.invariants.character.Character`, and its odd part.
+
+        Raises:
+            TypeError: The argument is not a Character.
+            ValueError: The character is zero or not a character of ``H_q``.
         """
         key = self._evaluate(character)
         return self._odd_parts[self._representatives[key]]
@@ -637,6 +803,24 @@ class SubspaceSearchResult:
     search asked for, out of ``total_lines``. A complete search without a
     witness asks for every line, since it tries each one from the empty
     subspace, unless no candidate subspace exists.
+
+    Attributes:
+        prime: The prime ``q``.
+        rank: The dimension of the space of order-``q`` characters.
+        half_rank: ``kappa``, with ``|H_q| = q^(2 kappa)``.
+        exponent: ``e``, with exponent ``q^e`` of ``H_q``.
+        target_dimension: ``ceil(kappa/e)``.
+        invariant: Whether deck invariance was required.
+        witness: The echelon basis of a passing subspace, or None.
+        nodes: The number of search nodes visited.
+        complete: Whether the search finished within its limit.
+        passing_lines: The evaluated lines that pass.
+        failing_lines: The evaluated lines that fail.
+        total_lines: The number of order-``q`` lines.
+        candidates_exist: Whether an admissible subspace exists at all.
+
+    Examples:
+        See :func:`search_passing_subspace`.
     """
 
     prime: Integer
@@ -704,6 +888,30 @@ def search_passing_subspace(table, *, invariant=True, limit=10**5):
         ValueError: Invariance is requested without a deck action, the
             limit is not a positive integer, or ``|H_q|`` is not a square
             (then no metabolizer exists, which callers report directly).
+
+    Examples:
+        On ``T(2,5) # -T(2,5)`` the diagonal line passes, after evaluating
+        three of the six lines::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     SurgeryOrderCache, VerdictTable, deck_action, primary_character_spaces,
+            ....:     search_passing_subspace)
+            sage: def table(knot):
+            ....:     H = BranchedCoverHomology(knot, 2)
+            ....:     (space,) = primary_character_spaces(H)
+            ....:     return VerdictTable(space, SurgeryOrderCache(2), deck_action(H))
+            sage: T25 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: result = search_passing_subspace(table(T25 - T25))
+            sage: result.obstructed, result.witness
+            (False, ((1, 1),))
+            sage: result.failing_lines, result.total_lines
+            (((0, 1), (1, 0)), 6)
+
+        For ``T(2,9)`` the only order-three line fails::
+
+            sage: result = search_passing_subspace(table(GeneralizedAlgebraicKnot.torus_knot(2, 9)))
+            sage: result.obstructed, result.reason
+            (True, 'every order-3 character fails the square test')
     """
     if not isinstance(table, VerdictTable):
         raise TypeError(f"Expected a VerdictTable, got {type(table)}.")
@@ -912,8 +1120,9 @@ class SubgroupSearchResult:
     """Outcome of the exact search of Corollary 5 for one prime.
 
     Elements of the character group of ``H_q`` are numerator tuples at level
-    ``exponent``, as in :meth:`PrimaryCharacterSpace.character`. The
-    ``witness`` lists generators of an invariant (when ``invariant``)
+    ``exponent``, as in
+    :meth:`~gaknot.invariants.finite_characters.PrimaryCharacterSpace.character`.
+    The ``witness`` lists generators of an invariant (when ``invariant``)
     subgroup of order ``q^half_rank`` all of whose nonzero characters pass,
     or is None. ``passing_subgroups`` and ``failing_subgroups`` hold the
     canonical generators of the cyclic subgroups whose verdict was asked
@@ -925,6 +1134,29 @@ class SubgroupSearchResult:
     also have a metabolizer as annihilator. A witness is then a genuine
     invariant metabolizer all of whose characters at this prime pass; its
     generators, in structural coordinates, are ``metabolizer``.
+
+    Attributes:
+        prime: The prime ``q``.
+        half_rank: ``kappa``, with ``|H_q| = q^(2 kappa)``.
+        exponent: ``e``, with exponent ``q^e`` of ``H_q``.
+        invariant: Whether deck invariance was required.
+        witness: Generators of a passing subgroup, or None.
+        nodes: The number of search nodes visited.
+        complete: Whether the search finished within its limit.
+        passing_subgroups: Canonical generators of the evaluated cyclic
+            subgroups that pass.
+        failing_subgroups: Those that fail.
+        total_subgroups: The number of candidate cyclic subgroups.
+        candidates_exist: Whether an admissible subgroup exists at all.
+        uses_linking_form: Whether a supplied linking form restricted the
+            candidates.
+        metabolizer: Generators of the surviving metabolizer, or None.
+        uses_rigidity: Whether the candidates were sums of block submodules
+            filtered by the type condition of Lemma 6 of the note.
+
+    Examples:
+        See :func:`search_passing_subgroup` and
+        :func:`search_passing_block_subgroup`.
     """
 
     prime: Integer
@@ -1020,7 +1252,7 @@ def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None,
         linking_form: Optional StructuralLinkingForm on ``table``'s homology
             group. Candidates must then have a metabolizer as annihilator
             (note, Section 6); this prunes candidates and turns a witness
-            into a genuine metabolizer (plan Step 8).
+            into a genuine metabolizer.
 
     Returns:
         A :class:`SubgroupSearchResult`.
@@ -1029,6 +1261,19 @@ def search_passing_subgroup(table, *, invariant=True, limit=10**5, accept=None,
         TypeError: ``table`` or ``linking_form`` has the wrong type.
         ValueError: As for :func:`search_passing_subspace`, or the form
             lives on another homology group.
+
+    Examples:
+        For ``T(2,9)`` the group ``Z/9`` has one subgroup of order ``3``, and
+        its generator fails::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     SurgeryOrderCache, VerdictTable, deck_action, primary_character_spaces,
+            ....:     search_passing_subgroup)
+            sage: H = BranchedCoverHomology(GeneralizedAlgebraicKnot.torus_knot(2, 9), 2)
+            sage: (space,) = primary_character_spaces(H)
+            sage: result = search_passing_subgroup(VerdictTable(space, SurgeryOrderCache(2), deck_action(H)))
+            sage: result.obstructed, result.failing_subgroups, result.total_subgroups
+            (True, ((3,),), 2)
     """
     if not isinstance(table, VerdictTable):
         raise TypeError(f"Expected a VerdictTable, got {type(table)}.")
@@ -1229,21 +1474,24 @@ def _validated_blocks(table, blocks):
 
 
 def search_passing_block_subgroup(table, blocks, *, limit=10**5):
-    r"""Decide one prime by searching sums of block submodules (plan Step 13).
+    r"""Decide one prime by searching sums of block submodules.
 
     Candidates are deck-invariant subgroups ``Xi`` of order ``q^kappa``,
     built from cyclic subgroups inside single blocks of the deck action, that
     satisfy ``type(Xi_u) = type(C_(-u)/Xi_(-u))`` for every block ``u``: the
-    condition for ``Ann(Xi)`` to be a metabolizer of some invariant linking
-    form. Every nonzero character of a candidate is tested, including
-    characters that mix blocks. An obstruction is unconditional.
+    condition of Lemma 6 of the note for ``Ann(Xi)`` to be a metabolizer of
+    some invariant linking form. Every nonzero character of a candidate is
+    tested, including characters that mix blocks. An obstruction is
+    unconditional.
 
     This search is at least as strong as :func:`search_passing_subgroup`
     with invariance, and hence as :func:`search_passing_subspace`.
 
     Args:
-        table: A VerdictTable with a deck action.
-        blocks: The :func:`primary_blocks` of ``table``'s primary part.
+        table: A :class:`VerdictTable` with a deck action.
+        blocks: The
+            :func:`~gaknot.invariants.finite_characters.primary_blocks` of
+            ``table``'s primary part.
         limit: The node budget; beyond it the result is incomplete.
 
     Returns:
@@ -1256,6 +1504,22 @@ def search_passing_block_subgroup(table, blocks, *, limit=10**5):
         TypeError: An argument has the wrong type.
         ValueError: The limit is invalid, the table has no deck action, the
             blocks do not match the table, or ``|H_q|`` is not a square.
+
+    Examples:
+        On ``T(2,5) # -T(2,5)`` the diagonal subgroup survives the filter and
+        passes::
+
+            sage: from gaknot import (BranchedCoverHomology, GeneralizedAlgebraicKnot,
+            ....:     SurgeryOrderCache, VerdictTable, deck_action, primary_blocks,
+            ....:     primary_character_spaces, search_passing_block_subgroup)
+            sage: T25 = GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: H = BranchedCoverHomology(T25 - T25, 2)
+            sage: (space,) = primary_character_spaces(H)
+            sage: deck = deck_action(H)
+            sage: table = VerdictTable(space, SurgeryOrderCache(2), deck)
+            sage: result = search_passing_block_subgroup(table, primary_blocks(space, deck))
+            sage: result.obstructed, result.witness, result.uses_rigidity
+            (False, ((1, 1),), True)
     """
     if not isinstance(table, VerdictTable):
         raise TypeError(f"Expected a VerdictTable, got {type(table)}.")
@@ -1368,35 +1632,66 @@ class PrimeObstructionRecord:
     Either ``|H_q| = q^m`` with ``m`` odd, so no metabolizer exists, or the
     record holds the subspace search of Corollary 5. For an obstructed
     search, ``certificates`` pairs every failing order-``q`` line with the
-    SquareCertificate of the full zero-surgery order of its character,
-    computed without component shortcuts. These are exactly the data
-    TwistedSlicenessResult.verify needs: the passing lines only enlarge the
-    search, so counting a line as passing never makes an obstruction unsound.
-
-    Fields that do not apply to a nonsquare record are None or empty.
+    :class:`SquareCertificate` of the full zero-surgery order of its
+    character, computed without component shortcuts. These are exactly the
+    data :meth:`TwistedSlicenessResult.verify` needs: the passing lines only
+    enlarge the search, so counting a line as passing never makes an
+    obstruction unsound. Fields that do not apply to a nonsquare record are
+    None or empty.
 
     With deck invariance required, the primary part is first split into the
-    blocks of the deck action (plan Steps 11--12). ``odd_blocks`` lists
+    blocks of the deck action (note, Section 6). ``odd_blocks`` lists
     ``(f_u, length)`` for the self-dual blocks of odd length; any such block
-    rules out an invariant metabolizer, and the record is obstructed without
-    a search. ``metabolizer_exists`` is True when an invariant metabolizer
-    exists ([Pol26]_, Cor. 1.1.2), False when it does
+    rules out an invariant metabolizer (Corollary 7), and the record is
+    obstructed without a search. ``metabolizer_exists`` is True when an
+    invariant metabolizer exists ([Pol26]_, Cor. 1.1.2), False when it does
     not, and None when undecided (a singular block in even degree) or when
     invariance is not required.
 
     With ``rigid``, a prime the subspace search leaves open is searched over
-    sums of block submodules whose annihilator can be a metabolizer (Step
-    13); ``block_search`` holds that SubgroupSearchResult and
-    ``block_certificates`` the certificates of its failing cyclic subgroups
-    when it obstructs. It subsumes the exact search of Step 7, which is then
-    skipped.
+    sums of block submodules whose annihilator can be a metabolizer
+    (:func:`search_passing_block_subgroup`); ``block_search`` holds that
+    :class:`SubgroupSearchResult` and ``block_certificates`` the
+    certificates of its failing cyclic subgroups when it obstructs. It
+    subsumes the exact subgroup search, which is then skipped.
 
     With ``exact_subgroups``, a prime of exponent above ``q`` whose subspace
     search found a witness is also searched for an invariant subgroup of
-    characters of order exactly ``q^kappa`` (Step 7); ``subgroup_search``
-    holds that SubgroupSearchResult, and ``subgroup_certificates`` pairs the
+    characters of order exactly ``q^kappa``
+    (:func:`search_passing_subgroup`); ``subgroup_search`` holds that
+    :class:`SubgroupSearchResult`, and ``subgroup_certificates`` pairs the
     canonical generator of every failing cyclic subgroup it met with the
     certificate of its full order when it obstructs.
+
+    Attributes:
+        prime: The prime ``q``.
+        rank: The dimension of the space of order-``q`` characters.
+        order_exponent: ``m``, with ``|H_q| = q^m``.
+        exponent: ``e``, with exponent ``q^e`` of ``H_q``.
+        nonsquare_order: Whether ``m`` is odd.
+        half_rank: ``kappa = m/2``, or None for a nonsquare order.
+        target_dimension: ``ceil(kappa/e)``, or None.
+        invariant: Whether deck invariance was required.
+        passing_lines: The evaluated order-``q`` lines that pass.
+        failing_lines: The evaluated lines that fail.
+        total_lines: The number of order-``q`` lines.
+        certificates: ``(line, SquareCertificate)`` pairs for an obstructed
+            subspace search.
+        witness: The passing subspace found, or None.
+        nodes: Search nodes visited.
+        evaluations: Twisted orders computed, one per deck orbit met.
+        search_complete: Whether the subspace search finished.
+        obstructed: Whether this prime obstructs.
+        reason: A short explanation of the outcome.
+        subgroup_search: The exact subgroup search, or None.
+        subgroup_certificates: Its certificates when it obstructs.
+        odd_blocks: ``(f_u, length)`` for self-dual blocks of odd length.
+        metabolizer_exists: True, False or None, as above.
+        block_search: The block search, or None.
+        block_certificates: Its certificates when it obstructs.
+
+    Examples:
+        See :func:`twisted_sliceness_obstruction`.
     """
 
     prime: Integer
@@ -1458,6 +1753,21 @@ class TwistedSlicenessResult:
     When a linking form was supplied (``linking_form``), an obstruction that
     uses it holds only if the form is the linking form of the cover; the
     ``repr`` says so.
+
+    Attributes:
+        knot: The
+            :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` tested.
+        cover_degree: The prime-power degree ``n``.
+        homology_order: ``|H_1(Sigma_n K)|``.
+        primes: One :class:`PrimeObstructionRecord` per tested prime.
+        verdict: ``"obstructed"`` or ``"inconclusive"``.
+        criterion_version: Reproducibility identifier of the criterion.
+        linking_form: The supplied
+            :class:`~gaknot.invariants.finite_characters.StructuralLinkingForm`,
+            or None.
+
+    Examples:
+        See :func:`twisted_sliceness_obstruction`.
     """
 
     knot: object
@@ -1483,6 +1793,12 @@ class TwistedSlicenessResult:
 
         Raises:
             KeyError: No record exists for this prime.
+
+        Args:
+            prime: A tested prime.
+
+        Returns:
+            PrimeObstructionRecord: The record of that prime.
         """
         for record in self.primes:
             if record.prime == prime:
@@ -1514,6 +1830,9 @@ class TwistedSlicenessResult:
 
         Raises:
             ValueError: A record or certificate does not check out.
+
+        Returns:
+            bool: ``True`` when every check passes.
         """
         homology = BranchedCoverHomology(self.knot, self.cover_degree)
         spaces = {space.prime: space for space in primary_character_spaces(homology)}
@@ -1893,41 +2212,45 @@ def twisted_sliceness_obstruction(
     r"""Test a GA-knot for the twisted Alexander obstruction of Theorem 1.
 
     For a prime-power degree ``n``, each prime ``q`` of ``|H_1(Sigma_n K)|``
-    is decided separately (note, "How to use the theorem"): it is
-    obstructed when ``|H_q|`` is not a square, or when no subspace of
-    order-``q`` characters of dimension at least ``ceil(kappa/e)``,
-    deck invariant if ``require_invariance``, has all lines passing the
-    square test (Corollary 5). One obstructed prime suffices.
+    is decided separately (note, Section 6). It is obstructed when
+    ``|H_q|`` is not a square; when, with deck invariance, a self-dual block
+    of the deck action has odd length (Corollary 7); or when no candidate
+    group of characters has every character passing the square test
+    (Corollary 5). The candidates are first the deck-invariant subspaces of
+    order-``q`` characters of dimension at least ``ceil(kappa/e)``
+    (:func:`search_passing_subspace`); a prime this leaves open is searched
+    again over sums of block submodules (:func:`search_passing_block_subgroup`)
+    when ``rigid`` is set. One obstructed prime suffices.
 
     An obstruction shows that the knot is not 2-solvable, hence not slice.
-    An inconclusive result is not evidence of sliceness: the search ignores
-    the linking form, and characters of order above ``q`` unless
-    ``exact_subgroups`` is set.
+    An inconclusive result is not evidence of sliceness: the search uses the
+    module structure of ``H_q`` but not its linking form.
 
     Args:
-        knot: A GeneralizedAlgebraicKnot.
+        knot: A :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
         cover_degree: A prime power ``n >= 2``.
         primes: None for every prime of ``|H_1|``, or the primes to test.
-        require_invariance: Require deck-invariant subspaces, as Theorem 1
+        require_invariance: Require deck-invariant candidates, as Theorem 1
             allows. Turning it off only weakens the test.
         exact_subgroups: For primes of exponent above ``q`` that the
             subspace search leaves open, also search for an invariant
             subgroup of characters of order exactly ``q^kappa``, testing
-            characters of every order (Step 7). This can only add
-            obstructions.
-        linking_form: Optional verified StructuralLinkingForm of this knot
-            and degree. Every prime the subspace search leaves open is then
-            searched for an invariant metabolizer whose characters all pass
-            (Step 8). An obstruction found this way holds only if the form
-            is correct; a survivor is a genuine invariant metabolizer, and
-            the verdict stays inconclusive.
+            characters of every order (:func:`search_passing_subgroup`). This
+            can only add obstructions; ``rigid`` subsumes it.
+        linking_form: Optional verified
+            :class:`~gaknot.invariants.finite_characters.StructuralLinkingForm`
+            of this knot and degree. Every prime the subspace search leaves
+            open is then searched for an invariant metabolizer whose
+            characters all pass. An obstruction found this way holds only if
+            the form is correct; a survivor is a genuine invariant
+            metabolizer, and the verdict stays inconclusive.
         rigid: With ``require_invariance``, search every prime the subspace
             search leaves open over sums of block submodules whose
-            annihilator can be a metabolizer of some invariant linking form,
-            testing characters of every order (Step 13). Its obstructions
-            are unconditional, and it subsumes ``exact_subgroups``.
-        search_limit: Node budget of each subspace search. A prime whose
-            search runs out is recorded as incomplete, never as obstructed.
+            annihilator can be a metabolizer of some invariant linking form
+            (Lemma 6), testing characters of every order. Its obstructions
+            are unconditional.
+        search_limit: Node budget of each search. A prime whose search runs
+            out is recorded as incomplete, never as obstructed.
         log_path: Optional destination of a deterministic UTF-8 log.
         log_mode: ``"w"`` to replace the log, ``"a"`` to append to it.
 
@@ -1939,6 +2262,49 @@ def twisted_sliceness_obstruction(
         TypeError: An argument has the wrong type.
         ValueError: The degree is not a prime power, a requested prime is
             not prime or does not divide ``|H_1|``, or the limit is invalid.
+
+    Examples:
+        The Hedden--Kirk--Livingston knot [HKL12]_ is obstructed at ``q = 3``,
+        where all four order-three lines fail::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, twisted_sliceness_obstruction
+            sage: def cable(l):
+            ....:     return GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, l)])
+            sage: T = GeneralizedAlgebraicKnot.torus_knot
+            sage: J = cable(13) + T(2, 15) - cable(15) - T(2, 13)
+            sage: result = twisted_sliceness_obstruction(J, 2, primes=[3])
+            sage: result.verdict, result.obstructing_primes, result.homology_order
+            ('obstructed', (3,), 38025)
+            sage: record = result.record(3)
+            sage: record.failing_lines, record.reason
+            (((0, 1), (1, 0), (1, 1), (1, 2)), 'every order-3 character fails the square test')
+            sage: result.verify()
+            True
+
+        A ribbon knot is never obstructed::
+
+            sage: result = twisted_sliceness_obstruction(T(2, 5) - T(2, 5), 2)
+            sage: result.verdict, result.record(5).reason
+            ('inconclusive', 'an invariant subspace of dimension 1 passes')
+
+        ``T(2,9) # T(3,4)`` has a self-dual block of odd length in degree
+        three, so it is obstructed without any twisted computation::
+
+            sage: record = twisted_sliceness_obstruction(T(2, 9) + T(3, 4), 3).record(2)
+            sage: record.odd_blocks, record.metabolizer_exists, record.tested_lines
+            ((('t^2 + t + 1', 3),), False, 0)
+
+        The trefoil's double cover has order ``3``, which is not a square::
+
+            sage: twisted_sliceness_obstruction(T(2, 3), 2).record(3).reason
+            '|H_3| = 3^1 is not a square, so H_1 has no metabolizer'
+
+        The optional log records every line evaluated::
+
+            sage: path = tmp_filename(ext='.log')
+            sage: _ = twisted_sliceness_obstruction(T(2, 5) - T(2, 5), 2, log_path=path)
+            sage: 'evaluated 3 of 6 lines' in open(path).read()
+            True
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError(f"Expected a GeneralizedAlgebraicKnot, got {type(knot)}.")
@@ -1999,18 +2365,37 @@ def twisted_sliceness_obstruction(
 
 
 def twisted_sliceness_obstructions(knot, cover_degrees, *, exhaustive=False, **options):
-    """Run twisted_sliceness_obstruction over several prime-power degrees.
+    """Run :func:`twisted_sliceness_obstruction` over several prime-power degrees.
 
     Stops after the first obstructed degree unless ``exhaustive``. The
-    options are those of twisted_sliceness_obstruction, except that a log
-    is not supported here.
+    options are those of :func:`twisted_sliceness_obstruction`, except that
+    a log is not supported here.
+
+    Args:
+        knot: A :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
+        cover_degrees: An iterable of prime powers, run in order.
+        exhaustive: Run every degree, even after an obstruction (keyword
+            only, default ``False``).
+        **options: Keyword options passed to
+            :func:`twisted_sliceness_obstruction`.
 
     Returns:
-        A tuple of TwistedSlicenessResult, one per degree run, in order.
+        A tuple of :class:`TwistedSlicenessResult`, one per degree run, in
+        order.
 
     Raises:
         TypeError: ``cover_degrees`` is not an iterable of integers.
         ValueError: A log is requested, or a single run raises it.
+
+    Examples:
+        ::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, twisted_sliceness_obstructions
+            sage: T29 = GeneralizedAlgebraicKnot.torus_knot(2, 9)
+            sage: [(r.cover_degree, r.verdict) for r in twisted_sliceness_obstructions(T29, [3, 2, 4])]
+            [(3, 'obstructed')]
+            sage: len(twisted_sliceness_obstructions(T29, [3, 2, 4], exhaustive=True))
+            3
     """
     if "log_path" in options or "log_mode" in options:
         raise ValueError("Logs are supported only by twisted_sliceness_obstruction.")
