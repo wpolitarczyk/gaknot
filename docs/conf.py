@@ -92,7 +92,10 @@ html_theme_options = {
 #
 # ``sage --preparse`` adds ``from sage.all_cmdline import *`` to every
 # module, so each module namespace also holds Sage's own objects, many of
-# them lazy imports. Document only objects defined in gaknot.
+# them lazy imports. Document only objects defined in gaknot. The reference
+# pages list members themselves (``gaknot-module`` below), so autodoc never
+# walks a module namespace and no custom documenter is needed; Sphinx 9
+# would also warn when one replaces its ``automodule`` directive.
 
 
 def _is_foreign(obj):
@@ -103,25 +106,6 @@ def _is_foreign(obj):
         return True
     module = getattr(obj, "__module__", None)
     return not (isinstance(module, str) and module.startswith("gaknot"))
-
-
-from sphinx.ext.autodoc import ModuleDocumenter
-
-
-class GaknotModuleDocumenter(ModuleDocumenter):
-    """Module documenter that never inspects Sage's imported names.
-
-    Filtering in ``autodoc-skip-member`` would be too late: autodoc reads
-    each member's docstring first, which resolves lazy imports, and some of
-    them fail when an optional Sage package is missing.
-    """
-
-    def get_module_members(self):
-        members = super().get_module_members()
-        return {
-            name: member for name, member in members.items()
-            if not _is_foreign(member.object)
-        }
 
 
 # -- Links to the Sage sources on GitHub -------------------------------------
@@ -488,6 +472,5 @@ def setup(app):
     app.connect("builder-inited", generate_tutorials)
     app.connect("builder-inited", build_notes)
     app.connect("source-read", expand_markers)
-    app.add_autodocumenter(GaknotModuleDocumenter, override=True)
     app.add_directive("gaknot-module", GaknotModuleDirective)
     app.add_directive("gaknot-bibliography", GaknotBibliographyDirective)
