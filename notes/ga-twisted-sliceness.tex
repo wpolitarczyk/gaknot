@@ -512,13 +512,22 @@ The test of $P_\chi$ is not blockwise, so every nonzero character of $\Xi$ must 
 Condition (a) holds for every invariant form, so discarding the candidates that violate it needs no linking matrix.
 
 \paragraph{Rigidity in odd degree.}
-For odd $n$ every block is regular.
-If moreover every block is elementary, any two invariant nonsingular linking forms on $H_q$ are equivariantly isometric.
-Indeed, an invariant perfect pairing $H_u\times H_{\bar u}\to\Q/\Z$ is unique up to an automorphism of $H_{\bar u}$, and on a self-dual block every invariant form is the trace of a nondegenerate Hermitian form over $\F_u$, which is unique up to isometry in each dimension.
-This is the elementary case of the rigidity theorem \cite[Thm.~5.2.6]{Pol}, which covers every block in odd degree.
-Hence, by part (b), a candidate $\Xi$ satisfying (a) is the annihilator of $\varphi^{-1}(L)$ for a metabolizer $L$ of the true form $\lambda_q$ and an automorphism $\varphi$ of the $\Lambda$-module $H_q$.
-So on elementary blocks in odd degree, (a) is the strongest condition on $\Xi$ that the module and the isometry class of the form can give; only a verified linking matrix fixes $\varphi$.
-In even degree, the singular block carries the linking form of the double branched cover \cite[Lemma~5.2.2]{Pol}, whose isometry class the module does not determine.
+The point of this paragraph is that in odd degree condition (a) is the best one can do without knowing the linking form itself.
+Three facts lead to this conclusion.
+\begin{enumerate}
+\item \emph{The module determines the form.}
+  For odd $n$ every block is regular.
+  If moreover every block is elementary, any two invariant nonsingular linking forms on $H_q$ are equivariantly isometric.
+  Indeed, an invariant perfect pairing $H_u\times H_{\bar u}\to\Q/\Z$ is unique up to an automorphism of $H_{\bar u}$, and on a self-dual block every invariant form is the trace of a nondegenerate Hermitian form over $\F_u$, which is unique up to isometry in each dimension.
+  This is the elementary case of the rigidity theorem \cite[Thm.~5.2.6]{Pol}, which covers every block in odd degree.
+\item \emph{Every candidate allowed by (a) is a metabolizer annihilator up to symmetry.}
+  By part (b) of Lemma~\ref{lem:blocks}, a candidate $\Xi$ satisfying (a) is the annihilator of a metabolizer of some invariant form.
+  By the first point this form is carried to the true form $\lambda_q$ by an automorphism $\varphi$ of the $\Lambda$-module $H_q$, so $\Xi$ is the annihilator of $\varphi^{-1}(L)$ for a metabolizer $L$ of $\lambda_q$.
+\item \emph{So (a) cannot be improved from the module alone.}
+  A condition that uses only the module structure and the isometry class of the form is preserved by every such $\varphi$, so it cannot exclude a candidate that (a) admits.
+  Deciding which candidates are annihilators of metabolizers of $\lambda_q$ itself requires a verified linking matrix, which fixes $\varphi$.
+\end{enumerate}
+Even degree is different: the singular block carries the linking form of the double branched cover \cite[Lemma~5.2.2]{Pol}, whose isometry class the module does not determine, so there a known linking form can exclude further candidates.
 
 \section{Markings, symmetries and examples}\label{sec:marking}
 The search of Section~\ref{sec:search} needs explicit coordinates on $H$ and the action of the deck generator in them, and it is much cheaper if characters that must give the same answer are evaluated only once.
