@@ -73,7 +73,9 @@ which reads Markdown pages and notebooks. Its API reference is generated from
 the docstrings, which use Google-style sections and `sage:` examples. The
 guide pages under `docs/guide/` hold the worked examples, the references
 page `docs/references.rst` holds the bibliography, the tutorials are the
-notebooks without their outputs, and the notes are built as PDFs when
+notebooks, executed during the build with the `sagemath` Jupyter kernel
+(results are cached in `docs/_build/.jupyter_cache`, and any cell error
+fails the build), and the notes are built as PDFs when
 `latexmk` is installed. Warnings fail the build, and each documented object links to its
 `.sage` source on GitHub. The `Documentation` workflow builds the site and
 runs `make doctest` for every push and pull request to `master`, and deploys
