@@ -35,6 +35,10 @@ possible invariant for every generalized algebraic knot.
   jump-profile and Theorem 4.19 records, name every argument, and add
   examples that follow the `(2,5)`-cable of the trefoil from Yanagida's
   local jumps through Theorem 4.19 to the averaged twisted signature.
+- Document the Casson--Gordon and Gilmer genus modules: list the fields of
+  their result records, give `PrimeDiagonalLinkingForm` its constructor
+  arguments, and add examples, including a Gilmer witness for
+  `T(2,3; 2,5) # -T(2,5)`, whose signature is zero.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry
