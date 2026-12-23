@@ -24,6 +24,9 @@ possible invariant for every generalized algebraic knot.
   character orbits and primary character spaces the same way: every exported
   class and function has an example, records list their fields, and
   cross-references between modules now link.
+- Document `SignatureFunction`, `SignaturePloter` and the Levine--Tristram
+  functions: constructor arguments, the midpoint convention, plotting options,
+  and examples for the trefoil and its `(2,5)`-cable.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry

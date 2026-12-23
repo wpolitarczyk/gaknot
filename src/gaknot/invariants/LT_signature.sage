@@ -190,7 +190,29 @@ def LT_signature_torus_knot(p, q):
     rational locations once, so its running time is ``O(p*q)``.
 
     The returned function uses exact rational jump locations and the midpoint
-    convention at discontinuities implemented by ``SignatureFunction``.
+    convention at discontinuities implemented by
+    :class:`~gaknot.invariants.signature.SignatureFunction`.
+
+    Args:
+        p: First torus parameter, greater than one.
+        q: Second torus parameter, greater than one and coprime to ``p``.
+
+    Returns:
+        SignatureFunction: The signature function of ``T(p, q)``.
+
+    Raises:
+        TypeError: If a parameter is not an integer.
+        ValueError: If a parameter is at most one or ``gcd(p, q) != 1``.
+
+    Examples:
+        ::
+
+            sage: from gaknot.invariants.LT_signature import LT_signature_torus_knot
+            sage: sigma = LT_signature_torus_knot(2, 3)
+            sage: sigma
+            1/6: -1, 5/6: 1.
+            sage: sigma(1/2)
+            -2
     """
     # Validate before modular inversion so callers receive an API-level error
     # instead of a low-level arithmetic exception.
@@ -206,6 +228,24 @@ def reparametrize(sig_func, p):
     the original jump weight.  This is the reparametrization appearing in the
     cable-signature formula (with ``p`` the longitudinal winding number;
     periodicity assumes ``sig_func.total_sign_jump() == 0``).
+
+    Args:
+        sig_func: A :class:`~gaknot.invariants.signature.SignatureFunction`.
+        p: A positive integer.
+
+    Returns:
+        SignatureFunction: The reparametrized function.
+
+    Raises:
+        TypeError: If ``sig_func`` or ``p`` has the wrong type.
+        ValueError: If ``p < 1``.
+
+    Examples:
+        ::
+
+            sage: from gaknot.invariants.LT_signature import LT_signature_torus_knot, reparametrize
+            sage: reparametrize(LT_signature_torus_knot(2, 3), 2)
+            1/12: -1, 5/12: 1, 7/12: -1, 11/12: 1.
     """
     if not isinstance(sig_func, SignatureFunction):
         raise TypeError('sig_func must be a SignatureFunction.')
@@ -277,6 +317,23 @@ def LT_signature_iterated_torus_knot_counter(desc):
     a ``Counter`` (with zero cancellations pruned) lets generalized connected
     sums combine sparse jumps without repeatedly constructing temporary
     ``SignatureFunction`` objects.
+
+    Args:
+        desc: A list of ``(p, q)`` pairs, innermost first.
+
+    Returns:
+        Counter: The map from jump locations to nonzero weights.
+
+    Raises:
+        TypeError: If the description or a parameter has the wrong type.
+        ValueError: If the description is empty or a pair is invalid.
+
+    Examples:
+        ::
+
+            sage: from gaknot.invariants.LT_signature import LT_signature_iterated_torus_knot_counter
+            sage: sorted(LT_signature_iterated_torus_knot_counter([(2, 3), (2, 5)]).items())
+            [(1/12, -1), (1/10, -1), (3/10, -1), (5/12, 1), (7/12, -1), (7/10, 1), (9/10, 1), (11/12, 1)]
     """
     # Validate the entire input first.  No partial counter is returned if a
     # later layer is malformed.
@@ -287,9 +344,27 @@ def LT_signature_iterated_torus_knot_counter(desc):
 def LT_signature_iterated_torus_knot(desc):
     r"""Compute the Levine--Tristram signature of an iterated torus knot.
 
-    See ``LT_signature_iterated_torus_knot_counter`` for the description order
-    and cable formula.  This wrapper converts the accumulated sparse counter to
-    the public ``SignatureFunction`` representation.
+    See :func:`LT_signature_iterated_torus_knot_counter` for the description
+    order and cable formula.  This wrapper converts the accumulated sparse
+    counter to the public
+    :class:`~gaknot.invariants.signature.SignatureFunction` representation.
+
+    Args:
+        desc: A list of ``(p, q)`` pairs, innermost first.
+
+    Returns:
+        SignatureFunction: The signature function of the iterated torus knot.
+
+    Raises:
+        TypeError: If the description or a parameter has the wrong type.
+        ValueError: If the description is empty or a pair is invalid.
+
+    Examples:
+        The ``(2,5)``-cable of the trefoil::
+
+            sage: from gaknot.invariants.LT_signature import LT_signature_iterated_torus_knot
+            sage: LT_signature_iterated_torus_knot([(2, 3), (2, 5)])
+            1/12: -1, 1/10: -1, 3/10: -1, 5/12: 1, 7/12: -1, 7/10: 1, 9/10: 1, 11/12: 1.
     """
     counter = LT_signature_iterated_torus_knot_counter(desc)
     return SignatureFunction(counter=counter)
@@ -304,6 +379,27 @@ def LT_signature_generalized_algebraic_knot(desc):
 
     Accumulating counters first avoids creating a temporary signature function
     after every addition and allows exact cancellations to happen immediately.
+
+    Args:
+        desc: A list of ``(sign, knot_description)`` pairs, with ``sign`` in
+            ``{1, -1}`` and each ``knot_description`` a list of ``(p, q)``
+            pairs, innermost first.
+
+    Returns:
+        SignatureFunction: The signature function of the signed sum.
+
+    Raises:
+        TypeError: If the description or an entry has the wrong type.
+        ValueError: If a sign or a knot description is invalid.
+
+    Examples:
+        A knot and its inverse cancel::
+
+            sage: from gaknot.invariants.LT_signature import LT_signature_generalized_algebraic_knot
+            sage: LT_signature_generalized_algebraic_knot([(1, [(2, 3)]), (-1, [(2, 3)])])
+            SignatureFunction()
+            sage: LT_signature_generalized_algebraic_knot([(1, [(2, 3)]), (1, [(2, 5)])])
+            1/10: -1, 1/6: -1, 3/10: -1, 7/10: 1, 5/6: 1, 9/10: 1.
     """
     # Complete validation precedes computation, giving consistent error types
     # and index context even when an invalid summand occurs late in the list.

@@ -48,6 +48,55 @@ class SignatureFunction:
     and cumulative-sum caches derived during construction. The public
     ``jumps_counter`` property returns a defensive copy so external mutation
     cannot make those caches disagree with the stored jumps.
+
+    Signature functions form an abelian group under ``+`` and ``-``, can be
+    multiplied by real scalars, and are compared by their jumps (the plot
+    title is ignored).  ``sf >> x`` and ``sf << x`` rotate the jump locations
+    by ``x`` modulo one.
+
+    Args:
+        values: An iterable of ``(location, jump_weight)`` pairs with
+            locations in ``[0, 1)``.
+        counter: A mapping from locations to jump weights, used instead of
+            ``values``.
+        plot_title: A title used by :class:`SignaturePloter`.
+
+    Raises:
+        ValueError: If both ``values`` and ``counter`` are given, or a
+            location lies outside ``[0, 1)``.
+
+    Examples:
+        A jump of weight ``j`` changes the value by ``2*j``; at the jump the
+        midpoint is returned, and arguments are read modulo one::
+
+            sage: from gaknot import SignatureFunction
+            sage: f = SignatureFunction([(1/4, 1), (3/4, -1)])
+            sage: f
+            1/4: 1, 3/4: -1.
+            sage: f(1/2), f(1/4), f(-1/2)
+            (2, 1, 2)
+            sage: f >> 1/2
+            1/4: -1, 3/4: 1.
+            sage: f + f == 2 * f
+            True
+            sage: (f - f).is_zero_everywhere()
+            True
+
+        The Levine--Tristram signature of the trefoil::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot
+            sage: sigma = GeneralizedAlgebraicKnot.torus_knot(2, 3).signature()
+            sage: sigma
+            1/6: -1, 5/6: 1.
+            sage: sigma(1/2)
+            -2
+
+        Locations must lie in the fundamental domain::
+
+            sage: SignatureFunction([(1, 1)])
+            Traceback (most recent call last):
+            ...
+            ValueError: Signature function is defined on the interval [0, 1).
     """
     def __init__(self, values=None, counter=None, plot_title=''):
         if values is not None and counter is not None:
@@ -91,6 +140,16 @@ class SignatureFunction:
 
         Mutating the returned ``Counter`` cannot affect this object or make its
         cached evaluation data stale.
+
+        Returns:
+            Counter: A copy of the map from jump locations to weights.
+
+        Examples:
+            ::
+
+                sage: from gaknot import SignatureFunction
+                sage: sorted(SignatureFunction([(1/4, 1), (3/4, -1)]).jumps_counter.items())
+                [(1/4, 1), (3/4, -1)]
         """
         return copy(self._jumps_counter)
 
@@ -207,6 +266,16 @@ class SignatureFunction:
         A jump at ``k`` has the two preimages ``k/2`` and ``(1+k)/2`` in the
         unit interval, both carrying the original weight.  Periodicity of this
         pullback assumes ``self.total_sign_jump() == 0``.
+
+        Returns:
+            SignatureFunction: The pullback.
+
+        Examples:
+            ::
+
+                sage: from gaknot import SignatureFunction
+                sage: SignatureFunction([(1/4, 1), (3/4, -1)]).double_cover()
+                1/8: 1, 3/8: -1, 5/8: 1, 7/8: -1.
         """
         items = self._jumps_counter.items()
         counter = Counter({(1 + k) / 2 : v for k, v in items})
@@ -214,7 +283,22 @@ class SignatureFunction:
         return SignatureFunction(counter=counter)
 
     def square_root(self):
-        """Rescale jumps in ``[0, 1/2)`` by two (excluding ``1/2``)."""
+        """Rescale jumps in ``[0, 1/2)`` by two (excluding ``1/2``).
+
+        Together with :meth:`minus_square_root` this splits the function
+        into its two branches under ``theta -> 2*theta``.
+
+        Returns:
+            SignatureFunction: The rescaled jumps from ``[0, 1/2)``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import SignatureFunction
+                sage: f = SignatureFunction([(1/4, 1), (3/4, -1)])
+                sage: f.square_root(), f.minus_square_root()
+                (1/2: 1., 1/2: -1.)
+        """
         counter = Counter()
         for jump_arg, jump in self._jumps_counter.items():
             # The strict boundary assigns a jump at 1/2 to minus_square_root
@@ -228,6 +312,9 @@ class SignatureFunction:
 
         The returned function starts at ``0`` on ``0^+`` (the baseline at
         ``1/2`` from ``[0, 1/2)`` is not carried over as a constant offset).
+
+        Returns:
+            SignatureFunction: The rescaled jumps from ``[1/2, 1)``.
         """
         counter = Counter()
         # Doubling sends [1/2, 1) to [1, 2); mod_one restores canonical keys.
@@ -237,7 +324,11 @@ class SignatureFunction:
         return SignatureFunction(counter=counter)
 
     def is_zero_everywhere(self):
-        """Return whether the sparse representation has no nonzero jump."""
+        """Return whether the sparse representation has no nonzero jump.
+
+        Returns:
+            bool: ``True`` exactly when the function is identically zero.
+        """
         # Construction removes zero coefficients, while any() also states the
         # intended mathematical predicate explicitly.
         return not any(self._jumps_counter.values())
@@ -248,6 +339,19 @@ class SignatureFunction:
         The reported value is the right-hand value after crossing the jump. If
         ``limit`` is finite, scanning stops when a new record exceeds it; this
         supplies a quick witness when the exact global extremum is unnecessary.
+
+        Args:
+            limit: Stop at the first value whose absolute value exceeds this.
+
+        Returns:
+            tuple: ``(location, value)``, or ``(0, 0)`` for the zero function.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: GeneralizedAlgebraicKnot.torus_knot(2, 3).signature().extremum()
+                (1/6, -2)
         """
         max_point = (0, 0)
         current = 0
@@ -263,13 +367,25 @@ class SignatureFunction:
         return max_point
 
     def total_sign_jump(self):
-        """Return the sum of all stored jump weights."""
+        """Return the sum of all stored jump weights.
+
+        Returns:
+            The total weight; it is zero for the signature of a knot.
+        """
         # Knot signatures normally have total jump zero after a full turn,
         # making this a useful structural check for computed examples.
         return sum(self._jumps_counter.values())
 
     def plot(self, *args, **kargs):
-        """Delegate rendering and return the resulting Figure or Axes object."""
+        """Plot this function with :meth:`SignaturePloter.plot`.
+
+        Args:
+            *args: Positional arguments passed to :meth:`SignaturePloter.plot`.
+            **kargs: Keyword arguments passed to :meth:`SignaturePloter.plot`.
+
+        Returns:
+            The Matplotlib figure, or the axes when ``subplot=True``.
+        """
         return SignaturePloter.plot(self, *args, **kargs)
 
 
@@ -283,11 +399,39 @@ class SignaturePloter:
     The historical spelling ``SignaturePloter`` is retained for compatibility.
     Supplying an existing axes with ``subplot=True`` lets composite layouts use
     ``plot`` without independently displaying or closing their figures.
+
+    The Matplotlib methods display the figure unless ``save_path`` is given,
+    in which case they write a PNG file there instead.
+
+    Examples:
+        Without Matplotlib, the step data and a TikZ document::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, SignaturePloter
+            sage: sigma = GeneralizedAlgebraicKnot.torus_knot(2, 3).signature()
+            sage: SignaturePloter.step_function_data(sigma)
+            [(1/6, -2), (5/6, 0)]
+            sage: path = SignaturePloter.tikz_plot(sigma, tmp_filename(ext='.tex'))
+            sage: path.suffix
+            '.tex'
     """
 
     @classmethod
     def plot_many(cls, *sf_list, save_path=None, title='', cols=None):
-        """Arrange up to 36 signature functions in a shared-axis grid."""
+        """Arrange up to 36 signature functions in a shared-axis grid.
+
+        Args:
+            *sf_list: The :class:`SignatureFunction` objects; only the first
+                36 are drawn.
+            save_path: Where to save a PNG; ``None`` shows the figure.
+            title: The figure title.
+            cols: The number of columns; chosen automatically if ``None``.
+
+        Returns:
+            The Matplotlib figure.
+
+        Raises:
+            ValueError: If no function is given or ``cols`` is not positive.
+        """
         axes_num = len(sf_list)
         # Matplotlib cannot construct a useful zero-sized grid.
         if axes_num == 0:
@@ -349,7 +493,17 @@ class SignaturePloter:
 
     @classmethod
     def plot_sum_of_two(cls, sf1, sf2, save_path=None, title=''):
-        """Plot two functions, their sum, and an overlay in four panels."""
+        """Plot two functions, their sum, and an overlay in four panels.
+
+        Args:
+            sf1: The first :class:`SignatureFunction`.
+            sf2: The second :class:`SignatureFunction`.
+            save_path: Where to save a PNG; ``None`` shows the figure.
+            title: The figure title.
+
+        Returns:
+            The Matplotlib figure.
+        """
         # Reuse the same sum object in the standalone and overlay panels.
         sf = sf1 + sf2
         fig, axes_matrix = plt.subplots(2, 2, sharey=True, figsize=(10, 5))
@@ -408,6 +562,23 @@ class SignaturePloter:
 
         With ``subplot=True``, return the axes without showing or saving it.
         Otherwise apply the requested output policy and return the figure.
+
+        Args:
+            sf: The :class:`SignatureFunction` to draw.
+            subplot: Return the axes instead of showing or saving.
+            ax: Existing Matplotlib axes to draw on; a new figure if ``None``.
+            save_path: Where to save a PNG; ``None`` shows the figure.
+            title: The axes title.
+            alpha: Line opacity.
+            color: Line color.
+            linestyle: Matplotlib line style.
+            special_point: An ``x`` value to mark with a vertical line.
+            special_label: The label of ``special_point``.
+            extraticks: Extra ``x`` ticks to add.
+            ylabel: The ``y`` axis label.
+
+        Returns:
+            The axes if ``subplot`` is true, otherwise the figure.
         """
         if ax is None:
             fig, ax = plt.subplots(1, 1)
@@ -455,7 +626,12 @@ class SignaturePloter:
 
     @staticmethod
     def show_and_save(fig, save_path):
-        """Save ``fig`` as PNG when requested, otherwise display it."""
+        """Save ``fig`` as PNG when requested, otherwise display it.
+
+        Args:
+            fig: A Matplotlib figure.
+            save_path: Where to save it; ``None`` displays it.
+        """
         if save_path is not None:
             # Normalize any supplied suffix to the documented PNG format.
             save_path = Path(save_path)
@@ -503,6 +679,12 @@ class SignaturePloter:
 
         Evaluation at a jump gives the midpoint, so adding its weight selects
         the right-hand limit.
+
+        Args:
+            sf: A :class:`SignatureFunction`.
+
+        Returns:
+            list: ``(location, right_value)`` pairs in increasing order.
         """
         current_value = 0
         result = []
@@ -517,6 +699,13 @@ class SignaturePloter:
 
         Horizontal solid segments encode constant intervals. Dotted vertical
         segments show discontinuities without choosing either one-sided value.
+
+        Args:
+            sf: A :class:`SignatureFunction`.
+            save_as: The output path; its suffix is replaced by ``.tex``.
+
+        Returns:
+            pathlib.Path: The path of the written file.
         """
         # Always create TeX source regardless of the caller's original suffix.
         save_path = Path(save_as).with_suffix('.tex')
