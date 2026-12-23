@@ -3,6 +3,8 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,amsmath,amssymb,amsthm,microtype}
 \usepackage[hidelinks,pdftitle={Metabelian Alexander torsion of GA-knots}]{hyperref}
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\setlength{\emergencystretch}{3em}
 \newcommand{\Z}{\mathbb Z}
 \newcommand{\Q}{\mathbb Q}
 \newcommand{\ee}{\mathrm e}
@@ -50,6 +52,17 @@ Section~\ref{sec:gluing} fixes the coefficients and the gluing rules used throug
 \end{itemize}
 
 \section{Coefficients and gluing}\label{sec:gluing}
+This section fixes the conventions that the rest of the note relies on.
+It defines the metabelian representation $\alpha(n,\chi)$ attached to a character $\chi$ of the $n$-fold branched cover, the coefficient field $F$ and the ring $R=F[t^{\pm1}]$, and the notion of a phase.
+It then lists three rules for computing a Reidemeister torsion by cutting a space into simple pieces: circles, tori and unions along a common piece.
+Sections~\ref{sec:torus}--\ref{sec:sum} only apply these rules to the pieces of a GA-knot exterior, namely torus-knot exteriors, companion exteriors and the annuli that join connected summands.
+The last subsection treats $\chi=0$, where the twisted torsion reduces to ordinary Alexander polynomials evaluated at the $n$th roots of $t$.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+Characters are \texttt{Character} objects on a \texttt{BranchedCoverHomology} (modules \code{gaknot.invariants.character} and \code{gaknot.invariants.H1_branched_cover}).
+Their values on the structural Smith generators of the cover are the phases of this section, and free Smith coordinates are given the value zero.
+The torsion formulas of the note are implemented in \code{gaknot.invariants.twisted_alexander}; there the constant $D_n$ is the helper \code{_meridian_det}, and the zero-surgery functions use the convention $S=E/D_n$ fixed below.
+
 
 \subsection{The metabelian representation}
 Fix a character $\chi:H_1(\Sigma_nK;\Z)\to\Q/\Z$ of the branched cover.
@@ -115,6 +128,18 @@ The surgery torsion of the zero character has no pole at $t=1$ here, so the abse
 \end{example}
 
 \section{A torus knot in arbitrary cyclic degree}\label{sec:torus}
+Every GA-knot is built from positive torus knots $T(p,q)$, so the first local formula is the torsion of a torus-knot exterior.
+Conway, Kim and Politarczyk \cite{CKP} computed it for degrees $n$ dividing $p$; here $n$ and $\chi$ are arbitrary.
+The key observation is that the two-generator presentation sends both generators to monomial matrices.
+The determinant of such a matrix minus the identity is a product over the cycles of its permutation, so the Fox calculus formula collapses to an explicit product of factors $1-\theta t^k$ with $\theta$ a root of unity (Proposition~\ref{prop:torus}).
+The weights $u_j$ in that formula reappear in Section~\ref{sec:cable} as the variables at which companion torsions are evaluated.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+Proposition~\ref{prop:torus} is computed by \code{twisted_alexander_torus_knot}, and inside iterated knots by the helper \code{_cable_torsion}, both in \code{gaknot.invariants.twisted_alexander}.
+The helpers \code{_cycle_phases} and \code{_first_generator_phases} turn the phases $a_i$ into the arguments of the weights $u_j$ and $v_j$.
+The phases themselves are the values of the character on the structural Smith basis of the torus-knot cover, described by \code{torus_cover_smith_data} in \code{gaknot.invariants.torus_character}.
+When $n$ divides $p$, the function returns the formula of \cite{CKP} instead, as implemented by \code{ckp_torus_knot_data} in \code{gaknot.invariants.ckp}; the divisor-cover paragraph below shows that the two agree.
+
 
 \subsection{Matrices for the two generators}
 For the torus knot $T(p,q)$ take coprime $p,q>1$ and the presentation $\langle X,Y\mid X^p=Y^q\rangle$, in which $X$ and $Y$ have abelianization weights $q$ and $p$.
@@ -211,6 +236,17 @@ A Laurent unit $ct^j$ cannot change multiplicities at $\pm i$, so a character an
 \end{example}
 
 \section{Cabling and closed lifts}\label{sec:cable}
+An iterated torus knot is obtained by repeated cabling, so the second local formula expresses the torsion of a cable through its pattern and its companion.
+The $n$-fold branched cover of the cable contains $h=\gcd(n,p)$ copies of a $d$-fold cover of the companion exterior, one for each closed lift of the pattern axis.
+Accordingly the homology of the cover splits, a character restricts to one character on the pattern and one on each companion copy, and the torsion factors as a pattern term times companion torsions evaluated at the lift weights $u_j$ of Proposition~\ref{prop:torus} (Proposition~\ref{prop:cable}).
+Applied recursively, this reduces every iterated torus knot to torus-knot data.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+The splitting of Proposition~\ref{prop:cable} is the layered Smith basis of \texttt{BranchedCoverHomology}, which is computed from Litherland's decomposition.
+The restricted characters on the companion copies are computed by \code{induced_companion_characters} in \code{gaknot.invariants.character_transport}.
+The recursion itself, including the substitution $t\mapsto u_j$, is the helper \code{_cable_torsion} called by \code{twisted_alexander_iterated_torus_knot} in \code{gaknot.invariants.twisted_alexander}.
+
+\subsection{Closed lifts of the pattern axis}
 Let $J$ be the $(p,q)$-cable of a knot $K$, with pattern $P=T(p,q)$.
 The infection axis of the pattern represents $Y$ and has winding number $p$.
 Write $h=\gcd(n,p)$ and $d=n/h$.
@@ -281,6 +317,18 @@ Each closed lift contributes the sum of the phases on its own sheets, here $-\tf
 \end{example}
 
 \section{Signed sums and homology orders}\label{sec:sum}
+The last two steps pass from one iterated torus knot to a signed connected sum, and from torsions to orders of twisted homology.
+Torsions are rational functions defined up to units, while the twisted Alexander polynomials used to obstruct sliceness are orders of homology modules, which are polynomials.
+Proposition~\ref{prop:sum} shows that each connected sum contributes one factor $D_n$ and that mirroring does not change the torsion once the marking of the homology is transported.
+Proposition~\ref{prop:orders} then corrects the torsion by a power of $D_n$, which depends on how many summands the character vanishes on, to obtain the orders of the first homology of the exterior and of the zero surgery.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+Proposition~\ref{prop:sum} is the helper \code{_cycle_torsion} in \code{gaknot.invariants.twisted_alexander}, which multiplies the summand torsions by $D_n^{r-1}$; the restricted characters come from \code{Character.iter_component_characters}.
+The public functions \code{twisted_alexander_polynomial} and \code{zero_surgery_twisted_alexander} return $E$ and $S$.
+Proposition~\ref{prop:orders} is \code{twisted_alexander_h1_order}, which returns the monic order, with \code{zero_surgery=True} for the closed manifold.
+The sliceness code combines cached orders of the summands by the same formula (\texttt{SurgeryOrderCache} in \code{gaknot.invariants.twisted_sliceness}).
+
+\subsection{Connected sums and mirrors}
 Write $J=\#_{i=1}^{r}\varepsilon_i K_i$ with $\varepsilon_i=\pm1$.
 Let $E_i$ and $S_i$ be the torsions of the positive components $K_i$ for the restricted characters, in the marking described below.
 After extending scalars, all summands use the same $n$, the same variable $t$ and the same coefficient field.
@@ -311,6 +359,7 @@ Each gluing therefore preserves acyclicity and introduces one factor $D_n$, whic
 Filling the resulting exterior once, $S_J=E_J/D_n$, and writing $E_i=D_nS_i$ gives the second formula.
 \end{proof}
 
+\subsection{From torsions to orders}
 The torsions $E$ and $S$ are quotients of orders of homology modules.
 The last proposition identifies the order of the twisted first homology, which is the twisted Alexander polynomial usually used as an obstruction.
 Write $P_X$ and $P_M$ for the orders over $R$ of the twisted first homology of the exterior and of the zero surgery, and let $e=[\chi=0]$, that is, $e=1$ if $\chi=0$ and $e=0$ otherwise.
