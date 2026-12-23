@@ -34,3 +34,30 @@ jobs:
         run: |
           # We use the Makefile to ensure PYTHONPATH is set correctly
           make test
+
+  notebooks:
+    # Execute every tutorial notebook in a fresh SageMath kernel, without
+    # saving outputs, so a broken example fails the pull request.
+    runs-on: ubuntu-latest
+    container:
+      image: sagemath/sagemath:latest
+      options: --user root
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install notebook dependencies
+        run: |
+          apt-get update -qq && apt-get install -y -qq make
+          sage -pip install nbclient nbformat
+
+      - name: Show the available Jupyter kernels
+        run: sage -python -m jupyter kernelspec list
+
+      - name: Build Package (Preparse Sage files)
+        run: make build
+
+      - name: Execute the notebooks
+        run: make notebooks

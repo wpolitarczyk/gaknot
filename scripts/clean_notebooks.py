@@ -5,6 +5,12 @@ stale and make source reviews noisy. This script preserves cell sources and
 durable descriptive metadata while removing code-cell results, execution
 counts, execution-specific cell metadata, and cached widget state.
 
+It also undoes the incidental changes Jupyter makes on every save, so that
+saving a notebook without editing it leaves no diff: cell sources stored as
+lists of lines are joined into one string, the SageMath kernelspec records
+the language ``sage``, and ``language_info.version`` keeps only the major and
+minor Python version.
+
 The implementation uses only Python's standard library so ``make
 prep_commit`` remains a cleanup command that does not require SageMath or the
 optional notebook dependencies to be importable by the active Python.
@@ -26,6 +32,47 @@ TRANSIENT_CELL_METADATA = frozenset({
     "execution",
     "trusted",
 })
+SAGE_KERNEL_NAME = "sagemath"
+SAGE_KERNEL_LANGUAGE = "sage"
+
+
+def normalize_cell_source(cell: dict) -> bool:
+    """Join a source stored as a list of lines; return whether it changed."""
+
+    source = cell.get("source")
+    if isinstance(source, list):
+        cell["source"] = "".join(source)
+        return True
+    return False
+
+
+def normalize_notebook_metadata(metadata: dict) -> bool:
+    """Make the kernelspec and Python version independent of the local Jupyter.
+
+    Only fields that are already present are touched, so a notebook without
+    a kernelspec or ``language_info`` is left alone.
+    """
+
+    changed = False
+    kernelspec = metadata.get("kernelspec")
+    if (
+        isinstance(kernelspec, dict)
+        and kernelspec.get("name") == SAGE_KERNEL_NAME
+        and "language" in kernelspec
+        and kernelspec["language"] != SAGE_KERNEL_LANGUAGE
+    ):
+        kernelspec["language"] = SAGE_KERNEL_LANGUAGE
+        changed = True
+
+    language_info = metadata.get("language_info")
+    if isinstance(language_info, dict):
+        version = language_info.get("version")
+        if isinstance(version, str):
+            short = ".".join(version.split(".")[:2])
+            if short != version:
+                language_info["version"] = short
+                changed = True
+    return changed
 
 
 def notebook_paths(targets: list[str]) -> list[Path]:
@@ -66,6 +113,7 @@ def clean_notebook(path: Path) -> bool:
 
     changed = False
     for cell in notebook.get("cells", []):
+        changed |= normalize_cell_source(cell)
         if cell.get("cell_type") != "code":
             continue
 
@@ -90,6 +138,8 @@ def clean_notebook(path: Path) -> bool:
     if isinstance(notebook_metadata, dict) and "widgets" in notebook_metadata:
         del notebook_metadata["widgets"]
         changed = True
+    if isinstance(notebook_metadata, dict):
+        changed |= normalize_notebook_metadata(notebook_metadata)
 
     if changed:
         serialized = json.dumps(notebook, ensure_ascii=False, indent=1) + "\n"
