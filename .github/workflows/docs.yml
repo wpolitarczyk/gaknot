@@ -1,0 +1,72 @@
+name: Documentation
+
+# Build the documentation site and deploy it to GitHub Pages.
+#
+# Every push and pull request to master builds the site with warnings as
+# errors and runs the docstring examples; only pushes to master (and manual
+# runs from master) deploy. Pages must be enabled in the repository settings
+# with "GitHub Actions" as the source.
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: sagemath/sagemath:latest
+      options: --user root
+    env:
+      MPLBACKEND: Agg
+      # Source links on the site point at this commit.
+      GAKNOT_DOCS_REVISION: ${{ github.sha }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install build tools and LaTeX for the notes
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            make latexmk lmodern texlive-latex-recommended \
+            texlive-latex-extra texlive-fonts-recommended
+
+      - name: Install documentation dependencies
+        run: sage -pip install "myst-nb>=1.0"
+
+      - name: Run the docstring examples
+        run: make doctest
+
+      - name: Build the site
+        run: make docs
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_build/html
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -136,7 +136,13 @@ GITHUB = "https://github.com/wpolitarczyk/gaknot"
 
 @functools.cache
 def _revision():
-    """Return the commit to link to, or ``master`` outside a checkout."""
+    """Return the commit to link to, or ``master`` outside a checkout.
+
+    ``GAKNOT_DOCS_REVISION`` overrides it, for builds (such as CI containers)
+    where git is missing or refuses the checkout.
+    """
+    if os.environ.get("GAKNOT_DOCS_REVISION"):
+        return os.environ["GAKNOT_DOCS_REVISION"]
     try:
         return subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
