@@ -100,3 +100,11 @@ print(twisted_sliceness_obstruction(T25 + (-T25), 2, linking_form=wrong))
 # ... obstructed at q = 5: not 2-solvable, hence not slice,
 #     if the supplied linking form is correct)
 ```
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [09 - Twisted Alexander sliceness obstructions](../tutorials/09_twisted_sliceness.ipynb)
+- [11 - Finite characters, the deck action and blocks](../tutorials/11_characters_deck_action_and_blocks.ipynb)
+- [10 - Comparing the obstructions](../tutorials/10_comparing_obstructions.ipynb)

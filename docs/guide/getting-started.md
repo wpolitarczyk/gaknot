@@ -97,3 +97,9 @@ signature.plot(
 The public `SignaturePloter` class retains its historical spelling for
 compatibility. It also supplies `plot_many`, `plot_sum_of_two`, and
 `tikz_plot`; the latter writes a standalone `.tex` file.
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [00 - Getting started](../tutorials/00_getting_started.ipynb)

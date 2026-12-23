@@ -9,6 +9,23 @@ possible invariant for every generalized algebraic knot.
 
 ### Documentation
 
+- Revise and expand the tutorial notebooks. Every notebook now follows one
+  layout (summary, prerequisites, worked sections, summary table, exercises
+  with collapsed solutions, further reading), writes formulas in LaTeX, and
+  checks each claim in its text with an `assert`. Most gain new examples:
+  Litherland's cable formula checked exactly (01), the deck and Galois
+  symmetries of twisted orders (02), the Casson--Gordon cabling formula (03),
+  jump-by-jump satellite checks (04), the local theory of algebraic
+  concordance with explicit numbers (08), and notebook 09 is rebuilt around
+  Figure 1 of the sliceness note. Notebooks 06 and 07 pair each reproduced
+  result with the paper and the note, and notebooks 06 and 08 each correct a
+  statement of the old text. Two notebooks are new: 10 compares every obstruction on twelve knots,
+  and 11 explains the character spaces, deck orbits, blocks and linking forms
+  under the twisted sliceness test.
+- Run the notebooks in CI and execute them during the documentation build,
+  so the tutorial pages show fresh, cached outputs. `make prep_commit` also
+  undoes the metadata changes Jupyter makes on every save. The guide and
+  reference pages link to the executed tutorials on the site.
 - Rewrite both mathematical notes for human readers: every section now opens
   with its purpose and the parts of `gaknot` that implement it, the
   literature on Reidemeister torsion and twisted Alexander polynomials is

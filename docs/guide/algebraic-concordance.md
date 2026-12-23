@@ -89,3 +89,10 @@ $H_1(\Sigma_N(K);\mathbb{Z})$, whereas `tests/test_algebraic_concordance.py`,
 `tests/test_cyclotomic_discriminant.py`, and `tests/test_torus_blanchfield.py`
 test Levine algebraic concordance and its order-two discriminant torsion. Algebraic
 sliceness does not by itself decide topological or smooth sliceness.
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [08 - Algebraic sliceness and cyclotomic discriminants](../tutorials/08_algebraic_sliceness_and_discriminants.ipynb)
+- [10 - Comparing the obstructions](../tutorials/10_comparing_obstructions.ipynb)

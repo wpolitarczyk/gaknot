@@ -141,3 +141,10 @@ pattern contribution.  This explicit boundary keeps the implemented part of
 the cabling theorem mathematically honest while providing the full transport
 and assembly pipeline for profiles obtained by a future formula or another
 method.
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [04 - Metabelian twisted signature functions](../tutorials/04_metabelian_twisted_signatures.ipynb)
+- [05 - Nondivisible satellite signature assembly](../tutorials/05_nondivisible_satellite_signatures.ipynb)
