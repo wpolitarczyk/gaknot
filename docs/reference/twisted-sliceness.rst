@@ -13,7 +13,7 @@ flowchart of how one degree is decided, with every step pointing to the result
 it rests on, and Section 6.6 lists where the block analysis of Section 6.3 is
 implemented. The PDF is on the :doc:`notes page </notes>`.
 
-Tutorial: `Twisted Alexander sliceness <https://github.com/wpolitarczyk/gaknot/blob/master/notebooks/09_twisted_sliceness.ipynb>`__.
+Tutorials: :doc:`Twisted Alexander sliceness obstructions </tutorials/09_twisted_sliceness>`, :doc:`Finite characters, the deck action and blocks </tutorials/11_characters_deck_action_and_blocks>`, :doc:`Comparing the obstructions </tutorials/10_comparing_obstructions>`.
 
 ``gaknot.invariants.twisted_sliceness``
 ---------------------------------------

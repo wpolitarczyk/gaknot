@@ -285,3 +285,11 @@ explains the meridian convention and proves the formulas used by the package.
 
 For the matrices and Fox determinants of the three-fold cover of `T(3,19)`, see
 [notebook 07](../tutorials/07_conway_kim_politarczyk_computation.ipynb).
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [02 - Branched-cover homology and characters](../tutorials/02_branched_covers_and_characters.ipynb)
+- [07 - Reconstructing the Conway–Kim–Politarczyk calculations](../tutorials/07_conway_kim_politarczyk_computation.ipynb)
+- [11 - Finite characters, the deck action and blocks](../tutorials/11_characters_deck_action_and_blocks.ipynb)

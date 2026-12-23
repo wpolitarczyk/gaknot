@@ -112,3 +112,11 @@ The regression suite reconstructs the eight-summand knot from Theorem 1.1 of
 the cited paper. It verifies all 7,056 isotropic lines in the `83`-primary
 part and all 10,816 lines in the `103`-primary part, certifying the lower bound
 two.
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [03 - Casson–Gordon invariants and genus bounds](../tutorials/03_casson_gordon_and_genus_bounds.ipynb)
+- [06 - Reproducing the Marchwicka–Politarczyk computation](../tutorials/06_marchwicka_politarczyk_computation.ipynb)
+- [10 - Comparing the obstructions](../tutorials/10_comparing_obstructions.ipynb)

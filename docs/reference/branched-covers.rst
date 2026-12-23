@@ -7,7 +7,7 @@ Characters on its torsion take values in :math:`\mathbb{Q}/\mathbb{Z}`, can be
 transported to companion covers, and, for finite homology, are organized into
 primary character spaces, orbits and blocks of the deck action.
 
-Tutorial: `Branched covers and characters <https://github.com/wpolitarczyk/gaknot/blob/master/notebooks/02_branched_covers_and_characters.ipynb>`__.
+Tutorials: :doc:`Branched-cover homology and characters </tutorials/02_branched_covers_and_characters>`, :doc:`Finite characters, the deck action and blocks </tutorials/11_characters_deck_action_and_blocks>`.
 
 .. contents:: Modules
    :local:

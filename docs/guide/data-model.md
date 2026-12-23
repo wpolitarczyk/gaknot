@@ -27,3 +27,9 @@ This is a structural representation, not a canonical form in the concordance
 group. For example, `K + (-K)` retains two visible summands instead of being
 simplified away. That provenance is used by branched-cover and character
 calculations.
+
+## Tutorials
+
+The executed notebooks on this topic:
+
+- [00 - Getting started](../tutorials/00_getting_started.ipynb)

@@ -2,25 +2,29 @@
 
 This directory contains a guided introduction to the public `gaknot` API.
 The notebooks are numbered because later examples build on conventions and
-objects introduced earlier.
+objects introduced earlier. Each one opens with a summary, its prerequisites
+and what you will learn; checks every claim in its text with an `assert`;
+and ends with a summary table, exercises with collapsed solutions, and
+further reading. Run times are for one notebook in a fresh kernel on a
+laptop.
 
-| Notebook | Main topics |
-| --- | --- |
-| [`00_getting_started.ipynb`](00_getting_started.ipynb) | Environment checks, the GA-knot data model, constructors, connected sums, and basic invariants |
-| [`01_signatures.ipynb`](01_signatures.ipynb) | Sparse jump data, midpoint values, periodicity, signature-function algebra, and plotting |
-| [`02_branched_covers_and_characters.ipynb`](02_branched_covers_and_characters.ipynb) | Branched-cover homology, structural coordinates, deck orbits, twisted Alexander torsion and first-homology orders for cables and signed sums |
-| [`03_casson_gordon_and_genus_bounds.ipynb`](03_casson_gordon_and_genus_bounds.ipynb) | Casson--Gordon summands, nullity, linking forms, isotropic lines, and Gilmer genus obstructions |
-| [`04_metabelian_twisted_signatures.ipynb`](04_metabelian_twisted_signatures.ipynb) | Yanagida local models, Theorem 4.19, normalized twisted signatures, and explicit coverage gaps |
-| [`05_nondivisible_satellite_signatures.ipynb`](05_nondivisible_satellite_signatures.ipynb) | Induced companion characters, exact phase orbits, nondivisible Theorem 4.19 assembly, dimensional checks, and current pattern-profile limitations |
-| [`06_marchwicka_politarczyk_computation.ipynb`](06_marchwicka_politarczyk_computation.ipynb) | Theorem 1.1 of Marchwicka--Politarczyk, its eight-summand knot, primary linking forms, metabolizer interpretation, exhaustive isotropic-line searches, and optional text logging |
-| [`07_conway_kim_politarczyk_computation.ipynb`](07_conway_kim_politarczyk_computation.ipynb) | CKP `s`-levels, branched-cover character orbits, Proposition 3.2 representation matrices, Fox determinants, exterior and zero-surgery twisted Alexander representatives, cyclotomic root supports, and optional audit logging |
-| [`08_algebraic_sliceness_and_discriminants.ipynb`](08_algebraic_sliceness_and_discriminants.ipynb) | Collected cabling coordinates, the three algebraic-concordance orders (`1`, `2`, `Infinity`), local unramified inert-prime valuation parities, the level-30 relation `R_30` and its cabling dichotomy, optional exact cyclotomic discriminants, Yanagida's ordinary Blanchfield backend, and saturated relation lattices |
-| [`09_twisted_sliceness.ipynb`](09_twisted_sliceness.ipynb) | The twisted Alexander sliceness criterion in prime-power degrees, the certified obstruction for the Hedden--Kirk--Livingston knot, a ribbon control, deck invariance, several degrees, and optional logging |
-| [`10_comparing_obstructions.ipynb`](10_comparing_obstructions.ipynb) | A survey that runs every obstruction in the package (signatures, algebraic concordance, Gilmer's Casson--Gordon bound, twisted Alexander sliceness) on one set of knots and compares what each one detects |
-| [`11_characters_deck_action_and_blocks.ipynb`](11_characters_deck_action_and_blocks.ipynb) | The finite algebra under notebook 09: primary character spaces, the deck matrix, lines, cyclic subgroups and deck orbits, the blocks of the deck action, the parity test for invariant metabolizers, and user-supplied linking forms |
+| Notebook | Main topics | Needs | Time |
+| --- | --- | --- | --- |
+| [`00_getting_started.ipynb`](00_getting_started.ipynb) | The GA-knot data model, constructors and their errors, structural equality, connected sums, basic invariants, and a tour of the series | — | 10 s |
+| [`01_signatures.ipynb`](01_signatures.ipynb) | Levine–Tristram signature functions: midpoint values, signature-function algebra, a gallery of torus knots and cables, Litherland's cable formula checked exactly, and signatures as sliceness obstructions | 00 | 10 s |
+| [`02_branched_covers_and_characters.ipynb`](02_branched_covers_and_characters.ipynb) | Branched-cover homology of torus knots, cables and sums, characters and their restrictions, the deck action, twisted Alexander torsion and orders, and the deck and Galois symmetries of twisted orders | 00 | 10 s |
+| [`03_casson_gordon_and_genus_bounds.ipynb`](03_casson_gordon_and_genus_bounds.ipynb) | Casson–Gordon signatures of `(2,q)`-cables and their cabling formula, linking forms and isotropic lines, and Gilmer's genus bound with certified and inconclusive cases | 01, 02 | 10 s |
+| [`04_metabelian_twisted_signatures.ipynb`](04_metabelian_twisted_signatures.ipynb) | Yanagida's local models, generic and exceptional roots, twisted signature jumps of torus patterns and cables (Theorem 4.19), normalization, and the exceptional gap of `T(3,4)` | 01, 02 | 10 s |
+| [`05_nondivisible_satellite_signatures.ipynb`](05_nondivisible_satellite_signatures.ipynb) | The nondivisible case of Theorem 4.19: induced companion characters, phase orbits, jump profiles, and what the package still needs as input | 02, 04 | 10 s |
+| [`06_marchwicka_politarczyk_computation.ipynb`](06_marchwicka_politarczyk_computation.ipynb) | Reproducing Theorem 1.1 of Marchwicka–Politarczyk: primary linking forms, why isotropic lines suffice, the exhaustive search with audited counts and witnesses, and genus two | 03 | 15 s |
+| [`07_conway_kim_politarczyk_computation.ipynb`](07_conway_kim_politarczyk_computation.ipynb) | Reconstructing the Conway–Kim–Politarczyk calculations next to the torsion note: representation matrices, Fox determinants, torsions of torus knots and cables, signed sums, and cyclotomic root supports | 02 | 15 s |
+| [`08_algebraic_sliceness_and_discriminants.ipynb`](08_algebraic_sliceness_and_discriminants.ipynb) | Levine's algebraic concordance group: cabling coordinates, algebraic orders of twelve knots, the local theory at an inert prime with explicit numbers, discriminants, Seifert matrices, and relation lattices | 01 | 10 s |
+| [`09_twisted_sliceness.ipynb`](09_twisted_sliceness.ipynb) | The twisted Alexander sliceness criterion, following Figure 1 of the note: one knot leaving at each exit, certificates, verification, and the Hedden–Kirk–Livingston knot | 02, 07 | 20 s |
+| [`10_comparing_obstructions.ipynb`](10_comparing_obstructions.ipynb) | Every obstruction in the package run on twelve knots and compared: which knots each one detects, and why inconclusive answers are not evidence of sliceness | 01, 03, 08, 09 | 25 s |
+| [`11_characters_deck_action_and_blocks.ipynb`](11_characters_deck_action_and_blocks.ipynb) | The finite algebra under notebook 09: primary character spaces, the deck matrix, lines, cyclic subgroups and deck orbits, the blocks of the deck action, the parity test for invariant metabolizers, and user-supplied linking forms | 02, 09 | 15 s |
 
 For the formulas behind notebooks 02 and 07, see the
-[mathematical note](../notes/ga-torsion.tex); notebook 09 follows the
+[mathematical note](../notes/ga-torsion.tex); notebooks 09 and 11 follow the
 [note on twisted sliceness](../notes/ga-twisted-sliceness.tex). See also the
 [guide to where the formulas are proved and tested](https://wpolitarczyk.github.io/gaknot/guide/characters-and-twisted-alexander.html#where-the-formulas-are-proved-and-tested).
 
@@ -89,7 +93,7 @@ output carefully:
 - a sufficient obstruction (whose failure is only inconclusive); and
 - a coverage-aware partial result with explicitly unresolved roots.
 
-That distinction is particularly important in the final two notebooks. The
+That distinction is particularly important in notebooks 04 and 05. The
 package raises `NotImplementedError` when the available theorems do not
 determine an exceptional local contribution; the tutorials show how to
 inspect that limitation instead of concealing it.
