@@ -150,6 +150,21 @@ def torus_cover_smith_data(p, q, cover_degree):
     :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
 
     Note that ``left_change`` depends on Sage's ``smith_form()`` basis choice.
+
+    Args:
+        p: First torus parameter, greater than one.
+        q: Second torus parameter, greater than one and coprime to ``p``.
+        cover_degree: The branched-cover degree ``N >= 2``.
+
+    Returns:
+        tuple: The companion matrix ``C``, the Smith diagonal of
+        ``C^(N mod pq) - I``, the left change of basis ``L`` with
+        ``L (C^N - I) R`` diagonal, and the ``(factor, row_index)`` pairs.
+
+    Raises:
+        TypeError: If a parameter is not an integer.
+        ValueError: If ``p`` and ``q`` are not coprime or a parameter is out
+            of range.
     """
     p = _validated_torus_parameter(p, "p")
     q = _validated_torus_parameter(q, "q")
@@ -194,13 +209,25 @@ class TorusCharacterOrbit:
         p: First torus-knot parameter.
         q: Order of the character roots and second torus-knot parameter.
         generator_values: Images in ``Q/Z`` of the ``r-1`` Smith generators,
-            in the order used by :class:`BranchedCoverHomology`.
+            in the order used by
+            :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
         a_values: Integer representatives of ``q*chi(x_j)`` for
             ``j=0,...,r-1``. Derived from the Smith values when omitted.
         cover_degree: Divisor ``r`` of ``p``, defaulting to ``p``.
 
     Supplied entries must agree modulo ``q`` with the orbit in the fixed
     Smith basis. The zero-sum condition alone only checks the determinant.
+    Use :func:`torus_character_orbit` to construct one from Smith values.
+
+    Examples:
+        ::
+
+            sage: from gaknot import TorusCharacterOrbit
+            sage: orbit = TorusCharacterOrbit(2, 3, (1/3,))
+            sage: orbit
+            TorusCharacterOrbit(p=2, q=3, generator_values=(1/3,), a_values=(2, 1), cover_degree=2)
+            sage: orbit.phase_arguments
+            (2/3, 1/3)
     """
 
     p: object
@@ -271,7 +298,9 @@ class TorusPatternPhaseOrbit:
     Alexander module, and its deck translates are ``x_j=t^j x_0``.
 
     ``smith_coordinates[j]`` gives ``x_j`` in precisely the one-copy Smith
-    order used by :class:`BranchedCoverHomology`.  Evaluating
+    order used by
+    :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`.
+    Evaluating
     ``generator_values`` on that tuple produces ``phase_arguments[j]`` in
     ``Q/Z``.  Each entry describes one sheet. A closed lift can traverse
     several sheets before returning to its starting point.
@@ -279,6 +308,18 @@ class TorusPatternPhaseOrbit:
     The class is intentionally more general than :class:`TorusCharacterOrbit`:
     the cover degree need not divide ``p``, the Smith factors need not all be
     ``q``, and only an initial part of the full deck orbit may be requested.
+    Build it with :func:`torus_pattern_phase_orbit`; the constructor only
+    validates the fields.
+
+    Attributes:
+        p: First torus parameter, the cable winding number.
+        q: Second torus parameter.
+        cover_degree: Degree of the satellite branched cover.
+        orbit_length: Number of translates ``x_0, ..., x_(orbit_length-1)``.
+        smith_factors: The nontrivial Smith factors of one pattern copy.
+        generator_values: The character values on those Smith generators.
+        smith_coordinates: The Smith coordinates of each translate ``x_j``.
+        phase_arguments: The values ``chi(x_j)`` in ``[0, 1)``.
     """
 
     p: object
@@ -434,18 +475,29 @@ def torus_character_orbit(p, q, generator_values, cover_degree=None):
     composite r. Its Smith basis comes from the original knot T(p,q).
 
     Args:
-        p, q: Coprime integer torus parameters greater than one.
-        generator_values: Exact images of the r-1 Smith generators in Q/Z.
-        cover_degree: The divisor r >= 2, defaulting to p.
+        p: First torus parameter, greater than one.
+        q: Second torus parameter, greater than one and coprime to ``p``.
+        generator_values: Exact images of the ``r-1`` Smith generators in
+            ``Q/Z``.
+        cover_degree: The divisor ``r >= 2`` of ``p``, defaulting to ``p``.
 
     Returns:
-        A :class:`TorusCharacterOrbit` with integer entries obtained by
-        multiplying rational lifts of chi(x_j) by q and reducing modulo q.
+        TorusCharacterOrbit: The orbit, whose integer entries are obtained
+        by multiplying rational lifts of ``chi(x_j)`` by ``q`` and reducing
+        modulo ``q``.
 
     Raises:
         TypeError: The parameter or coordinate types are invalid.
         ValueError: The parameters, degree, dimension or q-torsion
             condition are incompatible.
+
+    Examples:
+        The three-fold cover of ``T(3,4)`` has homology ``(Z/4Z)^2``::
+
+            sage: from gaknot import torus_character_orbit
+            sage: orbit = torus_character_orbit(3, 4, (1/4, 1/4))
+            sage: orbit.a_values, orbit.phase_arguments
+            ((2, 1, 1), (1/2, 1/4, 1/4))
     """
     return TorusCharacterOrbit(p, q, generator_values, cover_degree=cover_degree)
 
@@ -470,7 +522,8 @@ def torus_pattern_phase_orbit(
     transformation is the companion matrix ``C``.  Thus ``t^j x_0`` is
     represented by ``C^j e_0``.  The left Smith transformation for
     ``C^cover_degree-I`` converts this vector to the public Smith coordinates
-    used by :class:`BranchedCoverHomology` and :class:`Character`.
+    used by :class:`~gaknot.invariants.H1_branched_cover.BranchedCoverHomology`
+    and :class:`~gaknot.invariants.character.Character`.
 
     Args:
         p: First torus parameter and cable winding number.
@@ -483,13 +536,30 @@ def torus_pattern_phase_orbit(
             needed to compute all companion cycle sums.
 
     Returns:
-        An immutable :class:`TorusPatternPhaseOrbit` containing the Smith
+        TorusPatternPhaseOrbit: An immutable record containing the Smith
         factors, the coordinate vector of every requested translate, and its
         exact character value in ``Q/Z``.
+
+    Raises:
+        TypeError: If a parameter or value has the wrong type.
+        ValueError: If the parameters are not coprime, the number of values
+            differs from the number of Smith factors, or a value is
+            incompatible with its factor.
 
     This function does not guess an infection curve for an arbitrary
     satellite.  It implements the distinguished curve in the standard torus
     pattern used by GA-knot cabling descriptions.
+
+    Examples:
+        The ``(2,5)`` pattern on the four-fold cover has one Smith factor
+        ``5``; the phases alternate between the two sheets of each cycle::
+
+            sage: from gaknot import torus_pattern_phase_orbit
+            sage: orbit = torus_pattern_phase_orbit(2, 5, 4, (1/5,))
+            sage: orbit.smith_factors, orbit.smith_coordinates
+            ((5,), ((-1,), (-4,), (-1,), (1,)))
+            sage: orbit.phase_arguments
+            (4/5, 1/5, 4/5, 1/5)
     """
 
     p = _validated_torus_parameter(p, "p")

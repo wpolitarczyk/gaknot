@@ -53,13 +53,42 @@ class BranchedCoverHomology:
     For the orientation-reversed mirror we transport the positive Smith
     basis and sheet labels by reflection, preserving the positive meridian.
     Thus the character coordinates in this marking are unchanged.
+
+    Examples:
+        The double cover of the trefoil has first homology ``Z/3Z``::
+
+            sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot
+            sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: H = BranchedCoverHomology(trefoil, 2)
+            sage: H
+            BranchedCoverHomology(knot='T(2,3)', N=2)
+            sage: print(H)
+            (Z/3Z)[T(2,3)]
+            sage: g = H.element([1])
+            sage: 3 * g == H.zero()
+            True
+
+        A connected sum keeps one structural factor per summand, while the
+        canonical view merges coprime factors::
+
+            sage: K = trefoil + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: H = BranchedCoverHomology(K, 2)
+            sage: print(H)
+            (Z/3Z)[T(2,3)] ⊕ (Z/5Z)[T(2,5)]
+            sage: H.invariant_factors, H.canonical_invariant_factors
+            ([3, 5], [15])
+
+        The six-fold cover of the trefoil has free rank two::
+
+            sage: BranchedCoverHomology(trefoil, 6).betti_number
+            2
     """
 
     def __init__(self, knot, cover_degree, decomposition=None):
         """Construct the homology group and its structural decomposition.
 
         Args:
-            knot: The :class:`GeneralizedAlgebraicKnot` defining the branch
+            knot: The :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` defining the branch
                 locus.
             cover_degree: A Python or Sage integer ``N >= 2``.
             decomposition: Optional structural data to check against the
@@ -258,6 +287,17 @@ class BranchedCoverHomology:
         Component indices deliberately do not support Python's negative-index
         convention: they are persistent identifiers in the decomposition, not
         merely positions in a transient sequence.
+
+        Args:
+            i: A component index ``0 <= i < len(self)``.
+
+        Returns:
+            dict: The component's ``index``, ``sign``, cable ``description``
+            and outer-to-inner ``layers``.
+
+        Raises:
+            TypeError: If ``i`` is not an integer.
+            IndexError: If ``i`` is out of range, including negative values.
         """
         if not isinstance(i, (int, Integer)) or isinstance(i, bool):
             raise TypeError("Summand index must be an integer.")
@@ -283,12 +323,29 @@ class BranchedCoverHomology:
 
     @property
     def invariant_factors(self):
-        """
-        Returns the sorted structural cyclic moduli for backward compatibility.
+        """Return the sorted structural cyclic moduli.
 
         These values retain the decomposition into knot summands and satellite
         layers. They need not form the canonical invariant-factor decomposition;
-        for example, Z/3Z ⊕ Z/5Z is represented here by [3, 5].
+        for example, ``Z/3Z ⊕ Z/5Z`` is represented here by ``[3, 5]``.  The
+        property is kept for backward compatibility; use
+        :attr:`all_invariant_factors` for the unsorted structural order and
+        :attr:`canonical_invariant_factors` for the Smith normal form.
+
+        Returns:
+            list: The structural factors in increasing order, with ``0`` for
+            each free summand.
+
+        Examples:
+            ::
+
+                sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+                sage: H = BranchedCoverHomology(K, 4)
+                sage: H.all_invariant_factors, H.invariant_factors
+                ([5, 3, 3], [3, 3, 5])
+                sage: H.canonical_invariant_factors
+                [3, 15]
         """
         all_factors = []
         for comp in self._decomposition:
@@ -305,6 +362,10 @@ class BranchedCoverHomology:
         for example, replace structural factors ``[3, 5]`` by ``[15]``.  Unit
         factors are removed, while zero factors representing free summands
         remain.
+
+        Returns:
+            list: The invariant factors ``d_1 | ... | d_r``, with ``0`` for
+            each free summand.
         """
         factors = self.all_invariant_factors
         if not factors:
@@ -327,6 +388,9 @@ class BranchedCoverHomology:
         and finally factors within one copy.  This order is shared by homology
         elements and characters.  Unlike ``invariant_factors``, the result is
         not sorted, so it continues to reflect the internal hierarchy.
+
+        Returns:
+            list: One modulus per structural generator, ``0`` for a free one.
         """
         factors = []
         for comp in self._decomposition:
@@ -343,6 +407,9 @@ class BranchedCoverHomology:
         One zero is supplied for every structural factor, including free
         factors, so the result is both the additive identity and a torsion
         element even when the ambient homology has positive free rank.
+
+        Returns:
+            BranchedCoverHomologyElement: The zero element.
         """
         return BranchedCoverHomologyElement(self, [0] * len(self.all_invariant_factors))
 
@@ -354,6 +421,29 @@ class BranchedCoverHomology:
         shape ``[component][layer][coordinate]``.  The element constructor
         validates the shape, flattens repeated layer copies, reduces finite
         coordinates, and preserves free coordinates as integers.
+
+        Args:
+            values: One integer, a flat list in :attr:`all_invariant_factors`
+                order, or a list nested by component and layer.
+
+        Returns:
+            BranchedCoverHomologyElement: The normalized element.
+
+        Raises:
+            TypeError: If a coordinate or container has the wrong type.
+            ValueError: If the shape does not match the decomposition.
+
+        Examples:
+            Flat and nested input give the same element::
+
+                sage: from gaknot import BranchedCoverHomology, GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3) + GeneralizedAlgebraicKnot.torus_knot(2, 5)
+                sage: H = BranchedCoverHomology(K, 2)
+                sage: x = H.element([4, 7])
+                sage: x.values
+                [1, 2]
+                sage: x == H.element([[[1]], [[2]]])
+                True
         """
         return BranchedCoverHomologyElement(self, values)
 

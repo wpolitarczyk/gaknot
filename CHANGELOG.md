@@ -20,6 +20,10 @@ possible invariant for every generalized algebraic knot.
 - Give every public method of `GeneralizedAlgebraicKnot` Google-style
   sections and a doctest example, and show constructor arguments in the
   reference.
+- Document branched-cover homology, characters, companion transport, torus
+  character orbits and primary character spaces the same way: every exported
+  class and function has an example, records list their fields, and
+  cross-references between modules now link.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry
