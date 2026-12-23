@@ -9,6 +9,12 @@ possible invariant for every generalized algebraic knot.
 
 ### Documentation
 
+- Shorten the README to an overview, installation, a first example,
+  development commands, citation and authorship, and point it at the
+  documentation site. The usage sections now live in the guide pages and the
+  bibliography in `docs/references.rst`, so the site no longer reads the
+  README when it is built. The authorship section now names ChatGPT, Codex
+  and Claude as the AI assistants used to write the code.
 - Publish the documentation at <https://wpolitarczyk.github.io/gaknot/>. A GitHub Actions workflow builds
   the site in the Sage container with warnings as errors, runs the docstring
   examples, and deploys from `master` to GitHub Pages; pull requests are
