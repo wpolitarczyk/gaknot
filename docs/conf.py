@@ -53,10 +53,10 @@ exclude_patterns = ["_build"]
 # -- Markdown and notebooks ---------------------------------------------------
 #
 # The guide, the tutorials and the changelog are Markdown, read by MyST.
-# Their text is not copied into ``docs/``: the guide pages and the changelog
-# hold markers that ``expand_markers`` replaces with sections of the README
-# and with CHANGELOG.md, and ``generate_tutorials`` copies the notebooks into
-# ``docs/tutorials/`` (ignored by git) without their outputs.
+# The guide pages live in ``docs/guide/``. The changelog page holds a marker
+# that ``expand_markers`` replaces with CHANGELOG.md, and
+# ``generate_tutorials`` copies the notebooks into ``docs/tutorials/``
+# (ignored by git) without their outputs.
 
 myst_enable_extensions = ["dollarmath"]
 nb_execution_mode = "off"
@@ -251,11 +251,7 @@ class GaknotModuleDirective(SphinxDirective):
         return self.parse_text_to_nodes("\n".join(lines))
 
 
-# -- Bibliography ------------------------------------------------------------
-#
-# ``.. gaknot-bibliography::`` turns the bibliography section of README.md
-# into reST citations, so docstrings can cite ``[BCP-II]_`` and the README
-# stays the single source of the references.
+# -- Guide, tutorials, notes and changelog -------------------------------------
 
 import re
 
@@ -263,48 +259,6 @@ from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
 
-
-def _markdown_inline_to_rest(text):
-    """Convert the inline Markdown used in the README bibliography to reST."""
-    text = re.sub(r"`([^`]+)`", r"``\1``", text)
-    return re.sub(r"\[\[([^\]]+)\]\(([^)]+)\)\]", r"`\1 <\2>`__", text)
-
-
-def readme_bibliography():
-    """Return ``(introduction, entries)`` from the README bibliography.
-
-    Each entry is ``(key, citation, notes)``, with the text still in the
-    README's Markdown.
-    """
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    section = readme.split("\n## Bibliography\n", 1)[1].split("\n## ", 1)[0]
-    introduction, _, body = section.strip().partition("\n\n- ")
-    entries = []
-    for item in ("- " + body).split("\n- ")[0:]:
-        item = item.removeprefix("- ")
-        match = re.match(r"\*\*\[([^\]]+)\]\*\*\s*(.*)", item, re.S)
-        if match is None:
-            raise ValueError(f"Unexpected README bibliography entry: {item[:60]!r}")
-        key, rest = match.groups()
-        paragraphs = [" ".join(part.split()) for part in rest.split("\n\n")]
-        entries.append((key, paragraphs[0], paragraphs[1:]))
-    return " ".join(introduction.split()), entries
-
-
-class GaknotBibliographyDirective(SphinxDirective):
-    """Emit the README bibliography as reST citations."""
-
-    def run(self):
-        introduction, entries = readme_bibliography()
-        lines = [_markdown_inline_to_rest(introduction), ""]
-        for key, citation, notes in entries:
-            lines += [f".. [{key}] {_markdown_inline_to_rest(citation)}", ""]
-            for note in notes:
-                lines += [f"   {_markdown_inline_to_rest(note)}", ""]
-        return self.parse_text_to_nodes("\n".join(lines))
-
-
-# -- Guide, tutorials, notes and changelog -------------------------------------
 
 DOCS = ROOT / "docs"
 TUTORIALS = DOCS / "tutorials"
@@ -358,35 +312,6 @@ def _rewrite_links(text, source, document):
     return re.sub(r"`\[([A-Z][A-Za-z-]*\d*)\]`", rf"[[\1]]({references})", text)
 
 
-def _readme_section(title):
-    """Return the README section with this heading, its heading made ``##``."""
-    lines = (ROOT / "README.md").read_text(encoding="utf-8").split("\n")
-    for start, line in enumerate(lines):
-        match = re.match(r"(#+) (.*)", line)
-        if match and match.group(2).strip() == title:
-            level = len(match.group(1))
-            break
-    else:
-        raise ValueError(f"README has no section titled {title!r}.")
-    end, fenced = len(lines), False
-    for index in range(start + 1, len(lines)):
-        if lines[index].startswith("```"):
-            fenced = not fenced
-        match = None if fenced else re.match(r"(#+) ", lines[index])
-        if match and len(match.group(1)) <= level:
-            end = index
-            break
-    section, fenced = [], False
-    for line in lines[start:end]:
-        if line.startswith("```"):
-            fenced = not fenced
-        match = None if fenced else re.match(r"(#+)( .*)", line)
-        if match:
-            line = "#" * (len(match.group(1)) - level + 2) + match.group(2)
-        section.append(line)
-    return "\n".join(section).strip() + "\n"
-
-
 def _note_link(name):
     """Return a link to the PDF of a note, or to its source without LaTeX."""
     pdf = NOTES_PDF / f"{name}.pdf"
@@ -398,9 +323,8 @@ def _note_link(name):
 def expand_markers(app, docname, source):
     """Replace the include markers of a Markdown page (``source-read``).
 
-    ``<!-- readme: Title -->`` becomes that README section,
-    ``<!-- include: PATH -->`` the whole file, and ``<!-- note: NAME -->`` a
-    link to the note's PDF.
+    ``<!-- include: PATH -->`` becomes the whole file, with its links
+    rewritten, and ``<!-- note: NAME -->`` a link to the note's PDF.
     """
     document = app.env.doc2path(docname, base=False)
     if not str(document).endswith(".md"):
@@ -408,14 +332,12 @@ def expand_markers(app, docname, source):
 
     def replace(match):
         kind, argument = match.group(1), match.group(2).strip()
-        if kind == "readme":
-            return _rewrite_links(_readme_section(argument), "README.md", document)
         if kind == "include":
             text = (ROOT / argument).read_text(encoding="utf-8")
             return _rewrite_links(text, argument, document)
         return _note_link(argument)
 
-    source[0] = re.sub(r"<!-- (readme|include|note): (.+?) -->", replace, source[0])
+    source[0] = re.sub(r"<!-- (include|note): (.+?) -->", replace, source[0])
 
 
 def _write_if_changed(path, text):
@@ -473,4 +395,3 @@ def setup(app):
     app.connect("builder-inited", build_notes)
     app.connect("source-read", expand_markers)
     app.add_directive("gaknot-module", GaknotModuleDirective)
-    app.add_directive("gaknot-bibliography", GaknotBibliographyDirective)

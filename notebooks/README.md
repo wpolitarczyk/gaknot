@@ -20,7 +20,7 @@ objects introduced earlier.
 For the formulas behind notebooks 02 and 07, see the
 [mathematical note](../notes/ga-torsion.tex); notebook 09 follows the
 [note on twisted sliceness](../notes/ga-twisted-sliceness.tex). See also the
-[guide to the implementation and regression tests](../README.md#twisted-alexander-calculations).
+[guide to where the formulas are proved and tested](https://wpolitarczyk.github.io/gaknot/guide/characters-and-twisted-alexander.html#where-the-formulas-are-proved-and-tested).
 
 ## Starting Jupyter with SageMath
 
