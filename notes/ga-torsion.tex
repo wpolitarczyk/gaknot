@@ -67,7 +67,8 @@ with ones on the superdiagonal and $t$ in the lower left corner, and it sends a 
 \[
   \diag\bigl(\ee(\chi(s^j v))\bigr)_{0\le j<n}.
 \]
-The $j$th diagonal entry is the phase of $v$ on the $j$th sheet of the cover.
+We call $\chi(s^jv)\in\Q/\Z$ the \emph{phase} of $v$ on the $j$th sheet of the cover: it is the value of $\chi$ on the $j$th deck translate of $v$, and the $j$th diagonal entry is the root of unity $\ee(\chi(s^jv))$ that it determines.
+The phases of a commutator on all $n$ sheets thus record, as a vector in $(\Q/\Z)^n$, the diagonal part of its image.
 This is a homomorphism because conjugation by $A$ shifts the diagonal entries by one sheet, which matches the action of $\mu$ on commutators, and because $s^n=1$ on the cyclic quotient of the Alexander module that $\chi$ is defined on.
 The preferred longitude acts trivially, since it bounds a lifted Seifert surface in the infinite cyclic cover.
 Hence the representation extends over the zero surgery.
@@ -83,7 +84,7 @@ Denote by $E$ and $S$ the Reidemeister torsions over $F(t)$ of the exterior and 
 For Reidemeister torsion in general we refer to Milnor \cite{Mi66} and Turaev \cite{Tu86,Tu01}.
 Three elementary facts are used repeatedly.
 \begin{enumerate}
-\item A circle with holonomy $U$ has differential $U-I$, hence torsion $\det(U-I)^{-1}$ when this matrix is invertible.
+\item If the generator of a circle acts on the coefficients by an invertible matrix $U$, the twisted chain complex of the circle has differential $U-I$, hence torsion $\det(U-I)^{-1}$ when this matrix is invertible.
 \item A torus containing such a circle is acyclic with torsion a unit, since its complex is a mapping cone on the acyclic complex of the circle.
 \item For a union of two complexes along a common subcomplex, the cellular exact sequence shows that the torsion of the union is the product of the two torsions divided by the torsion of the intersection; this is the multiplicativity of torsion \cite{Mi66,Tu01}.
 \end{enumerate}
@@ -169,12 +170,12 @@ For a monomial matrix $U$, expanding the determinant block by block over the cyc
 \emph{Step 2: the cycles of $Y$.}
 The matrix $A^p$ moves sheet $i$ to sheet $i+p$ modulo $n$ and contributes a factor $t$ each time it wraps around.
 Its cycles are the $h$ residue classes modulo $h$, each of length $n/h$.
-Going once around a cycle shifts by $p\cdot n/h$, that is, wraps $p/h$ times, so the weight of the cycle of $j$ in $Y=A^p\diag(\ee(a_i))$ is $t^{p/h}$ times the phases on that cycle, which is $u_j$.
+Going once around a cycle shifts by $p\cdot n/h$, that is, wraps $p/h$ times, so the weight of the cycle of $j$ in $Y=A^p\diag(\ee(a_i))$ is $t^{p/h}$ times the product of the diagonal entries on that cycle, that is, $t^{p/h}\ee$ of the sum of the phases on that cycle, which is $u_j$.
 
 \emph{Step 3: the cycles of $X$.}
 Moving a diagonal matrix past $A^p$ to the right shifts its index by $-p$, so $Y^L$ contributes the phases at the successive indices $i-\ell p$ for $0\le\ell<L$.
 In $X=(AY^L)^qA^{-pqL}$ each factor $AY^L$ shifts by $1+pL=qk$, and the terminal factor shifts by a multiple of $q$; the total shift is $q(qk-pL)=q$.
-Both kinds of shift preserve residues modulo $b$, so the cycles of $X$ are the $b$ residue classes modulo $b$, and summing the phases over each cycle gives precisely the weights $v_j$.
+Both kinds of shift preserve residues modulo $b$, so the cycles of $X$ are the $b$ residue classes modulo $b$, and summing the phases over each cycle gives precisely the roots of unity in the weights $v_j$.
 
 \emph{Step 4: Fox calculus.}
 The Fox derivative \cite{Fox} of the relator $X^pY^{-q}$ with respect to $X$ is $I+X+\cdots+X^{p-1}$, and
@@ -276,7 +277,7 @@ If the phases on the sheets are $(a_0,a_1,a_2,a_3)=(-1,1,-1,1)/5$, then
 \[
  u_0=t\,\ee\bigl(-\tfrac25\bigr),\qquad u_1=t\,\ee\bigl(\tfrac25\bigr).
 \]
-Each closed lift contributes the sum of the phases on its own sheets, and that sum enters exactly one companion factor.
+Each closed lift contributes the sum of the phases on its own sheets, here $-\tfrac25$ and $\tfrac25$, and each sum enters exactly one companion factor.
 \end{example}
 
 \section{Signed sums and homology orders}\label{sec:sum}
