@@ -76,7 +76,7 @@ clean:
 	find src/gaknot -name "*.sage.py" -delete
 	find src/gaknot tests scripts benchmarks -name "__pycache__" -type d -exec rm -rf {} +
 	find src tests scripts benchmarks -name "*.pyc" -delete
-	rm -rf "$(DOCS_BUILD)"
+	rm -rf "$(DOCS_BUILD)" docs/tutorials
 
 # Remove saved outputs, execution counts, and transient execution metadata
 # from every current and historical notebook in the repository.

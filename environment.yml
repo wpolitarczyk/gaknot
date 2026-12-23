@@ -10,5 +10,6 @@ dependencies:
   - pytest
   - nbclient
   - nbformat
+  - myst-nb
   - make
   - pip

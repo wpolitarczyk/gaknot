@@ -19,3 +19,4 @@ build/
 .pytest_cache/
 /materials/
 /computation_logs/
+/docs/tutorials/

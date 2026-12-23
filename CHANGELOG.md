@@ -9,6 +9,12 @@ possible invariant for every generalized algebraic knot.
 
 ### Documentation
 
+- Add a guide, the tutorials and the notes to the documentation site. The
+  guide pages take their sections from the README at build time, so the
+  README stays the only copy of the examples. The notebooks appear as pages
+  without their outputs, the notes are built as PDFs when `latexmk` is
+  installed, and the changelog is a page of its own. Building the site now
+  needs `myst-nb`, listed in `environment.yml` and as the `docs` extra.
 - Build an HTML API reference with Sphinx (`make docs`), with one page per
   topic. Each module on a page gets a table of its public classes and
   functions, computed from the module, and each object links to its `.sage`
