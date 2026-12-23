@@ -198,7 +198,7 @@ $$
 $$
 
 For proofs of the twisted Alexander cabling formulas, see
-[Section 3, *Cabling and closed lifts*](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L131)
+[Section 3, *Cabling and closed lifts*](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L210)
 of the mathematical note. Proposition 2 proves the homology splitting
 for every cyclic cover degree and explains why each companion character
 is paired with the product around its entire meridian cycle.
@@ -268,7 +268,7 @@ $$
 Thus when at most one restriction is nontrivial, the component orders
 multiply directly. The correction depends on the characters because the
 $H_0$ and $H_2$ factors can cancel in the torsion. See Propositions 3 and 4
-in [Section 4, *Signed sums and homology orders*](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L188).
+in [Section 4, *Signed sums and homology orders*](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L279).
 
 ## Where the formulas are proved and tested
 
@@ -278,10 +278,10 @@ explains the meridian convention and proves the formulas used by the package.
 
 | Calculation | Proof | Implementation | Regression tests |
 | --- | --- | --- | --- |
-| Torus knots and divisor covers | [Proposition 1](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L88) | [CKP matrices and root tables](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/ckp.sage) | [Fox quotients](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_ckp.py) and [general cover degrees](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_twisted_alexander.py) |
-| Iterated cabling | [Proposition 2](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L138) | [Character transport](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/character_transport.sage) and [recursive torsion](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/twisted_alexander.sage) | [Cable presentation and cyclic resultants](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_iterated_torus_twisted_alexander.py) |
-| Mirrors and signed sums | [Proposition 3](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L193) | [Component restrictions](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/character.sage) and [exterior torsion](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/twisted_alexander.sage) | [Independent braid and inverse-braid Fox calculations](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_ga_braid_fox.py) |
-| First-homology orders | [Proposition 4](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L216) | [Exterior and zero-surgery orders](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/twisted_alexander.sage) | [Trivial and mixed character restrictions](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_ga_twisted_alexander.py) |
+| Torus knots and divisor covers | [Proposition 1](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L145) | [CKP matrices and root tables](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/ckp.sage) | [Fox quotients](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_ckp.py) and [general cover degrees](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_twisted_alexander.py) |
+| Iterated cabling | [Proposition 2](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L220) | [Character transport](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/character_transport.sage) and [recursive torsion](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/twisted_alexander.sage) | [Cable presentation and cyclic resultants](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_iterated_torus_twisted_alexander.py) |
+| Mirrors and signed sums | [Proposition 3](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L284) | [Component restrictions](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/character.sage) and [exterior torsion](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/twisted_alexander.sage) | [Independent braid and inverse-braid Fox calculations](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_ga_braid_fox.py) |
+| First-homology orders | [Proposition 4](https://github.com/wpolitarczyk/gaknot/blob/master/notes/ga-torsion.tex#L314) | [Exterior and zero-surgery orders](https://github.com/wpolitarczyk/gaknot/blob/master/src/gaknot/invariants/twisted_alexander.sage) | [Trivial and mixed character restrictions](https://github.com/wpolitarczyk/gaknot/blob/master/tests/test_ga_twisted_alexander.py) |
 
 For the matrices and Fox determinants of the three-fold cover of `T(3,19)`, see
 [notebook 07](../tutorials/07_conway_kim_politarczyk_computation.ipynb).
