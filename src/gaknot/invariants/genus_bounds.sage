@@ -130,6 +130,32 @@ class PrimeDiagonalLinkingForm:
     structure supplied by :mod:`gaknot.invariants.casson_gordon`, and it permits
     metabolizer checks by finite-field linear algebra rather than subgroup
     enumeration.
+
+    Args:
+        orders: The prime order of each coordinate.
+        coefficients: The self-pairing numerators, units modulo the orders.
+
+    Raises:
+        TypeError: If an argument is not a list or tuple, or an entry is not
+            an integer.
+        ValueError: If the form is empty, the lengths differ, an order is
+            not prime, or a coefficient is not a unit.
+
+    Examples:
+        The form ``lambda ⊕ -lambda`` of ``K # -K`` for the ``(2,5)``-cable
+        ``K`` of the trefoil, with its diagonal metabolizer::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, PrimeDiagonalLinkingForm
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: form = PrimeDiagonalLinkingForm.from_knot(K - K)
+            sage: form
+            PrimeDiagonalLinkingForm(orders=(5, 5), coefficients=(-1, 1))
+            sage: form.pairing((1, 0), (1, 0)), form.is_isotropic((1, 1))
+            (4/5, True)
+            sage: form.is_metabolizer([(1, 1)]), form.is_metabolizer([(1, 0)])
+            (True, False)
+            sage: list(form.projective_isotropic_elements(5))
+            [(1, 1), (1, 4)]
     """
 
     def __init__(self, orders, coefficients):
@@ -184,6 +210,18 @@ class PrimeDiagonalLinkingForm:
         Casson--Gordon function with the zero character validates every
         component and supplies its prime ``q`` without duplicating
         ``casson_gordon``'s cabling-domain rules.
+
+        Args:
+            knot: A GA-knot supported by
+                :func:`~gaknot.invariants.casson_gordon.casson_gordon_invariant`.
+
+        Returns:
+            PrimeDiagonalLinkingForm: One coordinate per summand, of order
+            ``q`` and self-pairing ``-sign/q``.
+
+        Raises:
+            TypeError: If ``knot`` is not a GA-knot.
+            ValueError: If a summand lies outside the supported domain.
         """
         if not isinstance(knot, GeneralizedAlgebraicKnot):
             raise TypeError(
@@ -242,6 +280,12 @@ class PrimeDiagonalLinkingForm:
         Raises:
             TypeError: If ``prime`` is not an integer.
             ValueError: If ``prime`` is not prime.
+
+        Args:
+            prime: A prime.
+
+        Returns:
+            tuple: The indices ``i`` with ``orders[i] == prime``.
         """
         if not _is_integer(prime):
             raise TypeError("The primary order must be an integer.")
@@ -273,7 +317,15 @@ class PrimeDiagonalLinkingForm:
         return tuple(normalized)
 
     def pairing(self, left, right):
-        r"""Return ``lambda(left,right)`` in the representative interval ``[0,1)``."""
+        r"""Return ``lambda(left,right)`` in the representative interval ``[0,1)``.
+
+        Args:
+            left: A coordinate vector of length :attr:`rank`.
+            right: A coordinate vector of length :attr:`rank`.
+
+        Returns:
+            The value as an exact rational.
+        """
         left = self._normalize_element(left)
         right = self._normalize_element(right)
 
@@ -292,7 +344,14 @@ class PrimeDiagonalLinkingForm:
         return value - value.floor()
 
     def is_isotropic(self, element):
-        """Return whether ``lambda(element,element)`` is zero in ``Q/Z``."""
+        """Return whether ``lambda(element,element)`` is zero in ``Q/Z``.
+
+        Args:
+            element: A coordinate vector of length :attr:`rank`.
+
+        Returns:
+            bool: Whether ``element`` is isotropic.
+        """
         return self.pairing(element, element) == 0
 
     def is_metabolizer(self, generators):
@@ -303,6 +362,12 @@ class PrimeDiagonalLinkingForm:
         may simultaneously have coordinates in several primary parts; their
         projections are checked independently, exactly as in the primary
         decomposition of a finite linking form.
+
+        Args:
+            generators: Coordinate vectors of length :attr:`rank`.
+
+        Returns:
+            bool: Whether they generate a metabolizer.
         """
         if not isinstance(generators, (list, tuple)):
             raise TypeError("Metabolizer generators must be a list or tuple.")
@@ -354,6 +419,12 @@ class PrimeDiagonalLinkingForm:
 
         Returned vectors have the full coordinate length of this form and are
         zero outside the selected primary part.
+
+        Args:
+            prime: A prime occurring in :attr:`orders`.
+
+        Yields:
+            tuple: One normalized isotropic vector per line.
         """
         indices = self.primary_indices(prime)
         if not indices:
@@ -388,7 +459,22 @@ class PrimeDiagonalLinkingForm:
 
 @dataclass(frozen=True)
 class GilmerViolationWitness:
-    """One multiple of an isotropic element violating Gilmer's inequality."""
+    """One multiple of an isotropic element violating Gilmer's inequality.
+
+    Attributes:
+        prime: The prime of the primary part.
+        isotropic_element: The normalized isotropic vector.
+        multiple: The scalar multiple that violates the inequality.
+        character_parameters: The resulting parameter on each summand.
+        sigma: The Casson--Gordon signature.
+        eta: The Casson--Gordon nullity.
+        classical_signature: The knot signature ``sigma_K``.
+        left_hand_side: ``|sigma + sigma_K|``.
+        bound: ``eta + 4*g + 1``.
+
+    Examples:
+        See :func:`gilmer_genus_obstruction`.
+    """
 
     prime: object
     isotropic_element: tuple
@@ -403,7 +489,22 @@ class GilmerViolationWitness:
 
 @dataclass(frozen=True)
 class PrimaryGenusCheck:
-    """Search summary for one prime-primary part of the linking form."""
+    """Search summary for one prime-primary part of the linking form.
+
+    Attributes:
+        prime: The prime of the primary part.
+        component_indices: The summands of order ``prime``.
+        generator_count: The rank of the primary part.
+        eligible: Whether the rank exceeds ``2 * genus``; smaller parts are
+            not searched.
+        projective_vectors_in_search_space: The number of lines searched.
+        isotropic_lines_examined: The isotropic lines actually tested.
+        violating_lines: How many of them violate the inequality.
+        certified: Whether every isotropic line violates it.
+        sample_witness: A :class:`GilmerViolationWitness`, or ``None``.
+        unresolved_isotropic_element: The first line without a violation,
+            or ``None``.
+    """
 
     prime: object
     component_indices: tuple
@@ -424,6 +525,16 @@ class GenusObstructionResult:
     ``certified=True`` proves that the topological four-genus is greater than
     ``tested_genus``.  ``certified=False`` means only that this sufficient
     search did not prove that lower bound.
+
+    Attributes:
+        tested_genus: The genus ``g`` whose existence was tested.
+        classical_signature: The knot signature ``sigma_K``.
+        linking_form: The :class:`PrimeDiagonalLinkingForm` searched.
+        primary_checks: One :class:`PrimaryGenusCheck` per prime.
+        certified: Whether ``g_4^top > tested_genus`` is proved.
+
+    Examples:
+        See :func:`gilmer_genus_obstruction`.
     """
 
     tested_genus: object
@@ -793,6 +904,29 @@ def gilmer_genus_obstruction(
         lines.  The log begins with this explanation so that its entries are
         not mistaken for a list of metabolizers, as happened informally in
         the legacy implementation.
+
+    Examples:
+        ``K # -T(2,5)`` for the ``(2,5)``-cable ``K`` of the trefoil has
+        signature zero, but both isotropic lines violate Gilmer's inequality
+        for ``g = 0``::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, gilmer_genus_obstruction
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: result = gilmer_genus_obstruction(K - GeneralizedAlgebraicKnot.torus_knot(2, 5), 0)
+            sage: result.certified, result.lower_bound, result.successful_primes
+            (True, 1, (5,))
+            sage: check = result.primary_checks[0]
+            sage: check.isotropic_lines_examined, check.violating_lines
+            (2, 2)
+            sage: check.sample_witness
+            GilmerViolationWitness(prime=5, isotropic_element=(1, 1), multiple=1, character_parameters=(4, 1), sigma=-4, eta=1, classical_signature=0, left_hand_side=4, bound=2)
+
+        For ``K # -K`` the search is inconclusive, as it must be for a slice
+        knot::
+
+            sage: result = gilmer_genus_obstruction(K - K, 0)
+            sage: result.certified, result.lower_bound
+            (False, None)
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError(

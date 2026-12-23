@@ -65,6 +65,16 @@ class CassonGordonSummand:
     sign of the connected-sum component.  The latter is the raw
     Levine--Tristram value; its contribution to the Casson--Gordon signature
     is twice that value, as exposed by ``satellite_signature``.
+
+    Attributes:
+        component_index: Index of the summand in the knot.
+        sign: ``+1`` or ``-1``, the sign of the summand.
+        q: The outer prime ``q`` of the ``(2,q)`` pattern.
+        character_parameter: The parameter ``a``, reduced modulo ``q``.
+        pattern_signature: The signed pattern term
+            ``-q + 2a(q-a)/q``.
+        companion_signature: The signed value ``sigma_K(xi_q^a)``.
+        companion_nullity: The nullity of the companion at ``xi_q^a``.
     """
 
     component_index: int
@@ -103,6 +113,13 @@ class CassonGordonInvariant:
     The signature is additive.  Nullity satisfies the connected-sum formula:
     the summand nullities add, and joining ``r`` nontrivial character
     restrictions contributes an additional ``r-1`` when ``r > 0``.
+
+    Attributes:
+        summands: One :class:`CassonGordonSummand` per connected-sum
+            component.
+
+    Examples:
+        See :func:`casson_gordon_invariant`.
     """
 
     summands: tuple
@@ -297,6 +314,26 @@ def casson_gordon_invariant(knot, character_parameters):
         TypeError: If ``knot`` or a character parameter has the wrong type.
         ValueError: If the parameter count is wrong or a component lies
             outside the currently implemented ``(2,q)``, prime-``q`` domain.
+
+    Examples:
+        The ``(2,5)``-cable of the trefoil::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, casson_gordon_invariant
+            sage: cable = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: cg = casson_gordon_invariant(cable, 1)
+            sage: cg.pattern_signature, cg.satellite_signature
+            (-17/5, -4)
+            sage: cg.sigma, cg.eta
+            (-37/5, 0)
+
+        A connected sum takes one parameter per summand; parameters are
+        reduced modulo ``q``::
+
+            sage: cg = casson_gordon_invariant(cable - cable, [1, 1])
+            sage: cg.sigma, cg.eta
+            (0, 1)
+            sage: casson_gordon_invariant(GeneralizedAlgebraicKnot.torus_knot(2, 5), 7).character_parameters
+            (2,)
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError(
