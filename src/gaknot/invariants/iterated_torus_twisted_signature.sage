@@ -761,9 +761,11 @@ def iterated_torus_nondivisible_signature_jumps(
     profile for an unknown outer contribution.
 
     Examples:
-        The four-fold cover of the ``(2,5)``-cable of the trefoil, with the
-        outer pattern's contribution left entirely unknown; the companion
-        side is still computed::
+        The four-fold cover of the ``(2,5)``-cable of the trefoil.  The outer
+        pattern is represented here only by a gap at ``t = 1``; since a
+        profile asserts a zero jump at every argument it does not list, this
+        is a placeholder, not a faithful "unknown" profile.  The companion
+        side is computed either way::
 
             sage: from gaknot import (BranchedCoverHomology, Character, GeneralizedAlgebraicKnot,
             ....:     SignatureJumpGap, TwistedSignatureJumpProfile,
