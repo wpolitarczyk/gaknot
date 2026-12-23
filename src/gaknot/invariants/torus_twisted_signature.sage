@@ -98,7 +98,16 @@ def _adjoint(matrix_value):
 
 @dataclass(frozen=True)
 class HermitianInertia:
-    r"""Exact positive, negative and zero indices of a Hermitian matrix."""
+    r"""Exact positive, negative and zero indices of a Hermitian matrix.
+
+    Attributes:
+        positive_index: The number of positive eigenvalues.
+        negative_index: The number of negative eigenvalues.
+        nullity: The dimension of the kernel.
+
+    Examples:
+        See :func:`exact_hermitian_inertia`.
+    """
 
     positive_index: object
     negative_index: object
@@ -138,6 +147,27 @@ def exact_hermitian_inertia(matrix_value):
     The sign of each pivot is decided in Sage's exact real algebraic field
     ``AA``.  Therefore a very small but nonzero algebraic eigenvalue is never
     mistaken for zero because of a tolerance.
+
+    Args:
+        matrix_value: A square Hermitian matrix over an exact subfield of
+            ``QQbar``.
+
+    Returns:
+        HermitianInertia: The positive and negative indices and the nullity.
+
+    Raises:
+        TypeError: If ``matrix_value`` is not a matrix.
+        ValueError: If it is not square or not Hermitian.
+
+    Examples:
+        A hyperbolic block has signature zero::
+
+            sage: from gaknot import exact_hermitian_inertia
+            sage: inertia = exact_hermitian_inertia(matrix(QQ, [[0, 1], [1, 0]]))
+            sage: inertia
+            HermitianInertia(positive_index=1, negative_index=1, nullity=0)
+            sage: inertia.signature, inertia.dimension
+            (0, 2)
     """
     if not hasattr(matrix_value, "nrows") or not hasattr(matrix_value, "ncols"):
         raise TypeError("matrix_value must be a Sage matrix.")
@@ -286,7 +316,17 @@ class YanagidaSignatureJump:
     normalized Hermitian form over ``QQbar``.  Its positive and negative
     inertia signs are precisely the Hodge signs of the exponent-one elementary
     forms. Their signed sum is exposed as :attr:`jump`. The inertia is
-    computed from the residue, and any supplied value must agree.
+    computed from the residue, and any supplied value must agree.  Build it
+    with :func:`yanagida_local_signature_jump`.
+
+    Attributes:
+        data: The :class:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData`.
+        a: The residue of the root ``zeta_n^a``.
+        root: The root ``zeta_n^a``.
+        argument: ``a/n``, the location of the jump on ``[0, 1)``.
+        quotient_basis: Columns spanning the local cokernel.
+        residue_form: The normalized Hermitian residue form.
+        inertia: The :class:`HermitianInertia` of :attr:`residue_form`.
     """
 
     data: YanagidaTorusData = field(repr=False)
@@ -371,6 +411,15 @@ class YanagidaExceptionalRoot:
     jump is known to be zero despite the absence of a pairing formula.
     Positive dimension means that Theorem 1.2 detects a genuine primary
     module whose Hodge signs cannot be recovered from Theorem 1.3.
+
+    Attributes:
+        data: The :class:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData`.
+        a: The residue of the root ``zeta_n^a``.
+        root: The root ``zeta_n^a``.
+        argument: ``a/n``.
+        character_multiplicity: The number ``k`` of coordinates with
+            ``b_i = -a``.
+        module_dimension: ``m - 1 - k``.
     """
 
     data: YanagidaTorusData = field(repr=False)
@@ -440,7 +489,13 @@ class YanagidaSignatureProfile:
     infer the missing ``(t-1)``-primary pairing and therefore does not pretend
     to be a globally normalized twisted signature function.  It is intended
     as a safe intermediate object for the Witt-class and satellite formulas:
-    callers can inspect coverage or require it before using any jump.
+    callers can inspect coverage or require it before using any jump.  Build
+    it with :func:`yanagida_signature_profile`.
+
+    Attributes:
+        data: The :class:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData`.
+        generic_jumps: The :class:`YanagidaSignatureJump` objects.
+        exceptional_roots: The :class:`YanagidaExceptionalRoot` objects.
     """
 
     data: YanagidaTorusData = field(repr=False)
@@ -539,7 +594,15 @@ class YanagidaSignatureProfile:
         return tuple(values)
 
     def require_complete_at_nontrivial_roots(self):
-        r"""Return ``self`` or raise if any exceptional jump is unresolved."""
+        r"""Return ``self`` or raise if any exceptional jump is unresolved.
+
+        Returns:
+            YanagidaSignatureProfile: This profile.
+
+        Raises:
+            NotImplementedError: If an exceptional root carries a nonzero
+                module.
+        """
         unresolved = tuple(
             int(result.a) for result in self.unresolved_exceptional_roots
         )
@@ -555,8 +618,19 @@ class YanagidaSignatureProfile:
         r"""Return a proved jump at a nonzero residue class modulo ``n``.
 
         Integer lifts are reduced modulo ``n`` just as in
-        :meth:`YanagidaTorusData.local_model`.  At an unresolved exceptional
+        :meth:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData.local_model`.  At an unresolved exceptional
         root the method raises instead of silently returning zero.
+
+        Args:
+            a: A nonzero residue modulo ``n``.
+
+        Returns:
+            Integer: The half-jump at ``zeta_n^a``.
+
+        Raises:
+            ValueError: If ``a`` is zero modulo ``n``.
+            NotImplementedError: If the root is an unresolved exceptional
+                root.
         """
         local = self.data.local_model(a)
 
@@ -583,7 +657,7 @@ def yanagida_local_signature_jump(data, a):
     r"""Compute the twisted-signature jump at ``exp(2*pi*i*a/n)``.
 
     Args:
-        data: A :class:`YanagidaTorusData` object containing ``m``, ``n`` and
+        data: A :class:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData` object containing ``m``, ``n`` and
               the character orbit ``b``.
         a: A nonzero integer residue class modulo ``n`` satisfying
            ``a != -b_i`` for every orbit coordinate.
@@ -599,6 +673,14 @@ def yanagida_local_signature_jump(data, a):
                     pairing formula.
         ArithmeticError: If a claimed regularity, rank or nondegeneracy
                          identity fails.
+
+    Examples:
+        ::
+
+            sage: from gaknot import YanagidaTorusData, yanagida_local_signature_jump
+            sage: jump = yanagida_local_signature_jump(YanagidaTorusData(2, 5, (4, 1)), 2)
+            sage: jump.argument, jump.jump, jump.hodge_signs
+            (2/5, -1, (-1,))
     """
     if not isinstance(data, YanagidaTorusData):
         raise TypeError("data must be a YanagidaTorusData object.")
@@ -683,6 +765,19 @@ def yanagida_generic_signature_jumps(data):
     Results are ordered by ``a=1,...,n-1`` and exceptional roots are omitted.
     The omission is mathematical rather than computational: equation (19) of
     Yanagida's paper assumes that no orbit coordinate equals ``-a``.
+
+    Args:
+        data: A :class:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData`.
+
+    Returns:
+        tuple: :class:`YanagidaSignatureJump` objects for the generic roots.
+
+    Examples:
+        For the orbit ``(4, 1)`` the roots ``a = 1, 4`` are exceptional::
+
+            sage: from gaknot import YanagidaTorusData, yanagida_generic_signature_jumps
+            sage: [(j.a, j.jump) for j in yanagida_generic_signature_jumps(YanagidaTorusData(2, 5, (4, 1)))]
+            [(2, -1), (3, 1)]
     """
     if not isinstance(data, YanagidaTorusData):
         raise TypeError("data must be a YanagidaTorusData object.")
@@ -716,6 +811,29 @@ def yanagida_signature_profile(data):
 
     No claim is made at ``a=0`` because Yanagida's local module and pairing
     theorems both exclude the root ``t=1``.
+
+    Args:
+        data: A :class:`~gaknot.invariants.torus_twisted_blanchfield.YanagidaTorusData`.
+
+    Returns:
+        YanagidaSignatureProfile: The jumps and the exceptional roots.
+
+    Raises:
+        TypeError: If ``data`` is not a ``YanagidaTorusData``.
+        ArithmeticError: If one of the verified identities fails.
+
+    Examples:
+        Both exceptional roots of the orbit ``(4, 1)`` carry a zero module,
+        so every nontrivial jump is known::
+
+            sage: from gaknot import YanagidaTorusData, yanagida_signature_profile
+            sage: profile = yanagida_signature_profile(YanagidaTorusData(2, 5, (4, 1)))
+            sage: profile.known_jump_values
+            ((1/5, 0), (2/5, -1), (3/5, 1), (4/5, 0))
+            sage: profile.is_complete_at_nontrivial_roots
+            True
+            sage: profile.jump_at(2)
+            -1
     """
     if not isinstance(data, YanagidaTorusData):
         raise TypeError("data must be a YanagidaTorusData object.")

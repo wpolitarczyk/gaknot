@@ -59,7 +59,9 @@ number, and put ``h=gcd(n,w)``.
 The function :func:`theorem_4_19_signature_jumps` implements exactly these
 three branches.  The caller supplies the phase arguments and, in the final
 branch, the lower-cover companion profiles.  For standard torus cables in the
-GA-knot model, :func:`induced_companion_characters` performs the separate
+GA-knot model,
+:func:`~gaknot.invariants.character_transport.induced_companion_characters`
+performs the separate
 topological step: it supplies both the lower-cover characters ``chi_i`` and
 the values on the closed lifts of the axis.  Keeping that coordinate
 calculation outside this algebraic layer makes the assumptions visible and
@@ -142,6 +144,18 @@ class SignatureJumpGap:
     an argument.  They are intentionally retained separately because unknown
     contributions from different summands cannot be cancelled without first
     computing their signs.
+
+    Attributes:
+        argument: The location of the root on ``[0, 1)``.
+        reason: Why the contribution there is unknown.
+        source: The summand that introduced the gap.
+
+    Examples:
+        ::
+
+            sage: from gaknot import SignatureJumpGap
+            sage: SignatureJumpGap(0, "pairing at t=1 not computed", source="demo")
+            SignatureJumpGap(argument=0, reason='pairing at t=1 not computed', source='demo')
     """
 
     argument: object
@@ -176,6 +190,33 @@ class TwistedSignatureJumpProfile:
     representation.  Theorem 4.19 requires it for pattern and twisted
     companion inputs so that incompatible covers cannot be combined by
     accident.  It is not the number of stored roots or module generators.
+
+    Profiles add as direct sums with ``+``, keeping every gap.
+
+    Attributes:
+        known_jumps: Sorted ``(argument, weight)`` pairs of proved jumps.
+        unresolved: The :class:`SignatureJumpGap` objects.
+        cover_degree: The cover degree of the representation, if known.
+        label: A description used in diagnostics.
+
+    Examples:
+        Repeated arguments are added, and a gap survives a direct sum::
+
+            sage: from gaknot import SignatureJumpGap, TwistedSignatureJumpProfile
+            sage: profile = TwistedSignatureJumpProfile(
+            ....:     known_jumps=((1/4, 1), (3/4, -1), (1/4, 1)), label="demo")
+            sage: profile.known_jumps, profile.is_complete
+            (((1/4, 2), (3/4, -1)), True)
+            sage: gap = SignatureJumpGap(0, "pairing at t=1 not computed")
+            sage: total = profile + TwistedSignatureJumpProfile(unresolved=(gap,))
+            sage: total.unresolved_arguments, total.is_complete
+            ((0,), False)
+            sage: total.known_jump_at(0)
+            0
+            sage: total.jump_at(0)
+            Traceback (most recent call last):
+            ...
+            NotImplementedError: The jump at argument 0 has unresolved contributions from ('unspecified source',).
     """
 
     known_jumps: tuple = field(default_factory=tuple)
@@ -245,12 +286,29 @@ class TwistedSignatureJumpProfile:
         return Counter(dict(self.known_jumps))
 
     def known_jump_at(self, argument):
-        r"""Return the proved part of the jump, ignoring any unknown part."""
+        r"""Return the proved part of the jump, ignoring any unknown part.
+
+        Args:
+            argument: A rational number in ``[0, 1)``.
+
+        Returns:
+            Integer: The sum of the known weights at ``argument``.
+        """
         argument = _validated_argument(argument)
         return Integer(self.known_counter[argument])
 
     def jump_at(self, argument):
-        r"""Return the total jump or raise when this root has a coverage gap."""
+        r"""Return the total jump or raise when this root has a coverage gap.
+
+        Args:
+            argument: A rational number in ``[0, 1)``.
+
+        Returns:
+            Integer: The jump at ``argument``.
+
+        Raises:
+            NotImplementedError: If a gap lies at ``argument``.
+        """
         argument = _validated_argument(argument)
         gaps = tuple(
             gap for gap in self.unresolved if gap.argument == argument
@@ -297,6 +355,28 @@ class TwistedSignatureJumpProfile:
         orientation: the preimages are ``(phase_argument-x+k)/|d|`` and every
         jump weight changes sign.  A gap is copied to the same preimages but,
         since it has no known sign, requires no orientation adjustment.
+
+        Args:
+            phase_argument: The rational argument of the phase.
+            power: The nonzero exponent ``d`` of ``t``.
+            label: The label of the result; this profile's label if ``None``.
+
+        Returns:
+            TwistedSignatureJumpProfile: The pulled-back profile, with the
+            same cover degree.
+
+        Raises:
+            TypeError: If ``label`` is not a string.
+            ValueError: If ``power`` is zero.
+
+        Examples:
+            Substituting ``-t^2`` in the trefoil's signature::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot, classical_signature_jump_profile
+                sage: profile = classical_signature_jump_profile(
+                ....:     GeneralizedAlgebraicKnot.torus_knot(2, 3).signature())
+                sage: profile.pullback(1/2, 2).known_jumps
+                ((1/6, 1), (1/3, -1), (2/3, 1), (5/6, -1))
         """
         phase_argument = _validated_argument(
             phase_argument,
@@ -372,12 +452,19 @@ class AveragedTwistedSignatureFunction:
     The one-sided limits differ by ``2*delta(x)``.  At argument zero their
     average is zero, as required, even when ``delta_1`` itself is nonzero.
     This vertical normalization is why the class is separate from the
-    classical :class:`SignatureFunction`, whose knots have no jump at one and
+    classical :class:`~gaknot.invariants.signature.SignatureFunction`, whose knots have no jump at one and
     therefore need no independent additive constant.
 
     ``root_one_jump_inferred`` records whether the factory recovered the
     ``t=1`` jump from representability.  It is diagnostic provenance, not an
     additional mathematical assumption made by this class.
+
+    Attributes:
+        jump_profile: The completed :class:`TwistedSignatureJumpProfile`.
+        root_one_jump_inferred: Whether the jump at ``t=1`` was inferred.
+
+    Examples:
+        See :func:`averaged_signature_from_representable_profile`.
     """
 
     jump_profile: TwistedSignatureJumpProfile = field(repr=False)
@@ -482,6 +569,26 @@ def averaged_signature_from_representable_profile(profile):
     The factory does not attempt to prove representability from raw jump data.
     Its caller must establish that hypothesis, for example from Theorem 4.14
     for a nontrivial prime-power-order Casson--Gordon character.
+
+    Examples:
+        The divisible branch of Theorem 4.19 for the ``(2,5)``-cable of the
+        trefoil on its double cover; only ``t=1`` is missing::
+
+            sage: from gaknot import (GeneralizedAlgebraicKnot, YanagidaTorusData,
+            ....:     averaged_signature_from_representable_profile, theorem_4_19_signature_jumps,
+            ....:     yanagida_signature_profile, yanagida_twisted_signature_jump_profile)
+            sage: pattern = yanagida_twisted_signature_jump_profile(
+            ....:     yanagida_signature_profile(YanagidaTorusData(2, 5, (4, 1))))
+            sage: result = theorem_4_19_signature_jumps(pattern, 2, 2,
+            ....:     phase_arguments=(4/5, 1/5),
+            ....:     ordinary_companion_signature=GeneralizedAlgebraicKnot.torus_knot(2, 3).signature())
+            sage: result.unresolved_arguments
+            (0,)
+            sage: sigma = averaged_signature_from_representable_profile(result.total_profile)
+            sage: sigma.root_one_jump_inferred, sigma.root_one_jump
+            (True, 0)
+            sage: sigma(0), sigma(1/10)
+            (0, 2)
     """
     if not isinstance(profile, TwistedSignatureJumpProfile):
         raise TypeError(
@@ -523,7 +630,27 @@ def averaged_signature_from_representable_profile(profile):
 
 
 def classical_signature_jump_profile(signature, *, label=""):
-    r"""Convert a complete classical ``SignatureFunction`` to jump data."""
+    r"""Convert a complete classical ``SignatureFunction`` to jump data.
+
+    Args:
+        signature: A :class:`~gaknot.invariants.signature.SignatureFunction`.
+        label: A description used in diagnostics.
+
+    Returns:
+        TwistedSignatureJumpProfile: A complete profile with cover degree
+        one.
+
+    Raises:
+        TypeError: If ``signature`` is not a ``SignatureFunction``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, classical_signature_jump_profile
+            sage: classical_signature_jump_profile(
+            ....:     GeneralizedAlgebraicKnot.torus_knot(2, 3).signature(), label="T(2,3)")
+            TwistedSignatureJumpProfile(known_jumps=((1/6, -1), (5/6, 1)), unresolved=(), cover_degree=1, label='T(2,3)')
+    """
     if not isinstance(signature, SignatureFunction):
         raise TypeError("signature must be a SignatureFunction object.")
     return TwistedSignatureJumpProfile(
@@ -538,11 +665,31 @@ def yanagida_twisted_signature_jump_profile(profile, *, label=""):
     r"""Convert Yanagida coverage to a safe global partial jump profile.
 
     Generic jumps and zero-module exceptional roots are already resolved by
-    :class:`YanagidaSignatureProfile`.  Positive-dimensional exceptional roots
+    :class:`~gaknot.invariants.torus_twisted_signature.YanagidaSignatureProfile`.
+    Positive-dimensional exceptional roots
     become explicit gaps.  The additional gap at argument zero records that
     Yanagida's Theorems 1.2 and 1.3 both exclude ``t=1``.  It is retained even
     when every nontrivial root is resolved, because equation (18)'s rational
     denominator does not determine the ``(t-1)``-primary Blanchfield pairing.
+
+    Args:
+        profile: A
+            :class:`~gaknot.invariants.torus_twisted_signature.YanagidaSignatureProfile`.
+        label: A description used in diagnostics.
+
+    Returns:
+        TwistedSignatureJumpProfile: The known jumps, with a gap at ``t=1``
+        and at each unresolved exceptional root.
+
+    Examples:
+        ::
+
+            sage: from gaknot import (YanagidaTorusData, yanagida_signature_profile,
+            ....:     yanagida_twisted_signature_jump_profile)
+            sage: profile = yanagida_twisted_signature_jump_profile(
+            ....:     yanagida_signature_profile(YanagidaTorusData(2, 5, (4, 1))), label="T(2,5)")
+            sage: profile.known_jumps, profile.unresolved_arguments, profile.cover_degree
+            (((2/5, -1), (3/5, 1)), (0,), 2)
     """
     if not isinstance(profile, YanagidaSignatureProfile):
         raise TypeError("profile must be a YanagidaSignatureProfile object.")
@@ -609,6 +756,20 @@ class Theorem419SignatureResult:
     ``companion_summands`` contains the already phase/power-pulled-back
     companion contributions, making the decomposition inspectable in tests
     and later diagnostics.  ``total_profile`` is their exact direct sum.
+
+    Attributes:
+        cover_degree: The cover degree ``n``.
+        winding: The winding number ``w``.
+        h: ``gcd(n, w)``.
+        case: The branch of the theorem: ``"winding_zero"``,
+            ``"ordinary_companion"`` or ``"metabelian_companion"``.
+        phase_arguments: The phase arguments used for the companions.
+        pattern_profile: The pattern contribution.
+        companion_summands: The pulled-back companion contributions.
+        total_profile: The direct sum of all contributions.
+
+    Examples:
+        See :func:`theorem_4_19_signature_jumps`.
     """
 
     cover_degree: object
@@ -763,6 +924,24 @@ def theorem_4_19_signature_jumps(
     This function implements the algebra after the induced characters and
     phase exponents have been determined.  It does not derive those inputs
     from ``H_1`` or from a generalized algebraic-knot description.
+
+    Examples:
+        The divisible branch for the ``(2,5)``-cable of the trefoil on its
+        double cover: the pattern ``T(2,5)`` plus two ordinary trefoil
+        summands at the phases ``4/5`` and ``1/5``::
+
+            sage: from gaknot import (GeneralizedAlgebraicKnot, YanagidaTorusData,
+            ....:     theorem_4_19_signature_jumps, yanagida_signature_profile,
+            ....:     yanagida_twisted_signature_jump_profile)
+            sage: pattern = yanagida_twisted_signature_jump_profile(
+            ....:     yanagida_signature_profile(YanagidaTorusData(2, 5, (4, 1))), label="T(2,5)")
+            sage: result = theorem_4_19_signature_jumps(pattern, 2, 2,
+            ....:     phase_arguments=(4/5, 1/5),
+            ....:     ordinary_companion_signature=GeneralizedAlgebraicKnot.torus_knot(2, 3).signature())
+            sage: result
+            Theorem419SignatureResult(cover_degree=2, winding=2, h=2, case='ordinary_companion', phase_arguments=(4/5, 1/5))
+            sage: result.total_profile.known_jumps
+            ((1/30, 1), (11/30, -1), (2/5, -1), (3/5, 1), (19/30, 1), (29/30, -1))
     """
     cover_degree = _validated_integer(
         cover_degree,

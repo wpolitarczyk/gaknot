@@ -31,6 +31,10 @@ possible invariant for every generalized algebraic knot.
   argument, list the fields of `CKPTorusKnotData`, `CKPRootMultiplicity`,
   `CKPLevelTerm` and `CKPCableLevel`, and add examples, including the
   trivial character's poles and the `s`-levels of `T(3,2; 3,19) # -T(3,19)`.
+- Document the metabelian signature modules: list the fields of the Yanagida,
+  jump-profile and Theorem 4.19 records, name every argument, and add
+  examples that follow the `(2,5)`-cable of the trefoil from Yanagida's
+  local jumps through Theorem 4.19 to the averaged twisted signature.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry
