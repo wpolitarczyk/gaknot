@@ -27,6 +27,10 @@ possible invariant for every generalized algebraic knot.
 - Document `SignatureFunction`, `SignaturePloter` and the Levine--Tristram
   functions: constructor arguments, the midpoint convention, plotting options,
   and examples for the trefoil and its `(2,5)`-cable.
+- Document the twisted Alexander functions and the CKP records: name every
+  argument, list the fields of `CKPTorusKnotData`, `CKPRootMultiplicity`,
+  `CKPLevelTerm` and `CKPCableLevel`, and add examples, including the
+  trivial character's poles and the `s`-levels of `T(3,2; 3,19) # -T(3,19)`.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry

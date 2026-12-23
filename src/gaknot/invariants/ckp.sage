@@ -124,6 +124,22 @@ class CKPRootMultiplicity:
     records complete cancellation.  Retaining poles is important for trivial
     characters: the displayed twisted-Alexander representatives are rational
     functions and should not silently be treated as polynomials.
+
+    Attributes:
+        modulus: The order ``(p/r) q`` of the ambient root of unity.
+        exponent: The exponent of ``zeta_modulus``, reduced modulo
+            ``modulus``.
+        multiplicity: The order of vanishing; negative for a pole.
+
+    Examples:
+        ::
+
+            sage: from gaknot.invariants.ckp import CKPRootMultiplicity
+            sage: root = CKPRootMultiplicity(6, 8, -1)
+            sage: root
+            CKPRootMultiplicity(modulus=6, exponent=2, multiplicity=-1)
+            sage: root.root_order, root.kind
+            (3, 'pole')
     """
 
     modulus: object
@@ -166,15 +182,43 @@ class CKPTorusKnotData:
     r"""Proposition 3.2 matrices and their twisted-Alexander consequences.
 
     Args:
-        orbit: A :class:`TorusCharacterOrbit` encoding the character
-            ``chi_a`` on ``H_1(Sigma_r(T(p,q)))``.
+        orbit: A
+            :class:`~gaknot.invariants.torus_character.TorusCharacterOrbit`
+            encoding the character ``chi_a`` on ``H_1(Sigma_r(T(p,q)))``.
 
     All matrices live in ``Q(zeta_q)(t)`` and are immutable.  The fields
     ``fox_numerator_determinant`` and ``fox_denominator_determinant`` are the
     two determinants in equation (12) of the paper.  Their quotient is the
     exterior torsion representative. We use ``(-1)^(r-1)/(t-1)`` for the
     surgery factor, agreeing with Corollary 3.4 at ``r=p``. For the trivial
-    character these are rational torsions with poles at 1.
+    character these are rational torsions with poles at 1.  Build it with
+    :func:`ckp_torus_knot_data`.
+
+    Attributes:
+        p: First torus parameter.
+        q: Second torus parameter, the order of the character's roots.
+        r: The cover degree, a divisor of ``p``.
+        m: The quotient ``p / r``.
+        coefficient_field: ``Q(zeta_q)``.
+        polynomial_ring: ``Q(zeta_q)[t]``.
+        function_field: ``Q(zeta_q)(t)``.
+        t: The generator of :attr:`polynomial_ring`.
+        zeta: The primitive root ``zeta_q``.
+        A: The shift matrix ``A_r(t)`` with ``A_r(t)^r = t I``.
+        c1_image: The image ``A_r(t)^q`` of ``c_1``.
+        c2_image: The image ``t^m diag(zeta_q^a_j)`` of ``c_2``.
+        fox_numerator_matrix: The Fox matrix of the numerator.
+        fox_numerator_determinant: Its determinant.
+        fox_denominator_determinant: The determinant of the denominator.
+        exterior_twisted_alexander: The exterior torsion representative.
+        zero_surgery_twisted_alexander: The zero-surgery representative.
+        exterior_root_multiplicities: One
+            :class:`CKPRootMultiplicity` per ``((p/r) q)``-th root of unity
+            for the exterior.
+        zero_surgery_root_multiplicities: The same for the zero surgery.
+
+    Examples:
+        See :func:`ckp_torus_knot_data`.
     """
 
     orbit: TorusCharacterOrbit
@@ -341,7 +385,12 @@ class CKPTorusKnotData:
 
     @property
     def exterior_zero_support(self):
-        """Return zeros of the divisor-cover extension of Proposition 3.3."""
+        """Return zeros of the divisor-cover extension of Proposition 3.3.
+
+        Returns:
+            tuple: The :class:`CKPRootMultiplicity` entries with positive
+            multiplicity.
+        """
         return tuple(
             root
             for root in self.exterior_root_multiplicities
@@ -380,17 +429,45 @@ def ckp_torus_knot_data(knot, character):
     r"""Build divisor-cover matrices, Fox determinants and signed root tables.
 
     Args:
-        knot: A single positive torus knot T(p,q).
-        character: A Character on its r-fold cover, r >= 2 dividing p.
+        knot: A single positive torus knot ``T(p,q)``.
+        character: A :class:`~gaknot.invariants.character.Character` on its
+            ``r``-fold cover, ``r >= 2`` dividing ``p``.
 
     Returns:
-        An immutable CKPTorusKnotData record over Q(zeta_q)(t).
-        Root tables use modulus (p/r)q, including cancelled roots.
+        CKPTorusKnotData: An immutable record over ``Q(zeta_q)(t)``.
+        Root tables use modulus ``(p/r)q``, including cancelled roots.
 
     Raises:
         TypeError: An argument has the wrong type.
         ValueError: The knot, cover degree or character is incompatible.
         NotImplementedError: A negative torus knot was supplied.
+
+    Examples:
+        The relation ``c_1^p = c_2^q`` holds for the images of the
+        generators, and the Fox determinants give the exterior torsion::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.ckp import ckp_torus_knot_data
+            sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: chi = Character(BranchedCoverHomology(trefoil, 2), [[[1/3]]])
+            sage: data = ckp_torus_knot_data(trefoil, chi)
+            sage: data.orbit.a_values, data.relation_holds
+            ((2, 1), True)
+            sage: data.A
+            [0 1]
+            [t 0]
+            sage: data.fox_numerator_determinant, data.fox_denominator_determinant
+            (-t^3 + 1, t^2 + t + 1)
+            sage: data.exterior_twisted_alexander, data.zero_surgery_twisted_alexander
+            (-t + 1, 1)
+            sage: data.exterior_zero_support
+            (CKPRootMultiplicity(modulus=3, exponent=0, multiplicity=1),)
+
+        The trivial character leaves poles at ``t = 1``::
+
+            sage: H = BranchedCoverHomology(trefoil, 2)
+            sage: ckp_torus_knot_data(trefoil, Character(H, [[[0]]])).zero_surgery_pole_support
+            (CKPRootMultiplicity(modulus=3, exponent=0, multiplicity=-2),)
     """
     orbit = _divisor_orbit(knot, character)
     return CKPTorusKnotData(orbit)
@@ -400,9 +477,27 @@ def zero_surgery_twisted_alexander_torus_knot(knot, character):
     r"""Return the zero-surgery torsion of a positive torus knot in F(t).
 
     The knot and character have the domain and validation errors of
-    twisted_alexander_torus_knot. Every cyclic degree r >= 2 is allowed,
-    including nondivisor degrees outside the CKP matrix interface.
-    The filling factor is (-1)^(r-1)/(t-1).
+    :func:`~gaknot.invariants.twisted_alexander.twisted_alexander_torus_knot`.
+    Every cyclic degree ``r >= 2`` is allowed, including nondivisor degrees
+    outside the CKP matrix interface.  The filling factor is
+    ``(-1)^(r-1)/(t-1)``.
+
+    Args:
+        knot: A single positive torus knot ``T(p,q)``.
+        character: A character on its ``r``-fold cover, ``r >= 2``.
+
+    Returns:
+        The zero-surgery torsion in ``F(t)``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.ckp import zero_surgery_twisted_alexander_torus_knot
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(3, 4)
+            sage: chi = Character(BranchedCoverHomology(K, 3), [[[1/4, 1/4]]])
+            sage: zero_surgery_twisted_alexander_torus_knot(K, chi).denominator()
+            1
     """
     from gaknot.invariants.twisted_alexander import twisted_alexander_torus_knot, _meridian_det
 
@@ -418,6 +513,14 @@ class CKPLevelTerm:
     came from in the original GA-knot description.  ``root_modulus`` records
     the modulus ``p^(s+1) q`` in the root-separation calculation in the proof
     of Proposition 5.4.
+
+    Attributes:
+        sign: ``+1`` or ``-1``, the sign of the source summand.
+        p: The common first cabling parameter.
+        q: The second parameter of the torus summand ``T(p, q)``.
+        source_component: Index of the source summand.
+        source_layer: Index of the source cabling pair, innermost first.
+        root_modulus: ``p^(s+1) q``.
     """
 
     sign: object
@@ -453,7 +556,19 @@ class CKPLevelTerm:
 
 @dataclass(frozen=True)
 class CKPCableLevel:
-    r"""The expanded and collected data for one CKP ``s``-level."""
+    r"""The expanded and collected data for one CKP ``s``-level.
+
+    Built by :func:`ckp_cable_levels`.
+
+    Attributes:
+        s: The level, counted from the outermost cabling layer.
+        p: The common first cabling parameter.
+        substitution_power: ``p^s``.
+        terms: The expanded :class:`CKPLevelTerm` objects.
+        signed_multiplicities: ``(q, coefficient)`` pairs collecting the
+            signed terms by ``q``; a level cancels formally when every
+            coefficient is zero.
+    """
 
     s: object
     p: object
@@ -556,6 +671,18 @@ def ckp_cable_levels(knot):
     Raises:
         TypeError: If ``knot`` is not a ``GeneralizedAlgebraicKnot``.
         ValueError: If the cabling pairs do not share a single ``p``.
+
+    Examples:
+        For ``T(3,2; 3,19) # -T(3,19)`` the outer level cancels and the inner
+        level keeps ``T(3,2)``::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.ckp import ckp_cable_levels
+            sage: J = GeneralizedAlgebraicKnot([(1, [(3, 2), (3, 19)]), (-1, [(3, 19)])])
+            sage: [(level.s, level.signed_multiplicities, level.is_formally_zero) for level in ckp_cable_levels(J)]
+            [(0, ((19, 0),), True), (1, ((2, 1),), False)]
+            sage: [level.root_moduli for level in ckp_cable_levels(J)]
+            [(57,), (18,)]
     """
     from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 

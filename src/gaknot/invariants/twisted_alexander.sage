@@ -12,6 +12,23 @@ All summands and recursive substitutions use the same primitive root.
 Free Smith coordinates have the zero extension used by Character.
 
 Proposition numbers below refer to notes/ga-torsion.tex.
+
+Examples:
+    The exterior torsion, the zero-surgery torsion and the monic orders for
+    a character of order three on the double cover of the trefoil::
+
+        sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+        sage: from gaknot.invariants.twisted_alexander import (
+        ....:     twisted_alexander_h1_order, twisted_alexander_polynomial,
+        ....:     zero_surgery_twisted_alexander)
+        sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+        sage: chi = Character(BranchedCoverHomology(trefoil, 2), [[[1/3]]])
+        sage: twisted_alexander_polynomial(trefoil, chi)
+        -t + 1
+        sage: zero_surgery_twisted_alexander(trefoil, chi)
+        1
+        sage: twisted_alexander_h1_order(trefoil, chi)
+        t - 1
 """
 
 from sage.all import CyclotomicField, Integer, PolynomialRing, QQ, gcd, lcm, prod
@@ -38,18 +55,31 @@ def twisted_alexander_torus_knot(knot, character):
     the original knot. The CKP matrix records remain divisor-specific.
 
     Args:
-        knot: A single positive torus knot T(p,q).
-        character: A Character on the same knot's r-fold cover, r >= 2.
+        knot: A single positive torus knot ``T(p,q)``.
+        character: A :class:`~gaknot.invariants.character.Character` on the
+            same knot's ``r``-fold cover, ``r >= 2``.
 
     Returns:
-        The exterior torsion in F(t) of Proposition 1.
+        The exterior torsion in ``F(t)`` of Proposition 1.
 
     Raises:
         TypeError: An argument has the wrong type.
         ValueError: The knot is a cable with multiple layers, a sum, or
             differs from the character's knot.
         NotImplementedError: For a negative torus knot, use the general
-            twisted_alexander_polynomial function instead.
+            :func:`twisted_alexander_polynomial` function instead.
+
+    Examples:
+        For the trivial character the representative has a pole at ``t = 1``::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.twisted_alexander import twisted_alexander_torus_knot
+            sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: H = BranchedCoverHomology(trefoil, 2)
+            sage: twisted_alexander_torus_knot(trefoil, Character(H, [[[1/3]]]))
+            -t + 1
+            sage: twisted_alexander_torus_knot(trefoil, Character(H, [[[0]]]))
+            (-t^2 - t - 1)/(t - 1)
     """
     p, _ = _validate_positive_torus_character(knot, character)
     if p % character.homology.cover_degree == 0:
@@ -170,15 +200,30 @@ def twisted_alexander_iterated_torus_knot(knot, character):
 
     Args:
         knot: One positive iterated torus knot, possibly a single layer.
-        character: A Character on its cyclic cover of degree n >= 2.
+        character: A :class:`~gaknot.invariants.character.Character` on its
+            cyclic cover of degree ``n >= 2``.
 
     Returns:
-        Exterior torsion in F(t) as in Propositions 1 and 2.
+        Exterior torsion in ``F(t)`` as in Propositions 1 and 2.
 
     Raises:
         TypeError: An argument has the wrong type.
         ValueError: The knot is outside this domain or the character
             belongs to another knot.
+
+    Examples:
+        The ``(2,5)``-cable of the trefoil on its four-fold cover; the
+        phases of orders three and five need ``Q(zeta_15)``::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.twisted_alexander import twisted_alexander_iterated_torus_knot
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 4), [[[1/5], [1/3, 2/3]]])
+            sage: torsion = twisted_alexander_iterated_torus_knot(K, chi)
+            sage: torsion.numerator().degree(), torsion.denominator()
+            (7, 1)
+            sage: torsion.parent().base_ring()
+            Cyclotomic Field of order 15 and degree 8
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError("knot must be a GeneralizedAlgebraicKnot object.")
@@ -221,8 +266,26 @@ def zero_surgery_twisted_alexander_iterated_torus_knot(knot, character):
     """Return the zero-surgery torsion E/D in F(t) for a positive cable.
 
     The knot, character, supported degrees and validation errors are those
-    of twisted_alexander_iterated_torus_knot, which computes E. Divide by
-    the original meridian determinant D once after the recursion.
+    of :func:`twisted_alexander_iterated_torus_knot`, which computes ``E``.
+    Divide by the original meridian determinant ``D`` once after the
+    recursion.
+
+    Args:
+        knot: One positive iterated torus knot.
+        character: A character on its cyclic cover of degree ``n >= 2``.
+
+    Returns:
+        The zero-surgery torsion in ``F(t)``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.twisted_alexander import zero_surgery_twisted_alexander_iterated_torus_knot
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 4), [[[1/5], [1/3, 2/3]]])
+            sage: zero_surgery_twisted_alexander_iterated_torus_knot(K, chi).numerator().degree()
+            6
     """
     exterior = twisted_alexander_iterated_torus_knot(knot, character)
     t = exterior.parent().gen()
@@ -237,9 +300,11 @@ def twisted_alexander_polynomial(knot, character):
     same phase arguments on either sign. Keep all summands, even inverse pairs.
 
     Args:
-        knot: A GeneralizedAlgebraicKnot with ordered signed summands.
-        character: A Character on this knot's n-fold cover, n >= 2.
-            Each free Smith coordinate must be zero.
+        knot: A :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` with
+            ordered signed summands.
+        character: A :class:`~gaknot.invariants.character.Character` on
+            this knot's ``n``-fold cover, ``n >= 2``.  Each free Smith
+            coordinate must be zero.
 
     Returns:
         Exterior torsion in F(t). For r summands, Proposition 3 gives
@@ -250,6 +315,17 @@ def twisted_alexander_polynomial(knot, character):
         TypeError: An argument has the wrong type.
         ValueError: The character's knot differs in parameters, signs
             or summand order.
+
+    Examples:
+        A character that is trivial on one summand still picks up that
+        summand's Alexander polynomial::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.twisted_alexander import twisted_alexander_polynomial
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3) - GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: chi = Character(BranchedCoverHomology(K, 2), [[[1/3]], [[0]]])
+            sage: twisted_alexander_polynomial(K, chi)
+            -t^5 + 1
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError("knot must be a GeneralizedAlgebraicKnot object.")
@@ -265,11 +341,31 @@ def twisted_alexander_polynomial(knot, character):
 def zero_surgery_twisted_alexander(knot, character):
     """Return zero-surgery torsion in F(t) for a signed GA-knot.
 
-    The knot and character must satisfy twisted_alexander_polynomial's
-    type and same-knot checks (TypeError and ValueError respectively).
-    For any cover degree n >= 2 divide the exterior quotient by
-    D = (-1)^(n-1)(t-1) once. Equivalently, for r summands multiply the
-    product of their surgery torsions by D^(2r-2) (Proposition 3).
+    For any cover degree ``n >= 2`` divide the exterior quotient by
+    ``D = (-1)^(n-1)(t-1)`` once. Equivalently, for ``r`` summands multiply
+    the product of their surgery torsions by ``D^(2r-2)`` (Proposition 3).
+
+    Args:
+        knot: A signed
+            :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
+        character: A character on its ``n``-fold cover, ``n >= 2``.
+
+    Returns:
+        The zero-surgery torsion in ``F(t)``.
+
+    Raises:
+        TypeError: An argument has the wrong type.
+        ValueError: The character belongs to a different knot.
+
+    Examples:
+        ::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.twisted_alexander import zero_surgery_twisted_alexander
+            sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: H = BranchedCoverHomology(trefoil, 2)
+            sage: zero_surgery_twisted_alexander(trefoil, Character(H, [[[0]]]))
+            (t^2 + t + 1)/(t^2 - 2*t + 1)
     """
     exterior = twisted_alexander_polynomial(knot, character)
     return exterior / _meridian_det(character, exterior.parent().gen())
@@ -283,8 +379,10 @@ def twisted_alexander_h1_order(knot, character, *, zero_surgery=False):
     cancellation may hide these factors in the torsion denominator.
 
     Args:
-        knot: A signed GeneralizedAlgebraicKnot.
-        character: A Character on its n-fold cover, n >= 2.
+        knot: A signed
+            :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
+        character: A :class:`~gaknot.invariants.character.Character` on its
+            ``n``-fold cover, ``n >= 2``.
         zero_surgery: Set this keyword to True for the filled manifold.
             The default False selects the exterior.
 
@@ -297,6 +395,21 @@ def twisted_alexander_h1_order(knot, character, *, zero_surgery=False):
         TypeError: An argument has the wrong type, including a nonboolean flag.
         ValueError: The character belongs to a different knot.
         ArithmeticError: A nonconstant denominator remains after correction.
+
+    Examples:
+        The trivial character recovers the Alexander polynomial, and the
+        twisted order of ``T(2,3) # -T(2,5)`` is ``Phi_5``::
+
+            sage: from gaknot import BranchedCoverHomology, Character, GeneralizedAlgebraicKnot
+            sage: from gaknot.invariants.twisted_alexander import twisted_alexander_h1_order
+            sage: trefoil = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: H = BranchedCoverHomology(trefoil, 2)
+            sage: twisted_alexander_h1_order(trefoil, Character(H, [[[0]]]), zero_surgery=True)
+            t^2 + t + 1
+            sage: K = trefoil - GeneralizedAlgebraicKnot.torus_knot(2, 5)
+            sage: chi = Character(BranchedCoverHomology(K, 2), [[[1/3]], [[0]]])
+            sage: twisted_alexander_h1_order(K, chi, zero_surgery=True)
+            t^4 + t^3 + t^2 + t + 1
     """
     if not isinstance(zero_surgery, bool):
         raise TypeError("zero_surgery must be a boolean.")
