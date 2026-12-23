@@ -7,6 +7,80 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-23
+
+### Twisted Alexander sliceness obstructions
+
+- Test GA-knots for the twisted Alexander sliceness criterion of the
+  [mathematical note](notes/ga-twisted-sliceness.tex) in any prime-power
+  degree with `twisted_sliceness_obstruction`, the knot method of the same
+  name, or `twisted_sliceness_obstructions` for several degrees. An
+  obstruction shows that the knot is not 2-solvable, hence not slice. An
+  inconclusive result is not evidence of sliceness.
+- Decide each prime of `|H_1|` separately, by a nonsquare order or by a
+  complete search for a deck-invariant subspace of order-`q` characters whose
+  lines all pass the square test. A search that reaches its node limit is
+  recorded as incomplete, never as an obstruction.
+- Store the full twisted order certificate of every failing line of an
+  obstructed prime. `TwistedSlicenessResult.verify` recomputes these orders and
+  reruns the search without the component cache.
+- Compute exact odd parts and square certificates of polynomials over
+  cyclotomic fields, primary character spaces in structural coordinates, and
+  the deck action on branched-cover homology. Group characters into deck and
+  Galois orbits, so that each orbit costs one twisted computation, and
+  evaluate a line only when the search reaches it.
+- Bound candidate subspaces by `kappa`, and obstruct a prime outright when
+  `H_1` has no deck-invariant subgroup of the order of a metabolizer. For
+  example, `T(2,3) # T(2,3) # T(2,3)` is obstructed in degree three.
+- With `exact_subgroups=True`, search primes of higher exponent for a
+  deck-invariant subgroup of characters of order exactly `q^kappa`, testing
+  characters of every order (`search_passing_subgroup`). Characters of too
+  large an order are never evaluated. For example, the sum of the
+  `(2,9)`-cable of the trefoil with `±T(4,9)` is obstructed in degree two by
+  its order-nine characters, although an invariant line of order-three
+  characters passes.
+- Optionally filter candidates by a known linking form, given on the
+  structural basis as a `StructuralLinkingForm` (`linking_form=`). A candidate
+  character group must then annihilate an isotropic subgroup of order
+  `q^kappa`, which the result reports as the surviving metabolizer. The form
+  is checked to be well defined, symmetric, nonsingular and deck-invariant;
+  obstructions that need it are reported as conditional on the form, and
+  `verify()` reruns the search with it.
+- Split each primary part `H_q` into the blocks `H_u` of the deck action, one
+  for each irreducible factor of `t^n - 1` modulo `q`, with `primary_blocks`.
+  Each block records its type as a module over the unramified local ring
+  `O_u`, its dual block, and projectors on elements and characters. The
+  block lengths agree with `v_u(Delta(theta_u))` from the Alexander
+  polynomial (W. Politarczyk, arXiv:2612.12781, (5.4.12)).
+- Obstruct a prime before any twisted computation when a self-dual block of
+  the deck action has odd length, since an invariant metabolizer `L` gives
+  `H/L` isomorphic to the dual of `L` (`odd_self_dual_blocks`). This is
+  stronger than the earlier check for invariant subgroups of the right
+  order: for example `T(2,9) # T(3,4)` is now obstructed in degree three.
+  Records report whether an invariant metabolizer exists
+  (`invariant_metabolizer_exists`, after W. Politarczyk, arXiv:2612.12781,
+  Cor. 1.1.2); the singular block of an even degree is left undecided.
+- By default (`rigid=True`), search every prime that the subspace search
+  leaves open over sums of deck-invariant submodules of the blocks, testing
+  characters of every order (`search_passing_block_subgroup`). A candidate
+  must satisfy `type(Xi_u) = type(C_(-u) / Xi_(-u))` on every block, which
+  holds for the annihilator of a metabolizer of any invariant linking form, so
+  the obstructions stay unconditional. On elementary blocks this says
+  `xi_u + xi_(-u) = d_u` for each dual pair, and in odd degree the rigidity of
+  equivariant linking forms (W. Politarczyk, arXiv:2612.12781, Thm. 5.2.6)
+  makes it the best filter possible without the form itself. The block search
+  replaces the `exact_subgroups` search, so the cable sum above is now
+  obstructed by default. It is skipped when the subspace witness already
+  satisfies the filter; pass `rigid=False` for the earlier behaviour.
+- Add the block lemma to the [mathematical note](notes/ga-twisted-sliceness.tex),
+  with proof: the annihilator of a metabolizer of any invariant form satisfies
+  the blockwise type condition, and on elementary blocks every subgroup that
+  satisfies it annihilates a metabolizer of some invariant form. The parity
+  test is stated as a corollary. In odd degree, rigidity makes the
+  `linking_form=` option unnecessary for anything the module decides.
+- Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
+  control, in notebook 09.
+
 ### Documentation
 
 - Revise and expand the tutorial notebooks. Every notebook now follows one
@@ -93,78 +167,6 @@ possible invariant for every generalized algebraic knot.
   to the entry; a test checks that every citation has an entry and every entry
   is cited. Add Politarczyk, *Rigidity of linking forms of higher branched
   covers* (arXiv:2612.12781) to the bibliography.
-
-### Twisted Alexander sliceness obstructions
-
-- Test GA-knots for the twisted Alexander sliceness criterion of the
-  [mathematical note](notes/ga-twisted-sliceness.tex) in any prime-power
-  degree with `twisted_sliceness_obstruction`, the knot method of the same
-  name, or `twisted_sliceness_obstructions` for several degrees. An
-  obstruction shows that the knot is not 2-solvable, hence not slice. An
-  inconclusive result is not evidence of sliceness.
-- Decide each prime of `|H_1|` separately, by a nonsquare order or by a
-  complete search for a deck-invariant subspace of order-`q` characters whose
-  lines all pass the square test. A search that reaches its node limit is
-  recorded as incomplete, never as an obstruction.
-- Store the full twisted order certificate of every failing line of an
-  obstructed prime. `TwistedSlicenessResult.verify` recomputes these orders and
-  reruns the search without the component cache.
-- Compute exact odd parts and square certificates of polynomials over
-  cyclotomic fields, primary character spaces in structural coordinates, and
-  the deck action on branched-cover homology. Group characters into deck and
-  Galois orbits, so that each orbit costs one twisted computation, and
-  evaluate a line only when the search reaches it.
-- Bound candidate subspaces by `kappa`, and obstruct a prime outright when
-  `H_1` has no deck-invariant subgroup of the order of a metabolizer. For
-  example, `T(2,3) # T(2,3) # T(2,3)` is obstructed in degree three.
-- With `exact_subgroups=True`, search primes of higher exponent for a
-  deck-invariant subgroup of characters of order exactly `q^kappa`, testing
-  characters of every order (`search_passing_subgroup`). Characters of too
-  large an order are never evaluated. For example, the sum of the
-  `(2,9)`-cable of the trefoil with `±T(4,9)` is obstructed in degree two by
-  its order-nine characters, although an invariant line of order-three
-  characters passes.
-- Optionally filter candidates by a known linking form, given on the
-  structural basis as a `StructuralLinkingForm` (`linking_form=`). A candidate
-  character group must then annihilate an isotropic subgroup of order
-  `q^kappa`, which the result reports as the surviving metabolizer. The form
-  is checked to be well defined, symmetric, nonsingular and deck-invariant;
-  obstructions that need it are reported as conditional on the form, and
-  `verify()` reruns the search with it.
-- Split each primary part `H_q` into the blocks `H_u` of the deck action, one
-  for each irreducible factor of `t^n - 1` modulo `q`, with `primary_blocks`.
-  Each block records its type as a module over the unramified local ring
-  `O_u`, its dual block, and projectors on elements and characters. The
-  block lengths agree with `v_u(Delta(theta_u))` from the Alexander
-  polynomial (W. Politarczyk, arXiv:2612.12781, (5.4.12)).
-- Obstruct a prime before any twisted computation when a self-dual block of
-  the deck action has odd length, since an invariant metabolizer `L` gives
-  `H/L` isomorphic to the dual of `L` (`odd_self_dual_blocks`). This is
-  stronger than the earlier check for invariant subgroups of the right
-  order: for example `T(2,9) # T(3,4)` is now obstructed in degree three.
-  Records report whether an invariant metabolizer exists
-  (`invariant_metabolizer_exists`, after W. Politarczyk, arXiv:2612.12781,
-  Cor. 1.1.2); the singular block of an even degree is left undecided.
-- By default (`rigid=True`), search every prime that the subspace search
-  leaves open over sums of deck-invariant submodules of the blocks, testing
-  characters of every order (`search_passing_block_subgroup`). A candidate
-  must satisfy `type(Xi_u) = type(C_(-u) / Xi_(-u))` on every block, which
-  holds for the annihilator of a metabolizer of any invariant linking form, so
-  the obstructions stay unconditional. On elementary blocks this says
-  `xi_u + xi_(-u) = d_u` for each dual pair, and in odd degree the rigidity of
-  equivariant linking forms (W. Politarczyk, arXiv:2612.12781, Thm. 5.2.6)
-  makes it the best filter possible without the form itself. The block search
-  replaces the `exact_subgroups` search, so the cable sum above is now
-  obstructed by default. It is skipped when the subspace witness already
-  satisfies the filter; pass `rigid=False` for the earlier behaviour.
-- Add the block lemma to the [mathematical note](notes/ga-twisted-sliceness.tex),
-  with proof: the annihilator of a metabolizer of any invariant form satisfies
-  the blockwise type condition, and on elementary blocks every subgroup that
-  satisfies it annihilates a metabolizer of some invariant form. The parity
-  test is stated as a corollary. In odd degree, rigidity makes the
-  `linking_form=` option unnecessary for anything the module decides.
-- Certify that the Hedden--Kirk--Livingston knot is not slice, with a ribbon
-  control, in notebook 09.
 
 ## 1.2.0 - 2026-12-22
 
