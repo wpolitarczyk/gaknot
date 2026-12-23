@@ -39,6 +39,11 @@ possible invariant for every generalized algebraic knot.
   their result records, give `PrimeDiagonalLinkingForm` its constructor
   arguments, and add examples, including a Gilmer witness for
   `T(2,3; 2,5) # -T(2,5)`, whose signature is zero.
+- Document the algebraic concordance, cyclotomic discriminant and Yanagida
+  Blanchfield modules: name every argument, list the fields of their records,
+  and add examples that follow the README knot `J` from its cabling
+  coordinates to the order-two obstruction at `(6, 5)`, the discriminant
+  `720`, the level-30 slice lattice and Yanagida's comparison.
 - Add a references page generated from the README bibliography, so the README
   stays the single source. Docstrings cite papers as `[BCP-II]_`, which links
   to the entry; a test checks that every citation has an entry and every entry
