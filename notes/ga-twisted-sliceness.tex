@@ -119,6 +119,7 @@ We use the row representation
  0&1&&\\ &\ddots&\ddots&\\ &&0&1\\ t&&&0
  \end{pmatrix}.
 \]
+As in \cite{GA}, we call $\chi(s^jv)\in\Q/\Z$ the \emph{phase} of a commutator class $v$ on the $j$th sheet; it determines the $j$th diagonal entry $\ee(\chi(s^jv))$ of its image.
 Conjugation by $A$ advances the diagonal by one sheet, $A\operatorname{diag}(d_j)A^{-1}=\operatorname{diag}(d_{j+1})$, and $A^n=tI$.
 With the convention $s[c]=[\mu c\mu^{-1}]$ this makes $\alpha(n,\chi)$ a homomorphism; the opposite convention would require $s^{-j}$ in the formula.
 This is the row-vector version of the representation of \cite[Section~6.3]{MP}, which is written for column vectors.
@@ -147,13 +148,13 @@ On the boundary the change is only the inclusion
  \Z/q^a\Z\hookrightarrow\Z/q^b\Z,\qquad
  x\mapsto q^{b-a}x,\qquad \zeta_{q^b}^{q^{b-a}x}=\zeta_{q^a}^x.
 \]
-Thus the boundary phases, $n$ and $t$ all stay fixed, and extending a presentation matrix shows that the normalized order is still $P_\chi$; only the coefficient field grows.
+Thus the values of the character on the boundary, $n$ and $t$ all stay fixed, and extending a presentation matrix shows that the normalized order is still $P_\chi$; only the coefficient field grows.
 Choosing an arbitrary lift of a residue modulo $q^a$ would instead change the character.
 
 \section{From torsion to roots of unity}\label{sec:roots}
 We recall the ingredients of \cite[Propositions~1--4]{GA}, keeping track of all possible zeros and poles.
 Write $E$ and $S$ for the exterior and zero-surgery Reidemeister torsions, respectively; see \cite{Tu86,Tu01} for background.
-The filling solid torus has core holonomy $A$, so
+The core of the filling solid torus is a meridian, which acts on the coefficients by $A$, so
 \[
  D=\det(A-I)=(-1)^{n-1}(t-1),\qquad S\doteq E/D .
 \]
@@ -178,7 +179,7 @@ Deleting the $Y$ column gives the Fox quotient
 All three matrices are monomial: each has one nonzero entry in every row and column.
 For a monomial matrix, the determinant of its difference from the identity is, up to sign, the product over the cycles of its permutation of one minus the cycle weight, the product of the entries along the cycle.
 For a word of positive weight $w$, the cycles of the shift by $w$ have length $d=n/h$, where $h=\gcd(n,w)$.
-Each cycle weight is $\theta t^{w/h}$ with $\theta$ a root of unity, since the total shift around a cycle is $wd$ and all diagonal phases have finite order.
+Each cycle weight is $\theta t^{w/h}$ with $\theta$ a root of unity, since the total shift around a cycle is $wd$ and all diagonal entries are roots of unity.
 So every factor $1-\theta t^{w/h}$ vanishes only at roots of unity.
 
 \emph{Cables.}
@@ -188,7 +189,7 @@ If $Y=A^w\operatorname{diag}(\ee(a_j))$, the $h$ companion variables are
  u_i=t^{w/h}\ee\left(\sum_{k=0}^{d-1}a_{i+kw\bmod n}\right),
  \qquad 0\le i<h .
 \]
-Each phase is the sum over a full closed lift of the axis, including repeated values on distinct sheets.
+The argument of $\ee$ in $u_i$ is the sum of the phases $a_j$ over a full closed lift of the axis, including repeated values on distinct sheets.
 Removing the axis multiplies the pattern torsion by $\det(Y-I)$.
 Gluing in the companion, as in Litherland's satellite formula \cite{Lit}, multiplies by the product of its degree-$d$ exterior torsions, evaluated at the $u_i$ with the corresponding restricted characters; when $d=1$ use $\Delta_{\rm comp}(u_i)/(u_i-1)$.
 The ordinary Alexander polynomial has roots of unity as roots, by the torus formula and the classical cabling identity.
@@ -256,7 +257,7 @@ Finally (4) is a special case of (1).
 \begin{proof}[Proof of Theorem~\ref{thm:main}]
 Section~\ref{sec:field} provides an invariant metabolizer $L$ such that, for every nonzero prime-power character $\chi$ vanishing on $L$, the twisted Blanchfield form is metabolic over some $R_b$.
 By Lemma~\ref{lem:norm} its order $P_\chi$ is then a norm $ff^\#$ over $\Q(\zeta_{q^b})$.
-By Lemma~\ref{lem:support} and \eqref{eq:orders} all roots of $P_\chi$ are roots of unity, so Proposition~\ref{prop:square} applies, and $P_\chi$ is a square over the original phase field $F$.
+By Lemma~\ref{lem:support} and \eqref{eq:orders} all roots of $P_\chi$ are roots of unity, so Proposition~\ref{prop:square} applies, and $P_\chi$ is a square over the original field $F=\Q(\zeta_m)$.
 \end{proof}
 
 \section{Computing the obstruction}\label{sec:compute}
@@ -476,7 +477,7 @@ The abstract Smith factors do not determine the marked pairing.
 For $n=2$ the deck action is $-1$, since $s^2-1=0$ and $s-1$ is invertible on $H$ by the Alexander identity.
 
 \subsection{Orbit reductions}
-Multiplying $\chi$ by a unit modulo its order preserves its kernel and applies a Galois automorphism to the phase field.
+Multiplying $\chi$ by a unit modulo its order preserves its kernel and applies a Galois automorphism to its field of values $F$.
 Hence the order polynomials are conjugate, and the square verdicts agree.
 For characters of order $q$ it therefore suffices to test one representative per projective line.
 For higher prime powers take one generator per cyclic subgroup of characters, treating its nonzero proper subgroups as separate cases.
