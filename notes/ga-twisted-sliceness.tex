@@ -3,6 +3,8 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,amsmath,amssymb,amsthm,microtype,booktabs}
 \usepackage[hidelinks,pdftitle={Twisted Alexander obstructions to sliceness for GA-knots}]{hyperref}
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\setlength{\emergencystretch}{3em}
 \newcommand{\Z}{\mathbb Z}
 \newcommand{\Q}{\mathbb Q}
 \newcommand{\C}{\mathbb C}
@@ -37,6 +39,14 @@ We then explain how to search the candidate metabolizers without knowing the lin
 \end{abstract}
 
 \section{The square criterion}
+This section states the main result and explains how it is used.
+Theorem~\ref{thm:main} turns the metabolicity theorem of Miller and Powell into a test that needs only exact polynomial arithmetic: if a GA-knot is slice, then the twisted Alexander polynomials of all characters vanishing on some invariant metabolizer are squares.
+The rest of the note proves the theorem (Sections~\ref{sec:field}--\ref{sec:square}), explains how to compute it (Section~\ref{sec:compute}), how to search over metabolizers without knowing the linking form (Sections~\ref{sec:search} and~\ref{sec:marking}), and applies it to the Hedden--Kirk--Livingston knot (Section~\ref{sec:example}).
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+The criterion is \code{twisted_sliceness_obstruction} for one degree and \code{twisted_sliceness_obstructions} for several, in \code{gaknot.invariants.twisted_sliceness}; the first is also the knot method \code{GeneralizedAlgebraicKnot.twisted_sliceness_obstruction}.
+Both return a \texttt{TwistedSlicenessResult} whose verdict is ``obstructed'' or ``inconclusive'', never ``slice'', with one \texttt{PrimeObstructionRecord} per prime and a \texttt{verify} method that rechecks every stored certificate.
+
 
 \subsection{Setting}
 A GA-knot is a nonempty signed connected sum of iterated positive torus knots, where $-K$ denotes the orientation-reversed mirror of $K$.
@@ -99,6 +109,14 @@ Section~\ref{sec:compute} turns the square test into exact certificates, and Sec
 Section~\ref{sec:marking} collects coordinates, symmetries and small examples, and Section~\ref{sec:example} works out the Hedden--Kirk--Livingston knot.
 
 \section{The representation and the extension field}\label{sec:field}
+Theorem~\ref{thm:main} is a statement about polynomials over the field $F=\Q(\zeta_m)$.
+This section sets up the objects in the statement and checks that they meet the hypotheses of Miller and Powell: the branched-cover homology is finite in prime-power degree, the metabelian representation is defined over $F$, and the metabolicity theorem applies to characters vanishing on an invariant metabolizer.
+The subtle point is that metabolicity holds over a possibly larger field $\Q(\zeta_{q^b})$, because the character has to extend over a slice disk exterior; the last subsection checks that this extension does not change $P_\chi$.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+The group $H$ with its marked Smith basis is \texttt{BranchedCoverHomology}, characters are \texttt{Character} objects, and the deck generator $s$ acts on the structural coordinates through \texttt{DeckAction} in \code{gaknot.invariants.finite_characters}.
+The representation $\alpha(n,\chi)$ is the one used by every function of \code{gaknot.invariants.twisted_alexander}.
+
 
 \subsection{Finiteness of the branched-cover homology}
 Write $\mathcal A$ for the Alexander module.
@@ -152,6 +170,15 @@ Thus the values of the character on the boundary, $n$ and $t$ all stay fixed, an
 Choosing an arbitrary lift of a residue modulo $q^a$ would instead change the character.
 
 \section{From torsion to roots of unity}\label{sec:roots}
+In general a norm need not be a square, so the proof needs a special property of GA-knots: every zero and pole of their twisted torsions is a root of unity (Lemma~\ref{lem:support}).
+This section proves it by going once more through the three local formulas of \cite{GA} and tracking where each factor can vanish.
+The induction passes through companion covers whose degree need not be a prime power, which is why the lemma is stated for arbitrary degrees.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+No function computes Lemma~\ref{lem:support} directly.
+It is the reason why the square test of Section~\ref{sec:compute} decides Theorem~\ref{thm:main} exactly, and the formulas recalled here are those of \code{twisted_alexander_torus_knot} and \code{twisted_alexander_iterated_torus_knot}.
+
+\subsection{Zeros and poles of the torsions}
 We recall the ingredients of \cite[Propositions~1--4]{GA}, keeping track of all possible zeros and poles.
 Write $E$ and $S$ for the exterior and zero-surgery Reidemeister torsions, respectively; see \cite{Tu86,Tu01} for background.
 The core of the filling solid torus is a meridian, which acts on the coefficients by $A$, so
@@ -203,6 +230,14 @@ Filling only divides by $D$, which completes the proof.
 \end{proof}
 
 \section{Norms, squares and exact witnesses}\label{sec:square}
+This section completes the proof of Theorem~\ref{thm:main}.
+It first relates the torsions of Section~\ref{sec:roots} to the order $P_\chi$, and then shows that a polynomial whose roots are all roots of unity is a norm over a conjugation-stable extension of $F$ exactly when it is a square over $F$ (Proposition~\ref{prop:square}).
+Combined with the metabolicity theorem, this gives the theorem.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+The order $P_\chi$ is \code{twisted_alexander_h1_order} with \code{zero_surgery=True}.
+Proposition~\ref{prop:square} is not computed; it justifies testing squareness over $F$ itself, which is what the code does.
+
 
 \subsection{Orders and torsions}
 Let $\epsilon=1$ for $\chi=0$ and $\epsilon=0$ otherwise.
@@ -261,6 +296,14 @@ By Lemma~\ref{lem:support} and \eqref{eq:orders} all roots of $P_\chi$ are roots
 \end{proof}
 
 \section{Computing the obstruction}\label{sec:compute}
+Theorem~\ref{thm:main} asks whether certain polynomials are squares.
+This section explains how to decide this exactly and cheaply: why enlarging the coefficient field does not matter, how the square-free factorization yields a certificate that a polynomial is not a square, and how the order of a connected sum is assembled from the orders of its summands, so that each summand is computed only once.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+The algorithm of the subsection on exact certificates is \code{odd_part_and_root} (and \code{odd_part}); \code{square_certificate} packages its output as a \texttt{SquareCertificate}, whose \texttt{verify} method rechecks $P=Og^2$ from scratch.
+\texttt{SurgeryOrderCache} computes odd parts of $P_\chi$ from cached odd parts of the summands, using the connected-sum formula of the last subsection, and its \code{full_certificate} recomputes the whole order without the cache.
+All of these are in \code{gaknot.invariants.twisted_sliceness}.
+
 
 \subsection{Coefficient fields}
 For a general polynomial, being a norm depends on the coefficient field.
@@ -309,10 +352,21 @@ For a sum of $r$ signed knots with $k$ nonzero restrictions, \eqref{eq:orders} a
 \]
 So the odd part of $P_\chi$ consists of the roots that occur in an odd number of the component odd parts.
 Summands on which $\chi$ restricts to zero still contribute, through $P_0$.
-In \texttt{gaknot} use \texttt{twisted\_alexander\_h1\_order} with \texttt{zero\_surgery=True}.
+In \texttt{gaknot} use \code{twisted_alexander_h1_order} with \code{zero_surgery=True}.
 Testing the exterior order instead, for a nonzero character, introduces one spurious factor $t-1$.
 
 \section{Which characters must pass?}\label{sec:search}
+Theorem~\ref{thm:main} concerns characters vanishing on an unknown invariant metabolizer.
+To obstruct sliceness one must therefore show that every candidate metabolizer admits a failing character vanishing on it.
+This section reduces the question to one prime at a time and to characters of order $q$ (Corollary~\ref{cor:dual}), explains how to organize the search when the linking form is not known, and uses the decomposition of $H_q$ into blocks of the deck action to discard candidates that cannot be metabolizers of any invariant form (Lemma~\ref{lem:blocks}).
+The parity test of Corollary~\ref{cor:parity} sometimes rules out every invariant metabolizer at once, without evaluating a single polynomial.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+Primary parts are \texttt{PrimaryCharacterSpace} in \code{gaknot.invariants.finite_characters}, and the verdicts of individual character lines are cached in \texttt{VerdictTable}.
+Corollary~\ref{cor:dual} is \code{search_passing_subspace}, and \code{search_passing_subgroup} is the exact search over subgroups when the exponent exceeds $q$.
+The blocks of Lemma~\ref{lem:blocks} are \code{primary_blocks} and \texttt{PrimaryBlock}, Corollary~\ref{cor:parity} is \code{odd_self_dual_blocks} and \code{invariant_metabolizer_exists}, and \code{search_passing_block_subgroup} is the search restricted by Lemma~\ref{lem:blocks}.
+A known linking form can be supplied as a \texttt{StructuralLinkingForm} to restrict the candidates further.
+
 
 \subsection{Reduction to one prime}
 Write $H=\bigoplus_q H_q$ for the primary decomposition.
@@ -465,6 +519,14 @@ So on elementary blocks in odd degree, (a) is the strongest condition on $\Xi$ t
 In even degree, the singular block carries the linking form of the double branched cover \cite[Lemma~5.2.2]{Pol}, whose isometry class the module does not determine.
 
 \section{Markings, symmetries and examples}\label{sec:marking}
+The search of Section~\ref{sec:search} needs explicit coordinates on $H$ and the action of the deck generator in them, and it is much cheaper if characters that must give the same answer are evaluated only once.
+This section fixes the coordinates, describes the two symmetries that preserve the verdict, multiplication by units and deck translation, and records two consistency checks and a ribbon knot on which the criterion must be inconclusive.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+Coordinates are the structural Smith basis of \texttt{BranchedCoverHomology}, and \code{character_from_flat_values} rebuilds a character from them.
+The orbit reductions are \code{canonical_generator}, \code{subgroup_key}, \code{deck_orbit} and \code{deck_orbits} in \code{gaknot.invariants.finite_characters}, applied by \texttt{VerdictTable}.
+The checks and the ribbon control are regression tests in \code{tests/test_twisted_sliceness_properties.py} and \code{tests/test_subspace_search.py}.
+
 
 \subsection{Coordinates}
 For marked cyclic factors $\Z/d_i\Z$ of $H$, a character killed by $q^a$ is given by its values on the generators,
@@ -516,6 +578,14 @@ There is one nonzero restriction, so by the connected-sum formula of Section~\re
 So this order fails the square test even though the knot is ribbon: only characters vanishing on a metabolizer are constrained.
 
 \section{A certificate from four character lines}\label{sec:example}
+This section carries out the whole procedure by hand for the knot of Hedden, Kirk and Livingston and shows that it is not slice, using only the double branched cover and the prime $3$.
+It is meant both as a worked example of Sections~\ref{sec:compute} and~\ref{sec:search} and as a check on the implementation, which reproduces every number below.
+
+\subsubsection*{Where this lives in \texttt{gaknot}}
+The computation is \code{twisted_sliceness_obstruction(J,2)}.
+It is reproduced in the notebook \code{notebooks/09_twisted_sliceness.ipynb} and in the tests \code{tests/test_twisted_sliceness.py} and \code{tests/test_twisted_sliceness_driver.py}.
+
+\subsection{The knot}
 Let $C_\ell$ denote the $(2,\ell)$-cable of the trefoil and put
 \[
  J=C_{13}\mathbin{\#}T(2,15)\mathbin{\#}(-C_{15})\mathbin{\#}(-T(2,13)).
@@ -583,7 +653,7 @@ Glasg. Math. J. \textbf{66} (2024), 501--540.
 \bibitem[COT]{COT} T.~D. Cochran, K.~E. Orr and P.~Teichner, \href{https://doi.org/10.4007/annals.2003.157.433}{Knot concordance, Whitney towers and $L^2$-signatures}, Ann. of Math. (2) \textbf{157} (2003), 433--519.
 \bibitem[FV]{FV} S.~Friedl and S.~Vidussi, \href{https://doi.org/10.1007/978-3-642-15637-3_3}{A survey of twisted Alexander polynomials}, in \emph{The Mathematics of Knots}, Contrib. Math. Comput. Sci. \textbf{1}, Springer, Heidelberg, 2011, 45--94; \href{https://arxiv.org/abs/0905.0591}{arXiv:0905.0591}.
 \bibitem[GA]{GA}
-\emph{Metabelian Alexander torsion of GA-knots}, accompanying project note, \texttt{notes/ga-torsion.tex}.
+\emph{Metabelian Alexander torsion of GA-knots}, accompanying project note, \code{notes/ga-torsion.tex}.
 \bibitem[HeKL]{HeKL} C.~Herald, P.~Kirk and C.~Livingston, \href{https://doi.org/10.1007/s00209-009-0548-1}{Metabelian representations, twisted Alexander polynomials, knot slicing, and mutation}, Math. Z. \textbf{265} (2010), 925--949.
 \bibitem[HKL]{HKL} M.~Hedden, P.~Kirk and C.~Livingston, \href{https://doi.org/10.4171/JEMS/330}{Non-slice linear combinations of algebraic knots}, J. Eur. Math. Soc. \textbf{14} (2012), 1181--1208.
 \bibitem[KL1]{KL} P.~Kirk and C.~Livingston, \href{https://doi.org/10.1016/S0040-9383(98)00039-1}{Twisted Alexander invariants, Reidemeister torsion, and Casson--Gordon invariants}, Topology \textbf{38} (1999), 635--661.
