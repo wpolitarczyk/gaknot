@@ -53,14 +53,41 @@ class GeneralizedAlgebraicKnot:
     Levine--Tristram signature.  They do not affect the normalized Alexander
     polynomial used by this package, since a knot and its concordance inverse
     have the same Alexander polynomial up to the conventional units.
+
+    Connected sum is ``K + L``, the concordance inverse is ``-K``, and
+    ``K - L`` is ``K + (-L)``. These operations concatenate and re-sign the
+    stored summands; nothing is cancelled or reordered. Equality and hashing
+    compare the stored descriptions, so ``K - K`` differs from any other
+    knot even though it is slice. ``len(K)`` is the number of summands, and
+    ``K[i]`` or ``K[i:j]`` select summands as new knots.
+
+    Examples:
+        The trefoil, the ``(2,5)``-cable of the trefoil, and their sums::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot
+            sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: C = GeneralizedAlgebraicKnot([(1, [(2, 3), (2, 5)])])
+            sage: K
+            GeneralizedAlgebraicKnot([(1, [(2, 3)])])
+            sage: print(K + C)
+            T(2,3) # T(2,3; 2,5)
+            sage: print(K - K)
+            T(2,3) # -T(2,3)
+            sage: len(K + C)
+            2
+            sage: print((K + C)[1])
+            T(2,3; 2,5)
+            sage: K.cable(2, 5) == C
+            True
     """
 
     def __init__(self, desc):
         """Validate and copy a generalized algebraic knot description.
 
         Args:
-            desc: A nonempty list or tuple of ``(sign, cable_sequence)`` pairs.
-                Cable sequences and cable pairs may also be lists or tuples.
+            desc: A nonempty list or tuple of ``(sign, cable_sequence)`` pairs,
+                as described above. Cable sequences and cable pairs may also
+                be lists or tuples, with Python or Sage integers.
 
         Raises:
             TypeError: If a required container, sign, or cable parameter has the
@@ -95,6 +122,10 @@ class GeneralizedAlgebraicKnot:
         messages, which is particularly useful for long iterated descriptions.
         Python ``int`` and Sage ``Integer`` parameters are both supported.
 
+        Args:
+            desc: A candidate description: a list or tuple of
+                ``(sign, cable_sequence)`` pairs.
+
         Returns:
             ``True`` after the complete description has been validated.
 
@@ -104,6 +135,17 @@ class GeneralizedAlgebraicKnot:
             ValueError: If the description is empty, a structural pair has the
                 wrong length, a sign is not ``+1`` or ``-1``, or cable
                 parameters fail positivity or coprimality.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: GeneralizedAlgebraicKnot.verify_description([(1, [(2, 3)])])
+                True
+                sage: GeneralizedAlgebraicKnot.verify_description([(1, [(2, 4)])])
+                Traceback (most recent call last):
+                ...
+                ValueError: Parameters p and q must be relatively prime. Got gcd(2, 4) != 1 at index 0, 0.
         """
         # Lists and tuples are accepted throughout the public representation;
         # other iterables are not consumed implicitly.
@@ -172,10 +214,18 @@ class GeneralizedAlgebraicKnot:
 
     @property
     def description(self):
-        """Return a fresh nested copy of the normalized description.
+        """A fresh nested copy of the normalized description.
 
+        A list of ``(sign, cable_sequence)`` pairs with Sage integers.
         Mutating either the input used at construction time or this returned
         list cannot change the knot stored by the object.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: GeneralizedAlgebraicKnot.torus_knot(2, 3, sign=-1).description
+                [(-1, [(2, 3)])]
         """
         return [
             (sign, list(knot_desc)) for sign, knot_desc in self._desc
@@ -188,6 +238,26 @@ class GeneralizedAlgebraicKnot:
         Parameter and sign validation is delegated to the main constructor so
         this convenience path has exactly the same contract as a handwritten
         description.
+
+        Args:
+            p: Integer greater than one.
+            q: Integer greater than one, coprime to ``p``.
+            sign: ``1`` for ``T(p,q)``, ``-1`` for its concordance inverse.
+
+        Returns:
+            A new :class:`GeneralizedAlgebraicKnot`.
+
+        Raises:
+            TypeError: If a parameter is not an integer.
+            ValueError: If ``p`` or ``q`` is at most one, they are not
+                coprime, or ``sign`` is not ``1`` or ``-1``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: print(GeneralizedAlgebraicKnot.torus_knot(3, 4, sign=-1))
+                -T(3,4)
         """
         return cls([(sign, [(p, q)])])
 
@@ -195,9 +265,26 @@ class GeneralizedAlgebraicKnot:
     def iterated_torus_knot(cls, cable_sequence, sign=1):
         """Construct one signed iterated torus knot from a cable sequence.
 
-        ``cable_sequence`` is ordered from the innermost/base torus knot to the
-        outermost cabling pattern.  It is copied before being incorporated into
-        the object's normalized description.
+        Args:
+            cable_sequence: A nonempty list of ``(p, q)`` pairs, ordered from
+                the innermost torus knot to the outermost cabling pattern. It
+                is copied before being stored.
+            sign: ``1`` for the knot, ``-1`` for its concordance inverse.
+
+        Returns:
+            A new one-summand :class:`GeneralizedAlgebraicKnot`.
+
+        Raises:
+            TypeError: If a parameter is not an integer.
+            ValueError: If a pair is not a valid torus-knot pattern or
+                ``sign`` is not ``1`` or ``-1``.
+
+        Examples:
+            The ``(2,5)``-cable of the trefoil; the base knot comes first::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: print(GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)]))
+                T(2,3; 2,5)
         """
         return cls([(sign, cable_sequence)])
 
@@ -208,6 +295,29 @@ class GeneralizedAlgebraicKnot:
         its outermost pattern.  The original component sign is preserved.
         Cabling a connected sum is intentionally unsupported because this data
         model would not specify which summand should be cabled.
+
+        Args:
+            p: Winding number of the cabling pattern, greater than one.
+            q: Integer greater than one, coprime to ``p``.
+
+        Returns:
+            A new one-summand :class:`GeneralizedAlgebraicKnot`.
+
+        Raises:
+            ValueError: If the knot has more than one summand, or ``(p, q)``
+                is not a valid torus-knot pattern.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: print(K.cable(2, 5).cable(3, 7))
+                T(2,3; 2,5; 3,7)
+                sage: (K + K).cable(2, 5)
+                Traceback (most recent call last):
+                ...
+                ValueError: Cabling is only supported for iterated torus knots (single summand).
         """
         if len(self) != 1:
             raise ValueError("Cabling is only supported for iterated torus knots (single summand).")
@@ -223,11 +333,27 @@ class GeneralizedAlgebraicKnot:
     # ------------------------------------------------------------------
 
     def signature(self):
-        """Return the Levine--Tristram signature function of the knot.
+        r"""Return the Levine--Tristram signature function of the knot.
 
         The invariant implementation applies the satellite formula within each
         iterated summand, changes sign for concordance inverses, and adds the
         functions of connected-sum components.
+
+        Returns:
+            A :class:`~gaknot.invariants.signature.SignatureFunction` on
+            :math:`[0, 1)`, where ``x`` stands for
+            :math:`\omega = e^{2\pi i x}`.
+
+        Examples:
+            The trefoil has signature :math:`-2` at :math:`\omega = -1`, and
+            ``K - K`` has zero signature function::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: K.signature()(1/2)
+                -2
+                sage: (K - K).signature().is_zero_everywhere()
+                True
         """
         # Import locally to avoid circular imports with invariant modules.
         from gaknot.invariants.LT_signature import LT_signature_generalized_algebraic_knot
@@ -236,11 +362,26 @@ class GeneralizedAlgebraicKnot:
     def casson_gordon(self, character_parameters):
         r"""Return the supported double-cover Casson--Gordon invariant.
 
-        ``character_parameters`` supplies the distinguished integer ``a`` on
-        each connected-sum component.  See
-        ``gaknot.invariants.casson_gordon.casson_gordon_invariant`` for the
-        precise ``(2,q)`` cabling hypotheses and the returned contribution
-        record.
+        Delegates to
+        :func:`~gaknot.invariants.casson_gordon.casson_gordon_invariant`,
+        which states the supported ``(2,q)`` cabling hypotheses.
+
+        Args:
+            character_parameters: The distinguished integer ``a`` of the
+                character on each connected-sum component: one integer for a
+                one-summand knot, otherwise a list with one entry per summand.
+
+        Returns:
+            A :class:`~gaknot.invariants.casson_gordon.CassonGordonInvariant`.
+
+        Examples:
+            The ``(2,5)``-cable of the trefoil::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: C = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+                sage: cg = C.casson_gordon(1)
+                sage: cg.sigma, cg.eta
+                (-37/5, 0)
         """
         # Import locally to avoid circular imports with invariant modules.
         from gaknot.invariants.casson_gordon import casson_gordon_invariant
@@ -256,11 +397,28 @@ class GeneralizedAlgebraicKnot:
         r"""Try to certify that the topological four-genus exceeds ``genus``.
 
         This method applies the primary-isotropic Casson--Gordon search used
-        for the supported ``(2,q)``-cable family.  An inconclusive result is
-        not a claim that a surface of the tested genus exists.  If ``log_path``
-        is supplied, every calculation actually performed by the optimized
-        search is streamed to that UTF-8 text file.  ``log_mode`` may be
-        ``"w"`` (replace) or ``"a"`` (append).
+        for the supported ``(2,q)``-cable family; see
+        :func:`~gaknot.invariants.genus_bounds.gilmer_genus_obstruction`. An
+        inconclusive result is not a claim that a surface of the tested genus
+        exists.
+
+        Args:
+            genus: The genus ``g`` to rule out.
+            log_path: Optional path of a UTF-8 text file that receives every
+                calculation the search performs.
+            log_mode: ``"w"`` to replace the log, ``"a"`` to append to it.
+
+        Returns:
+            A :class:`~gaknot.invariants.genus_bounds.GenusObstructionResult`.
+
+        Examples:
+            The ``(2,5)``-cable of the trefoil is not topologically slice::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: C = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+                sage: result = C.gilmer_genus_obstruction(0)
+                sage: result.certified, result.lower_bound
+                (True, 1)
         """
         from gaknot.invariants.genus_bounds import gilmer_genus_obstruction
         return gilmer_genus_obstruction(
@@ -285,6 +443,19 @@ class GeneralizedAlgebraicKnot:
         intentionally ignored: a knot and its concordance inverse have the
         same Alexander polynomial up to units, and the utility function uses a
         fixed normalization.
+
+        Returns:
+            A polynomial in ``ZZ[t]``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: K.alexander_polynomial()
+                t^2 - t + 1
+                sage: K.cable(2, 5).alexander_polynomial()
+                t^8 - t^7 + t^4 - t + 1
         """
         from sage.all import PolynomialRing, ZZ
         from gaknot.utils.utility import alexander_polynomial_iterated_knot
@@ -306,10 +477,22 @@ class GeneralizedAlgebraicKnot:
         r"""Return the ``s``-levels used in [CKP23]_, Proposition 5.4.
 
         This convenience method applies to signed sums in which every cable
-        has one common first parameter ``p``.  The returned immutable records
-        retain the expanded source terms, formal cancellations, substitution
-        powers ``p^s``, and the root moduli used in the paper's separation
-        argument.
+        has one common first parameter ``p``; see
+        :func:`~gaknot.invariants.ckp.ckp_cable_levels`.
+
+        Returns:
+            A tuple of :class:`~gaknot.invariants.ckp.CKPCableLevel` records,
+            one per nonempty level, retaining the expanded source terms,
+            formal cancellations, substitution powers ``p^s``, and the root
+            moduli used in the paper's separation argument.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: J = GeneralizedAlgebraicKnot([(1, [(3, 2), (3, 19)]), (-1, [(3, 19)])])
+                sage: [(level.s, level.substitution_power) for level in J.ckp_cable_levels()]
+                [(0, 1), (1, 3)]
         """
         from gaknot.invariants.ckp import ckp_cable_levels
         return ckp_cable_levels(self)
@@ -323,6 +506,19 @@ class GeneralizedAlgebraicKnot:
         cabling parameters while sorting each emitted torus key as
         ``(M, min(p,q), max(p,q))``.  This does not modify the knot's stored
         structural description.
+
+        Returns:
+            An :class:`~gaknot.invariants.algebraic_concordance.AlgebraicCablingCoordinates`
+            record.
+
+        Examples:
+            The ``(2,5)``-cable of the trefoil expands to ``T(2,5)`` plus
+            ``T(2,3)`` with winding ``M = 2``::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: C = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+                sage: C.algebraic_cabling_coordinates().coordinates
+                (((1, 2, 5), 1), ((2, 2, 3), 1))
         """
         from gaknot.invariants.algebraic_concordance import (
             algebraic_cabling_coordinates,
@@ -339,6 +535,22 @@ class GeneralizedAlgebraicKnot:
         relative inert-prime valuation parities, any nonzero obstruction pairs
         ``(d, ell)``, and (when ``include_discriminants=True``) the exact
         cyclotomic discriminant representatives :math:`\delta_d`.
+
+        Args:
+            include_discriminants: Also compute the discriminant
+                representatives.
+
+        Returns:
+            An :class:`~gaknot.invariants.algebraic_concordance.AlgebraicConcordanceResult`.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: result = K.algebraic_concordance_invariants()
+                sage: result.algebraic_order, result.reason
+                (+Infinity, 'nonzero_signature')
         """
         from gaknot.invariants.algebraic_concordance import (
             algebraic_concordance_invariants,
@@ -354,6 +566,17 @@ class GeneralizedAlgebraicKnot:
         Delegates to :meth:`algebraic_concordance_invariants` and propagates any
         arithmetic or validation failure rather than silently returning a
         Boolean fallback.
+
+        Returns:
+            ``True`` or ``False``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: K.is_algebraically_slice(), (K - K).is_algebraically_slice()
+                (False, True)
         """
         return self.algebraic_concordance_invariants().is_algebraically_slice
 
@@ -365,6 +588,24 @@ class GeneralizedAlgebraicKnot:
         with the same options. An obstructed result shows that the knot is
         not 2-solvable, hence not slice; an inconclusive one is not evidence
         of sliceness.
+
+        Args:
+            cover_degree: A prime power ``n > 1``.
+            **options: Keyword options of
+                :func:`~gaknot.invariants.twisted_sliceness.twisted_sliceness_obstruction`.
+
+        Returns:
+            A :class:`~gaknot.invariants.twisted_sliceness.TwistedSlicenessResult`.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: K.twisted_sliceness_obstruction(2).verdict
+                'obstructed'
+                sage: (K - K).twisted_sliceness_obstruction(2).verdict
+                'inconclusive'
         """
         from gaknot.invariants.twisted_sliceness import twisted_sliceness_obstruction
         return twisted_sliceness_obstruction(self, cover_degree, **options)
@@ -375,7 +616,16 @@ class GeneralizedAlgebraicKnot:
     # ------------------------------------------------------------------
 
     def is_positive_torus_knot(self):
-        """Return whether this is one positive, one-pair torus-knot summand."""
+        """Return whether this is one positive, one-pair torus-knot summand.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: K.is_positive_torus_knot(), (K + K).is_positive_torus_knot()
+                (True, False)
+        """
         # A connected sum is never classified as a single torus knot, even if
         # every one of its components is individually a positive torus knot.
         if len(self) != 1:
@@ -385,7 +635,15 @@ class GeneralizedAlgebraicKnot:
         return sign == 1 and len(knot_desc) == 1
 
     def is_negative_torus_knot(self):
-        """Return whether this is the inverse of one ordinary torus knot."""
+        """Return whether this is the inverse of one ordinary torus knot.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: (-GeneralizedAlgebraicKnot.torus_knot(2, 3)).is_negative_torus_knot()
+                True
+        """
         if len(self) != 1:
             return False
             
@@ -397,6 +655,16 @@ class GeneralizedAlgebraicKnot:
 
         An ordinary positive torus knot is the one-layer special case and
         therefore also satisfies this broader predicate.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+                sage: K.is_iterated_torus_knot(), K.cable(2, 5).is_iterated_torus_knot()
+                (True, True)
+                sage: (K + K).is_iterated_torus_knot()
+                False
         """
         if len(self) != 1:
             return False
@@ -409,6 +677,14 @@ class GeneralizedAlgebraicKnot:
 
         As above, the predicate includes an ordinary one-layer negative torus
         knot but excludes every connected sum.
+
+        Examples:
+            ::
+
+                sage: from gaknot import GeneralizedAlgebraicKnot
+                sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)], sign=-1)
+                sage: K.is_neg_iterated_torus_knot()
+                True
         """
         if len(self) != 1:
             return False

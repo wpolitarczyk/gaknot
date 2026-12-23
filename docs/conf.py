@@ -53,6 +53,9 @@ napoleon_numpy_docstring = False
 napoleon_use_rtype = False
 
 autodoc_member_order = "bysource"
+# Show the class docstring followed by the __init__ docstring, which
+# documents the constructor arguments.
+autoclass_content = "both"
 autodoc_typehints = "description"
 autodoc_default_options = {
     "members": True,
