@@ -150,6 +150,28 @@ def laurent_involution(element):
 
     Coefficients supporting ``.conjugate()`` are complex-conjugated alongside
     inverting the indeterminate :math:`t \mapsto t^{-1}`.
+
+    Args:
+        element: An element of an exact univariate Laurent polynomial ring.
+
+    Returns:
+        The image :math:`\overline{f}(t^{-1})` in the same ring.
+
+    Raises:
+        TypeError: If ``element`` does not belong to an exact univariate
+            Laurent polynomial ring.
+
+    Examples:
+        ::
+
+            sage: from gaknot import laurent_involution
+            sage: R.<t> = LaurentPolynomialRing(QQ)
+            sage: laurent_involution(t + 2*t^-3)
+            t^-1 + 2*t^3
+            sage: K.<w> = CyclotomicField(3)
+            sage: S.<s> = LaurentPolynomialRing(K)
+            sage: laurent_involution(w*s)
+            (-w - 1)*s^-1
     """
     if not hasattr(element, "parent"):
         raise TypeError(
@@ -314,6 +336,30 @@ class YanagidaOrdinaryTorusBlanchfield:
     Implements Theorem 1.1 and Remark 2.1 of [Y26]_ in
     :math:`\mathbb Z[t, t^{-1}]` using finite geometric sums instead of
     rational-function division.
+
+    Attributes:
+        p: A torus parameter, as given.
+        q: The other torus parameter, as given.
+        r: The Bezout coefficient of ``p`` in :math:`rp + sq = 1`, negative.
+        s: The Bezout coefficient of ``q``, positive.
+        genus: :math:`(p-1)(q-1)/2`.
+        laurent_ring: The ring :math:`\mathbb Z[t, t^{-1}]`.
+        polynomial_ring: The ring :math:`\mathbb Z[t]`.
+        ordinary_alexander: The Alexander polynomial :math:`\Delta(t)`.
+        symmetric_alexander: :math:`t^{-g}\Delta(t)`, fixed by the involution.
+        B_polynomial: Yanagida's Laurent polynomial :math:`B_{p,q}(t)`.
+        numerator: :math:`b(t) = t^{pq} B_{p,q}(t)`, the numerator of the
+            form.
+        hermitian_defect_quotient: :math:`(\overline b - b)` divided by the
+            symmetric Alexander polynomial.
+        hermitian_symmetry_holds: Whether that division is exact.
+        is_nonsingular: Whether :math:`b` is coprime to :math:`\Delta`.
+
+    Raises:
+        ArithmeticError: If the form fails symmetry or nonsingularity.
+
+    Examples:
+        See :func:`yanagida_torus_blanchfield`.
     """
 
     p: Integer
@@ -414,7 +460,14 @@ class YanagidaOrdinaryTorusBlanchfield:
         object.__setattr__(self, "is_nonsingular", nonsingular)
 
     def involution(self, element):
-        r"""Apply the Laurent involution :math:`f(t) \mapsto f(t^{-1})`."""
+        r"""Apply the Laurent involution :math:`f(t) \mapsto f(t^{-1})`.
+
+        Args:
+            element: An element coercible into ``laurent_ring``.
+
+        Returns:
+            The image under :math:`t \mapsto t^{-1}`.
+        """
         return laurent_involution(self.laurent_ring(element))
 
 
@@ -425,7 +478,33 @@ def _cached_yanagida_torus_blanchfield(p, q):
 
 
 def yanagida_torus_blanchfield(p, q):
-    """Return cached :class:`YanagidaOrdinaryTorusBlanchfield` for ``T(p,q)``."""
+    """Return cached :class:`YanagidaOrdinaryTorusBlanchfield` for ``T(p,q)``.
+
+    Args:
+        p: A torus parameter.
+        q: The other torus parameter.
+
+    Returns:
+        YanagidaOrdinaryTorusBlanchfield: The data for ``T(p, q)``, cached by
+        ``(p, q)`` as given.
+
+    Raises:
+        ArithmeticError: If the form fails symmetry or nonsingularity.
+
+    Examples:
+        The trefoil::
+
+            sage: from gaknot import yanagida_torus_blanchfield
+            sage: Y = yanagida_torus_blanchfield(2, 3)
+            sage: Y.r, Y.s, Y.genus
+            (-1, 1, 1)
+            sage: Y.ordinary_alexander, Y.symmetric_alexander
+            (t^2 - t + 1, t^-1 - 1 + t)
+            sage: Y.numerator
+            -t^2 + 2*t^3 - t^4
+            sage: Y.hermitian_symmetry_holds, Y.is_nonsingular
+            (True, True)
+    """
     p = _validated_integer(p, "p")
     q = _validated_integer(q, "q")
     return _cached_yanagida_torus_blanchfield(p, q)
@@ -442,6 +521,30 @@ class PrimaryBlanchfieldLocalization:
     derived uniformizer conversion factor :math:`\kappa_d(z)`, the explicit
     generator-change element :math:`\alpha_{t,d}(z) \in F_d^\times`, and the
     verified identity with the manuscript's scalar :math:`h_{M;p,q}(z)`.
+
+    Attributes:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: The cyclotomic index.
+        field: The field :math:`F_d = \mathbb Q(\zeta_d)`.
+        pi_d: The uniformizer :math:`\pi_d(t)`.
+        cofactor_Q_d: The cofactor :math:`Q_d(t)`.
+        residue_polynomial: :math:`b Q_d^{-1} \bmod \pi_d`.
+        raw_numerator_at_root: :math:`b(\zeta_d)`.
+        cofactor_at_root: :math:`Q_d(\zeta_d)`.
+        localized_coefficient: :math:`\beta_{t,d}(\zeta_d)`.
+        uniformizer_conversion_factor: :math:`\kappa_d(\zeta_d)`.
+        trace_normalized_scalar: :math:`\beta_{t,d}/\kappa_d`.
+        generator_change_element: :math:`\alpha_{t,d}(\zeta_d)`.
+        generator_change_norm: Its relative norm to :math:`F_{0,d}`.
+        manuscript_scalar: :math:`h_{M;p,q}(\zeta_d)`.
+        cofactor_is_nontrivial: Whether :math:`Q_d(t) \ne 1`.
+        conversion_identity_holds: Whether the trace-normalized scalar equals
+            ``generator_change_norm`` times the manuscript scalar.
+
+    Examples:
+        See :meth:`CabledTorusBlanchfieldBlock.localize_at`.
     """
 
     M: Integer
@@ -493,6 +596,23 @@ def uniformizer_conversion_factor(d):
         \kappa_d(\zeta_d)
         = -\pi_d'(\zeta_d)\,\zeta_d\,(\zeta_d - \zeta_d^{-1})
         = -\Phi_d'(\zeta_d)\,\zeta_d^{1 - \varphi(d)/2}(\zeta_d - \zeta_d^{-1}).
+
+    Args:
+        d: Cyclotomic index, at least ``3``.
+
+    Returns:
+        An element of :math:`\mathbb Q(\zeta_d)` fixed by complex
+        conjugation.
+
+    Raises:
+        ValueError: If ``d < 3``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import uniformizer_conversion_factor
+            sage: uniformizer_conversion_factor(6)
+            3
     """
     d = _validated_integer(d, "d")
     if d < 3:
@@ -502,7 +622,34 @@ def uniformizer_conversion_factor(d):
 
 @dataclass(frozen=True)
 class CabledTorusBlanchfieldBlock:
-    r"""Substituted Yanagida Blanchfield block for a cabled generator ``(M,p,q)``."""
+    r"""Substituted Yanagida Blanchfield block for a cabled generator ``(M,p,q)``.
+
+    The block is Yanagida's form for ``T(p, q)`` with :math:`t` replaced by
+    :math:`t^M`.
+
+    Attributes:
+        M: Outer winding product.
+        p: The smaller torus parameter.
+        q: The larger torus parameter.
+        base_blanchfield: The :class:`YanagidaOrdinaryTorusBlanchfield` of
+            ``T(p, q)``.
+        symmetric_denominator: The symmetric Alexander polynomial at
+            :math:`t^M`.
+        B_polynomial: :math:`B_{p,q}(t^M)`.
+        numerator: :math:`b(t^M)`.
+        supported_cyclotomic_indices: The support
+            :math:`\mathcal S_{M,p,q}`.
+        hermitian_symmetry_holds: Whether the substituted form is Hermitian.
+        is_nonsingular: Whether the substituted numerator and denominator are
+            coprime.
+
+    Raises:
+        ValueError: If ``(M, p, q)`` is not a valid generator.
+        ArithmeticError: If the block fails symmetry or nonsingularity.
+
+    Examples:
+        See :func:`cabled_torus_blanchfield_block`.
+    """
 
     M: Integer
     p: Integer
@@ -556,7 +703,31 @@ class CabledTorusBlanchfieldBlock:
         object.__setattr__(self, "is_nonsingular", nonsingular)
 
     def localize_at(self, d):
-        r"""Return :class:`PrimaryBlanchfieldLocalization` at :math:`d \in \mathcal S_{M,p,q}`."""
+        r"""Return :class:`PrimaryBlanchfieldLocalization` at :math:`d \in \mathcal S_{M,p,q}`.
+
+        Args:
+            d: An index in ``supported_cyclotomic_indices``.
+
+        Returns:
+            PrimaryBlanchfieldLocalization: The localized data.
+
+        Raises:
+            ValueError: If ``d`` is not in the support.
+            ArithmeticError: If an internal consistency check fails.
+
+        Examples:
+            For the trefoil at ``d = 6``, the trace-normalized scalar ``-1/3`` is
+            the norm ``1/36`` times the manuscript scalar ``-12``::
+
+                sage: from gaknot import cabled_torus_blanchfield_block
+                sage: local = cabled_torus_blanchfield_block(1, 2, 3).localize_at(6)
+                sage: local.localized_coefficient, local.uniformizer_conversion_factor
+                (-1, 3)
+                sage: local.trace_normalized_scalar, local.manuscript_scalar
+                (-1/3, -12)
+                sage: local.generator_change_norm, local.conversion_identity_holds
+                (1/36, True)
+        """
         d = _validated_integer(d, "d")
         if d not in self.supported_cyclotomic_indices:
             raise ValueError(
@@ -573,7 +744,29 @@ def _cached_cabled_block(M, p, q):
 
 
 def cabled_torus_blanchfield_block(M, p, q):
-    """Return the cached :class:`CabledTorusBlanchfieldBlock` for ``(M, p, q)``."""
+    """Return the cached :class:`CabledTorusBlanchfieldBlock` for ``(M, p, q)``.
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+
+    Returns:
+        CabledTorusBlanchfieldBlock: The block, cached by its arguments.
+
+    Raises:
+        ValueError: If ``(M, p, q)`` is not a valid generator.
+
+    Examples:
+        ::
+
+            sage: from gaknot import cabled_torus_blanchfield_block
+            sage: block = cabled_torus_blanchfield_block(5, 2, 3)
+            sage: block.supported_cyclotomic_indices
+            (6, 30)
+            sage: block.hermitian_symmetry_holds, block.is_nonsingular
+            (True, True)
+    """
     M, p, q = normalize_cabling_generator(M, p, q)
     return _cached_cabled_block(M, p, q)
 
@@ -665,6 +858,36 @@ class YanagidaPrimaryDiscriminantComparison:
     and the raw localized Yanagida discriminant
     :math:`\delta^{\mathrm{raw\text{-}Yan}}_d(c)` built from
     :math:`\beta_{t,d}(z) = (b Q_d^{-1} \bmod \pi_d)|_{t=\zeta_d}`.
+
+    Attributes:
+        d: The cyclotomic index.
+        field: The field :math:`F_d = \mathbb Q(\zeta_d)`.
+        signed_rank_sum: :math:`s_d(c)`.
+        reduced_rank: The sum of the absolute values of the contributing
+            coefficients.
+        manuscript_discriminant: :math:`\delta_d(c)`.
+        yanagida_trace_discriminant: :math:`\delta^{\mathrm{Yan}}_d(c)`.
+        yanagida_localized_discriminant:
+            :math:`\delta^{\mathrm{raw\text{-}Yan}}_d(c)`.
+        trace_norm_witness: An element whose relative norm is the ratio of
+            the trace-normalized and manuscript discriminants.
+        localized_norm_witness: The same for the localized discriminant.
+        trace_ratio_is_explicit_norm: Whether ``trace_norm_witness`` has that
+            norm.
+        localized_ratio_is_explicit_norm: Whether ``localized_norm_witness``
+            has that norm.
+        inert_primes: Candidate primes inert in :math:`F_d/F_{0,d}`.
+        manuscript_inert_parities: ``(ell, parity)`` pairs from
+            :math:`\delta_d(c)`.
+        yanagida_trace_inert_parities: The same from the trace-normalized
+            discriminant.
+        yanagida_localized_inert_parities: The same from the localized
+            discriminant.
+        obstruction_primes: Inert primes with parity ``1``.
+        parities_agree: Whether all three parity lists agree.
+
+    Examples:
+        See :func:`yanagida_discriminant_comparison`.
     """
 
     d: Integer
@@ -694,6 +917,25 @@ class YanagidaConcordanceComparison:
     collected reduced Witt representative blocks
     :func:`yanagida_reduced_witt_blocks`, where opposite cabled torus summands
     cancel in the Witt group.
+
+    Attributes:
+        coordinates: The collected
+            :class:`~gaknot.invariants.algebraic_concordance.AlgebraicCablingCoordinates`.
+        blocks: The signed reduced Witt blocks.
+        supported_cyclotomic_indices: The tested indices ``d``.
+        candidate_primes: Prime divisors of :math:`N(c)`.
+        primary_comparisons: One :class:`YanagidaPrimaryDiscriminantComparison`
+            per index.
+        manuscript_obstruction_pairs: Pairs ``(d, ell)`` obstructed by
+            :math:`\delta_d(c)`.
+        yanagida_obstruction_pairs: Pairs obstructed by Yanagida's forms.
+        all_norm_relations_hold: Whether every norm relation was verified.
+        all_parities_agree: Whether every index's parities agree.
+        is_algebraically_slice: Whether no pair is obstructed.
+        algebraic_order: ``1`` or ``2``.
+
+    Examples:
+        See :func:`yanagida_discriminant_comparison`.
     """
 
     coordinates: AlgebraicCablingCoordinates
@@ -728,6 +970,25 @@ def yanagida_reduced_witt_blocks(knot_or_terms):
     ``K + (-K)`` even when the underlying Alexander module of ``K # -K`` is
     nonzero.  Use :func:`yanagida_satellite_blanchfield_blocks` on a knot or
     raw knot description to retain uncancelled satellite summands.
+
+    Args:
+        knot_or_terms: Anything
+            :func:`~gaknot.invariants.algebraic_concordance.algebraic_cabling_coordinates`
+            accepts.
+
+    Returns:
+        tuple: ``(coefficient, CabledTorusBlanchfieldBlock)`` pairs, one per
+        generator with nonzero coefficient.
+
+    Examples:
+        ::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, yanagida_reduced_witt_blocks
+            sage: T = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: yanagida_reduced_witt_blocks(T - T)
+            ()
+            sage: [(sign, block.M, block.p, block.q) for sign, block in yanagida_reduced_witt_blocks(T + T)]
+            [(2, 1, 2, 3)]
     """
     coords = algebraic_cabling_coordinates(knot_or_terms)
     return tuple(
@@ -744,7 +1005,7 @@ def yanagida_satellite_blanchfield_blocks(
     r"""Return the signed tuple of :class:`CabledTorusBlanchfieldBlock` summands.
 
     For a :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` (or a raw knot
-    description or sequence of :class:`CablingExpansionTerm` records) with
+    description or sequence of :class:`~gaknot.invariants.algebraic_concordance.CablingExpansionTerm` records) with
     ``reduce_witt=False`` (the default), this returns the **uncollected
     structural satellite Blanchfield blocks**
     :math:`(\varepsilon_j, \operatorname{Bl}_{T(p_j,q_j)}(t^{M_j}))` in
@@ -755,10 +1016,31 @@ def yanagida_satellite_blanchfield_blocks(
     underlying Alexander module rather than collapsing to ``()``.
 
     When ``reduce_witt=True``, or when ``knot_or_terms`` is already a collected
-    coordinate representation (:class:`AlgebraicCablingCoordinates`, a
+    coordinate representation (:class:`~gaknot.invariants.algebraic_concordance.AlgebraicCablingCoordinates`, a
     coordinate ``dict``, or a sequence of ``(coeff, (M, p, q))`` pairs), this
     returns the reduced Witt representative
     :func:`yanagida_reduced_witt_blocks`.
+
+    Args:
+        knot_or_terms: A knot, a knot description, a sequence of expansion
+            terms, or collected coordinates.
+        reduce_witt: Whether to return the reduced Witt representative
+            instead (keyword only, default ``False``).
+
+    Returns:
+        tuple: ``(sign, CabledTorusBlanchfieldBlock)`` pairs.  Without
+        reduction there is one pair per cabling stage, with sign ``+1`` or
+        ``-1``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, yanagida_satellite_blanchfield_blocks
+            sage: T = GeneralizedAlgebraicKnot.torus_knot(2, 3)
+            sage: [sign for sign, block in yanagida_satellite_blanchfield_blocks(T - T)]
+            [1, -1]
+            sage: yanagida_satellite_blanchfield_blocks(T - T, reduce_witt=True)
+            ()
     """
     if reduce_witt:
         return yanagida_reduced_witt_blocks(knot_or_terms)
@@ -798,6 +1080,37 @@ def yanagida_discriminant_comparison(knot_or_terms):
     explicit relative-norm identities with :math:`\delta_d(c)`, and computes the
     inert-prime valuation parities directly from prime-ideal factorizations in
     :math:`F_d = \mathbb Q(\zeta_d)`.
+
+    Args:
+        knot_or_terms: Anything
+            :func:`~gaknot.invariants.algebraic_concordance.algebraic_cabling_coordinates`
+            accepts.
+
+    Returns:
+        YanagidaConcordanceComparison: The comparison at every supported
+        index.
+
+    Raises:
+        ValueError: If the signature function of the coordinates is not
+            zero.
+        ArithmeticError: If an internal consistency check fails.
+
+    Examples:
+        For the README knot ``J``, both backends find the same obstruction
+        pairs::
+
+            sage: from gaknot import yanagida_discriminant_comparison
+            sage: J = {(1, 2, 3): 1, (1, 2, 5): 1, (1, 3, 5): 1, (1, 5, 6): -1, (5, 2, 3): 1}
+            sage: comparison = yanagida_discriminant_comparison(J)
+            sage: comparison.all_norm_relations_hold, comparison.all_parities_agree
+            (True, True)
+            sage: comparison.yanagida_obstruction_pairs
+            ((6, 5), (10, 3), (30, 3), (30, 5))
+            sage: primary = comparison.primary_comparisons[0]
+            sage: primary.d, primary.manuscript_discriminant, primary.yanagida_trace_discriminant
+            (6, 720, 1/45)
+            sage: primary.trace_norm_witness
+            1/180
     """
     concordance = algebraic_concordance_invariants(
         knot_or_terms,
@@ -935,7 +1248,26 @@ def yanagida_discriminant_comparison(knot_or_terms):
 
 @dataclass(frozen=True)
 class SeifertBlanchfieldPrimaryCheck:
-    r"""Direct comparison between the cabled Seifert matrix and Yanagida's block."""
+    r"""Direct comparison between the cabled Seifert matrix and Yanagida's block.
+
+    Attributes:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: The cyclotomic index checked.
+        seifert_alexander_matches_denominator: Whether check 1 holds.
+        seifert_eigen_check: The
+            :class:`~gaknot.invariants.cyclotomic_discriminant.SeifertMatrixPrimaryCheck`
+            behind check 2.
+        blanchfield_localization: The :class:`PrimaryBlanchfieldLocalization`
+            at ``d``.
+        combined_norm_element: The element whose relative norm appears in
+            check 3.
+        seifert_to_yanagida_identity_holds: Whether check 3 holds.
+
+    Examples:
+        See :func:`seifert_blanchfield_primary_check`.
+    """
 
     M: Integer
     p: Integer
@@ -968,6 +1300,29 @@ def seifert_blanchfield_primary_check(M, p, q, d):
            \operatorname{N}_{F_d/F_{0,d}}\!\left(\frac{\alpha_{t,d}(z)}{1+z}\right)
            \widetilde v^*(A+A^T)\widetilde v
            = \beta_{t,d}(z).
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: An index in the support of ``(M, p, q)``.
+
+    Returns:
+        SeifertBlanchfieldPrimaryCheck: The values and the result of each
+        check.
+
+    Raises:
+        ValueError: If ``d`` is not in the support.
+
+    Examples:
+        ::
+
+            sage: from gaknot import seifert_blanchfield_primary_check
+            sage: check = seifert_blanchfield_primary_check(1, 2, 3, 6)
+            sage: check.seifert_alexander_matches_denominator, check.seifert_to_yanagida_identity_holds
+            (True, True)
+            sage: check.seifert_eigen_check.scalar_value
+            -12
     """
     M, p, q = normalize_cabling_generator(M, p, q)
     d = _validated_integer(d, "d")

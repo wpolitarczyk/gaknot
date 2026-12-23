@@ -79,6 +79,29 @@ def normalize_cabling_generator(M, p, q):
     The outer winding product ``M`` must be at least ``1``, while ``p`` and
     ``q`` must be coprime integers greater than ``1``.  The returned triple
     sorts the torus parameters as ``(M, min(p,q), max(p,q))``.
+
+    Args:
+        M: Outer winding product, at least ``1``.
+        p: A torus parameter, greater than ``1``.
+        q: The other torus parameter, greater than ``1`` and coprime to ``p``.
+
+    Returns:
+        tuple: ``(M, min(p, q), max(p, q))`` as Sage integers.
+
+    Raises:
+        ValueError: If ``M < 1``, if ``p`` or ``q`` is at most ``1``, or if
+            they are not coprime.
+
+    Examples:
+        ::
+
+            sage: from gaknot import normalize_cabling_generator
+            sage: normalize_cabling_generator(1, 3, 2)
+            (1, 2, 3)
+            sage: normalize_cabling_generator(1, 2, 4)
+            Traceback (most recent call last):
+            ...
+            ValueError: Torus parameters p and q must be coprime. Got (2, 4).
     """
     M = _validated_integer(M, "M")
     p = _validated_integer(p, "p")
@@ -136,6 +159,24 @@ def cyclotomic_support(M, p, q):
 
     Because :math:`d'` must have nontrivial coprime factors dividing both
     :math:`p` and :math:`q`, neither :math:`d=1` nor :math:`d=2` can occur.
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+
+    Returns:
+        tuple: The sorted indices ``d``.
+
+    Raises:
+        ValueError: If ``(M, p, q)`` is not a valid generator.
+
+    Examples:
+        Cabling ``T(2,3)`` by ``5`` adds the index ``30``::
+
+            sage: from gaknot import cyclotomic_support
+            sage: cyclotomic_support(1, 2, 3), cyclotomic_support(5, 2, 3)
+            ((6,), (6, 30))
     """
     M, p, q = normalize_cabling_generator(M, p, q)
     return _cached_cyclotomic_support(M, p, q)
@@ -152,7 +193,26 @@ def _cached_generator_prime_divisors(M, p, q):
 
 
 def generator_prime_divisors(M, p, q):
-    """Return the sorted prime divisors of ``M*p*q`` without forming an LCM."""
+    """Return the sorted prime divisors of ``M*p*q`` without forming an LCM.
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+
+    Returns:
+        tuple: The sorted prime divisors.
+
+    Raises:
+        ValueError: If ``(M, p, q)`` is not a valid generator.
+
+    Examples:
+        ::
+
+            sage: from gaknot import generator_prime_divisors
+            sage: generator_prime_divisors(5, 2, 3)
+            (2, 3, 5)
+    """
     M, p, q = normalize_cabling_generator(M, p, q)
     return _cached_generator_prime_divisors(M, p, q)
 
@@ -181,6 +241,9 @@ class RelativePrimeDecomposition:
             :math:`\ell = 2` (such as :math:`(d,\ell)=(6,2)`),
             :math:`\varphi(2^1) = 1` so :math:`2` is unramified over
             :math:`\mathbb Q`.
+
+    Examples:
+        See :func:`relative_prime_decomposition`.
     """
 
     d: Integer
@@ -296,6 +359,36 @@ def relative_prime_decomposition(d, ell):
     (for odd :math:`\ell`).  In the unramified case, they are inert exactly
     when :math:`-1 \in \langle \ell \bmod m_\ell \rangle`, which requires both
     even multiplicative order :math:`h` and :math:`\ell^{h/2} \equiv -1 \pmod{m_\ell}`.
+
+    Args:
+        d: Cyclotomic index, at least ``3``.
+        ell: A rational prime.
+
+    Returns:
+        RelativePrimeDecomposition: The decomposition data.
+
+    Raises:
+        ValueError: If ``d < 3`` or ``ell`` is not prime.
+
+    Examples:
+        At ``d = 6`` the prime ``5`` is inert, ``3`` ramifies, and at
+        ``d = 7`` the prime ``2`` splits::
+
+            sage: from gaknot import relative_prime_decomposition
+            sage: relative_prime_decomposition(6, 5).behavior
+            'inert'
+            sage: relative_prime_decomposition(6, 3).behavior
+            'ramified'
+            sage: decomposition = relative_prime_decomposition(7, 2)
+            sage: decomposition.multiplicative_order, decomposition.is_split
+            (3, True)
+
+        A prime can ramify over the rationals and still be inert in the
+        relative extension::
+
+            sage: decomposition = relative_prime_decomposition(12, 2)
+            sage: decomposition.is_inert, decomposition.ramifies_over_rationals
+            (True, True)
     """
     d = _validated_integer(d, "d")
     ell = _validated_integer(ell, "ell")
@@ -307,7 +400,25 @@ def relative_prime_decomposition(d, ell):
 
 
 def is_relative_inert_prime(d, ell):
-    r"""Return whether ``(d, ell)`` is an unramified inert pair in :math:`F_d/F_{0,d}`."""
+    r"""Return whether ``(d, ell)`` is an unramified inert pair in :math:`F_d/F_{0,d}`.
+
+    Args:
+        d: Cyclotomic index, at least ``3``.
+        ell: A rational prime.
+
+    Returns:
+        bool: Whether the pair is unramified inert.
+
+    Raises:
+        ValueError: If ``d < 3`` or ``ell`` is not prime.
+
+    Examples:
+        ::
+
+            sage: from gaknot import is_relative_inert_prime
+            sage: is_relative_inert_prime(6, 5), is_relative_inert_prime(6, 3)
+            (True, False)
+    """
     return relative_prime_decomposition(d, ell).is_inert
 
 
@@ -318,6 +429,31 @@ def cyclotomic_prime_power_valuation_term(d, ell, r):
     global unit whenever :math:`r` is not a prime power.  When :math:`r=\ell^b`
     with :math:`b\ge 1` and :math:`r\mid d`, its valuation at every prime of
     :math:`F_d` above :math:`\ell` is :math:`\varphi(\ell^a)/\varphi(\ell^b)`.
+
+    Args:
+        d: Cyclotomic index, at least ``3``.
+        ell: A rational prime.
+        r: Positive divisor of ``d``.
+
+    Returns:
+        Integer: :math:`E_\ell(r)` when ``r`` is a power of ``ell`` greater
+        than ``1``, and ``0`` otherwise.
+
+    Raises:
+        ValueError: If ``d < 3``, ``ell`` is not prime, ``r < 1``, or ``r``
+            does not divide ``d``.
+        ArithmeticError: If the expected divisibility fails.
+
+    Examples:
+        ::
+
+            sage: from gaknot import cyclotomic_prime_power_valuation_term
+            sage: cyclotomic_prime_power_valuation_term(12, 2, 4)
+            1
+            sage: cyclotomic_prime_power_valuation_term(12, 2, 2)
+            2
+            sage: cyclotomic_prime_power_valuation_term(12, 3, 4)
+            0
     """
     d = _validated_integer(d, "d")
     ell = _validated_integer(ell, "ell")
@@ -380,6 +516,26 @@ def cyclotomic_scalar_valuation(M, p, q, d, ell):
     every prime ideal :math:`\mathfrak P` of :math:`F_d` above :math:`\ell`
     assigns the same valuation :math:`\nu_{d,\ell}(M,p,q)` to the primary
     rank-one coefficient :math:`h_{M;p,q}(\zeta_d)`.
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: An index in the support of ``(M, p, q)``.
+        ell: A rational prime.
+
+    Returns:
+        Integer: The valuation :math:`\nu_{d,\ell}(M,p,q)`.
+
+    Raises:
+        ValueError: If ``ell`` is not prime or ``d`` is not in the support.
+
+    Examples:
+        ::
+
+            sage: from gaknot import cyclotomic_scalar_valuation
+            sage: cyclotomic_scalar_valuation(1, 2, 3, 6, 5), cyclotomic_scalar_valuation(5, 2, 3, 6, 5)
+            (0, 1)
     """
     M, p, q = normalize_cabling_generator(M, p, q)
     d = _validated_integer(d, "d")
@@ -443,7 +599,23 @@ def _iter_normalized_coordinate_items(terms_or_coordinates):
 
 
 def collect_coordinate_mapping(terms_or_coordinates):
-    """Collect signed integer coefficients by normalized ``(M, p, q)`` key."""
+    """Collect signed integer coefficients by normalized ``(M, p, q)`` key.
+
+    Args:
+        terms_or_coordinates: Anything
+            :func:`~gaknot.invariants.algebraic_concordance.algebraic_cabling_coordinates`
+            accepts.
+
+    Returns:
+        dict: ``{(M, p, q): coefficient}`` with nonzero coefficients.
+
+    Examples:
+        ::
+
+            sage: from gaknot.invariants.cyclotomic_discriminant import collect_coordinate_mapping
+            sage: collect_coordinate_mapping([(1, (1, 3, 2)), (2, (1, 2, 3))])
+            {(1, 2, 3): 3}
+    """
     collected = {}
     for triple, coeff in _iter_normalized_coordinate_items(terms_or_coordinates):
         collected[triple] = collected.get(triple, Integer(0)) + coeff
@@ -455,7 +627,24 @@ def collect_coordinate_mapping(terms_or_coordinates):
 
 
 def cyclotomic_valuation_sum(terms_or_coordinates, d, ell):
-    r"""Return the unreduced integer valuation sum :math:`\sum c_t \nu_{d,\ell}(t)`."""
+    r"""Return the unreduced integer valuation sum :math:`\sum c_t \nu_{d,\ell}(t)`.
+
+    Args:
+        terms_or_coordinates: Anything
+            :func:`~gaknot.invariants.algebraic_concordance.algebraic_cabling_coordinates`
+            accepts.
+        d: Cyclotomic index, at least ``3``.
+        ell: A rational prime.
+
+    Returns:
+        Integer: The sum over the generators with ``d`` in their support.
+
+    Raises:
+        ValueError: If ``d < 3`` or ``ell`` is not prime.
+
+    Examples:
+        See :func:`cyclotomic_valuation_parity`.
+    """
     d = _validated_integer(d, "d")
     ell = _validated_integer(ell, "ell")
     if d < 3:
@@ -472,7 +661,32 @@ def cyclotomic_valuation_sum(terms_or_coordinates, d, ell):
 
 
 def cyclotomic_valuation_parity(terms_or_coordinates, d, ell):
-    r"""Return :math:`\lambda_{d,\ell}(c) \in \{0,1\}` for an inert pair ``(d, ell)``."""
+    r"""Return :math:`\lambda_{d,\ell}(c) \in \{0,1\}` for an inert pair ``(d, ell)``.
+
+    Args:
+        terms_or_coordinates: Anything
+            :func:`~gaknot.invariants.algebraic_concordance.algebraic_cabling_coordinates`
+            accepts.
+        d: Cyclotomic index, at least ``3``.
+        ell: A prime inert in :math:`F_d/F_{0,d}`.
+
+    Returns:
+        Integer: ``0`` or ``1``.
+
+    Raises:
+        ValueError: If ``(d, ell)`` is not an unramified inert pair.
+
+    Examples:
+        For the README knot ``J``, the pair ``(6, 5)`` obstructs and ``(6, 2)``
+        does not::
+
+            sage: from gaknot import cyclotomic_valuation_parity, cyclotomic_valuation_sum
+            sage: J = {(1, 2, 3): 1, (1, 2, 5): 1, (1, 3, 5): 1, (1, 5, 6): -1, (5, 2, 3): 1}
+            sage: cyclotomic_valuation_sum(J, 6, 5)
+            1
+            sage: cyclotomic_valuation_parity(J, 6, 5), cyclotomic_valuation_parity(J, 6, 2)
+            (1, 0)
+    """
     if not is_relative_inert_prime(d, ell):
         raise ValueError(
             f"Pair (d={d}, ell={ell}) is not an unramified inert pair in F_d/F_{{0,d}}."
@@ -487,7 +701,17 @@ def _cached_cyclotomic_field(d):
 
 
 def cyclotomic_field_cached(d):
-    """Return ``CyclotomicField(d)`` cached by integer index ``d``."""
+    """Return ``CyclotomicField(d)`` cached by integer index ``d``.
+
+    Args:
+        d: Cyclotomic index, at least ``3``.
+
+    Returns:
+        The cyclotomic field ``Q(zeta_d)``, the same object on every call.
+
+    Raises:
+        ValueError: If ``d < 3``.
+    """
     d = _validated_integer(d, "d")
     if d < 3:
         raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
@@ -540,6 +764,26 @@ def cyclotomic_hermitian_scalar(M, p, q, d):
 
     where :math:`\xi_p = w^{q(q^{-1}\bmod p)}` and :math:`\xi_q = w/\xi_p` for
     :math:`w = \zeta_d^M`.
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: An index in the support of ``(M, p, q)``.
+
+    Returns:
+        An element of :math:`\mathbb Q(\zeta_d)` fixed by complex
+        conjugation.
+
+    Raises:
+        ValueError: If ``d`` is not in the support.
+
+    Examples:
+        ::
+
+            sage: from gaknot import cyclotomic_hermitian_scalar
+            sage: cyclotomic_hermitian_scalar(1, 2, 3, 6), cyclotomic_hermitian_scalar(5, 2, 3, 6)
+            (-12, 60)
     """
     M, p, q = normalize_cabling_generator(M, p, q)
     d = _validated_integer(d, "d")
@@ -557,6 +801,26 @@ def is_totally_positive_in_real_subfield(element):
     the real algebraic numbers :math:`\mathbb R \cap \overline{\mathbb Q}`.
     Coercing those images into Sage's exact Algebraic Real Field ``AA`` decides
     positivity without floating-point approximation.
+
+    Args:
+        element: A rational number or an element of a cyclotomic field.
+
+    Returns:
+        bool: Whether every embedding of ``element`` is positive.
+
+    Raises:
+        TypeError: If ``element`` is a ``bool`` or lies outside the rationals
+            and cyclotomic fields.
+
+    Examples:
+        ::
+
+            sage: from gaknot import is_totally_positive_in_real_subfield
+            sage: z = CyclotomicField(5).gen()
+            sage: is_totally_positive_in_real_subfield(z + z^-1 + 3)
+            True
+            sage: is_totally_positive_in_real_subfield(QQ(-2))
+            False
     """
     if isinstance(element, bool):
         raise TypeError("element must be an exact rational or cyclotomic number, not bool.")
@@ -603,6 +867,28 @@ class CyclotomicDiscriminantRepresentative:
 
     The class of :math:`\delta_d(c)` is well-defined in
     :math:`F_{0,d}^\times / \operatorname{N}_{F_d/F_{0,d}}(F_d^\times)`.
+
+    Attributes:
+        d: The cyclotomic index.
+        field: The field :math:`F_d = \mathbb Q(\zeta_d)`.
+        signed_rank_sum: :math:`s_d(c)`, which is even.
+        reduced_rank: The sum of the absolute values of the contributing
+            coefficients.
+        sign_prefactor: :math:`(-1)^{s_d(c)/2}`.
+        representative: :math:`\delta_d(c)`.
+        term_scalars: ``((M, p, q), coefficient, h_t(zeta_d))`` triples, one
+            per contributing generator.
+        defined_modulo: A description of the norm subgroup the class is taken
+            modulo.
+
+    Raises:
+        ValueError: If ``d < 3``, the ranks or sign are inconsistent,
+            ``field`` is not :math:`\mathbb Q(\zeta_d)`, or the representative
+            is zero or not fixed by complex conjugation.
+        TypeError: If the representative does not lie in ``field``.
+
+    Examples:
+        See :func:`cyclotomic_discriminant_representative`.
     """
 
     d: Integer
@@ -674,7 +960,14 @@ class CyclotomicDiscriminantRepresentative:
         return bool(self.representative == self.representative.conjugate())
 
     def involution(self, element=None):
-        """Apply complex conjugation in ``field`` (defaults to ``representative``)."""
+        """Apply complex conjugation in ``field`` (defaults to ``representative``).
+
+        Args:
+            element: An element of ``field``, or ``None`` for the representative.
+
+        Returns:
+            The complex conjugate.
+        """
         target = self.representative if element is None else self.field(element)
         return target.conjugate()
 
@@ -683,7 +976,17 @@ class CyclotomicDiscriminantRepresentative:
         return is_totally_positive_in_real_subfield(self.representative)
 
     def ideal_valuations_above(self, ell):
-        """Return the tuple of prime-ideal valuations above ``ell`` in ``Q(zeta_d)``."""
+        """Return the tuple of prime-ideal valuations above ``ell`` in ``Q(zeta_d)``.
+
+        Args:
+            ell: A rational prime.
+
+        Returns:
+            tuple: One valuation per prime ideal of ``field`` above ``ell``.
+
+        Raises:
+            ValueError: If ``ell`` is not prime.
+        """
         ell = _validated_integer(ell, "ell")
         if not is_prime(ell):
             raise ValueError(f"ell must be a rational prime. Got {ell}.")
@@ -695,7 +998,40 @@ class CyclotomicDiscriminantRepresentative:
 
 
 def cyclotomic_discriminant_representative(terms_or_coordinates, d):
-    r"""Compute :class:`CyclotomicDiscriminantRepresentative` at index ``d``."""
+    r"""Compute :class:`CyclotomicDiscriminantRepresentative` at index ``d``.
+
+    Args:
+        terms_or_coordinates: Anything
+            :func:`~gaknot.invariants.algebraic_concordance.algebraic_cabling_coordinates`
+            accepts.
+        d: A cyclotomic index supported by the coordinates.
+
+    Returns:
+        CyclotomicDiscriminantRepresentative: :math:`\delta_d(c)`.
+
+    Raises:
+        ValueError: If ``d < 3``, no generator supports ``d``, or
+            :math:`s_d(c)` is odd.
+
+    Examples:
+        For the README knot ``J``, the index ``6`` gets contributions
+        ``-12`` from ``(1,2,3)`` and ``60`` from ``(5,2,3)``; the prime ``5``
+        has odd valuation, which is the obstruction at ``(6, 5)``::
+
+            sage: from gaknot import cyclotomic_discriminant_representative
+            sage: J = {(1, 2, 3): 1, (1, 2, 5): 1, (1, 3, 5): 1, (1, 5, 6): -1, (5, 2, 3): 1}
+            sage: delta = cyclotomic_discriminant_representative(J, 6)
+            sage: delta.representative, delta.sign_prefactor
+            (720, -1)
+            sage: delta.term_scalars
+            (((1, 2, 3), 1, -12), ((5, 2, 3), 1, 60))
+            sage: delta.ideal_valuations_above(5), delta.is_totally_positive()
+            ((1,), True)
+            sage: cyclotomic_discriminant_representative({(1, 2, 3): 1}, 6)
+            Traceback (most recent call last):
+            ...
+            ValueError: Primary rank sum s_6(c)=1 is odd; signed discriminant requires signature-zero (even-rank) coordinates.
+    """
     d = _validated_integer(d, "d")
     if d < 3:
         raise ValueError(f"Cyclotomic index d must be >= 3. Got {d}.")
@@ -757,7 +1093,39 @@ def _gamma_matrix(m):
 
 
 def cabled_torus_seifert_matrix(M, p, q):
-    r"""Return the block Seifert matrix :math:`A=V^{(M)}` for :math:`V=-\Gamma_p\otimes\Gamma_q`."""
+    r"""Return the Seifert matrices :math:`V=-\Gamma_p\otimes\Gamma_q` and :math:`A=V^{(M)}`.
+
+    :math:`\Gamma_m` is the upper-bidiagonal :math:`(m-1)\times(m-1)` matrix
+    with ``1`` on the diagonal and ``-1`` above it.  The cabled matrix
+    :math:`A` is the :math:`M\times M` block matrix with :math:`V` on and
+    below the block diagonal and :math:`V^T` above it.
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+
+    Returns:
+        tuple: ``(V, A)``, immutable integer matrices.
+
+    Raises:
+        ValueError: If ``(M, p, q)`` is not a valid generator.
+
+    Examples:
+        ::
+
+            sage: from gaknot import cabled_torus_seifert_matrix
+            sage: V, A = cabled_torus_seifert_matrix(2, 2, 3)
+            sage: V
+            [-1  1]
+            [ 0 -1]
+            sage: A
+            [-1  1|-1  0]
+            [ 0 -1| 1 -1]
+            [-----+-----]
+            [-1  1|-1  1]
+            [ 0 -1| 0 -1]
+    """
     M, p, q = normalize_cabling_generator(M, p, q)
     V_mut = -_gamma_matrix(p).tensor_product(_gamma_matrix(q))
     if M == 1:
@@ -773,7 +1141,30 @@ def cabled_torus_seifert_matrix(M, p, q):
 
 @dataclass(frozen=True)
 class SeifertMatrixPrimaryCheck:
-    r"""Independent Seifert-matrix verification record for ``(M, p, q)`` at ``d``."""
+    r"""Independent Seifert-matrix verification record for ``(M, p, q)`` at ``d``.
+
+    Attributes:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: The cyclotomic index checked.
+        field: The field :math:`\mathbb Q(\zeta_d)`.
+        V: The torus Seifert matrix :math:`V`.
+        A: The cabled Seifert matrix :math:`V^{(M)}`.
+        eigenvector: The lifted eigenvector :math:`\widetilde v`.
+        gamma_p_identity_holds: Whether the bidiagonal identity holds for
+            :math:`\Gamma_p`.
+        gamma_q_identity_holds: Whether it holds for :math:`\Gamma_q`.
+        eigenvalue_equation_holds: Whether
+            :math:`(zA - A^T)\widetilde v = 0`.
+        hermitian_pairing_value: :math:`\widetilde v^*(A + A^T)\widetilde v`.
+        norm_factor: :math:`(1+z)(1+z^{-1})`.
+        scalar_value: :math:`h_{M;p,q}(z)`.
+        scalar_identity_holds: Whether the trace-transfer identity holds.
+
+    Examples:
+        See :func:`seifert_matrix_primary_check`.
+    """
 
     M: Integer
     p: Integer
@@ -808,6 +1199,28 @@ def seifert_matrix_primary_check(M, p, q, d):
 
         \widetilde v^*(A + A^T)\widetilde v
         = h_{M;p,q}(z)\,(1+z)(1+z^{-1}).
+
+    Args:
+        M: Outer winding product.
+        p: A torus parameter.
+        q: The other torus parameter.
+        d: An index in the support of ``(M, p, q)``.
+
+    Returns:
+        SeifertMatrixPrimaryCheck: The values and the result of each check.
+
+    Raises:
+        ValueError: If ``d`` is not in the support.
+
+    Examples:
+        ::
+
+            sage: from gaknot import seifert_matrix_primary_check
+            sage: check = seifert_matrix_primary_check(1, 2, 3, 6)
+            sage: check.hermitian_pairing_value, check.norm_factor, check.scalar_value
+            (-36, 3, -12)
+            sage: check.eigenvalue_equation_holds, check.scalar_identity_holds
+            (True, True)
     """
     M, p, q = normalize_cabling_generator(M, p, q)
     d = _validated_integer(d, "d")

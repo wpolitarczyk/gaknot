@@ -89,6 +89,35 @@ class CablingExpansionTerm:
     accumulator ``M`` for deeper companion layers.  The emitted generator key
     ``(M, p, q)`` sorts the torus pair as ``p = min(original_p, original_q)``
     and ``q = max(original_p, original_q)``.
+
+    Attributes:
+        sign: ``+1`` or ``-1``, the sign of the summand the stage comes from.
+        M: Outer winding accumulator: the product of ``original_p`` over all
+            layers outside this one.
+        p: ``min(original_p, original_q)``.
+        q: ``max(original_p, original_q)``.
+        original_p: Longitudinal winding parameter as written in the knot.
+        original_q: The other torus parameter as written in the knot.
+        source_component: Index of the summand in the knot.
+        source_layer: Index of the stage in that summand's cable sequence,
+            counted from the innermost companion (``0``).
+
+    Raises:
+        ValueError: If ``sign`` is not ``+1`` or ``-1``, if ``(p, q)`` is not
+            the sorted pair of ``(original_p, original_q)``, if the generator is
+            invalid (see
+            :func:`~gaknot.invariants.cyclotomic_discriminant.normalize_cabling_generator`),
+            or if ``source_component`` or ``source_layer`` is negative.
+
+    Examples:
+        The companion stage of the cable ``T(2,3; 5,31)`` is scaled by the
+        outer winding ``5``::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, algebraic_cabling_coordinates
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (5, 31)])
+            sage: terms = algebraic_cabling_coordinates(K).expanded_terms
+            sage: [(term.generator, term.source_layer) for term in terms]
+            [((1, 5, 31), 1), ((5, 2, 3), 0)]
     """
 
     sign: Integer
@@ -133,7 +162,11 @@ class CablingExpansionTerm:
 
     @property
     def generator(self):
-        """Return the normalized generator triple ``(M, p, q)``."""
+        """Return the normalized generator triple ``(M, p, q)``.
+
+        Returns:
+            tuple: ``(M, p, q)`` with ``p < q``.
+        """
         return (self.M, self.p, self.q)
 
 
@@ -156,6 +189,33 @@ class AlgebraicCablingCoordinates:
     ``a + 0 == a`` and ``1 * a == a`` hold regardless of whether ``a`` was
     extracted from a knot or built from formal terms; ``expanded_terms`` is
     retained for provenance inspection.
+
+    The coordinates form an abelian group: ``c + d``, ``c - d``, ``-c`` and
+    ``k * c`` for an integer ``k`` act on ``coordinates``, and the result keeps
+    no ``expanded_terms``.  ``len(c)``, iteration and indexing go over the
+    ``((M, p, q), coefficient)`` pairs.
+
+    Attributes:
+        coordinates: Sorted tuple of ``((M, p, q), coefficient)`` pairs with
+            nonzero coefficients.
+        expanded_terms: Tuple of :class:`CablingExpansionTerm` records the
+            coordinates were collected from, or ``()`` for formal input.
+
+    Examples:
+        Coordinates of a knot, and arithmetic with formal coordinates::
+
+            sage: from gaknot import AlgebraicCablingCoordinates, GeneralizedAlgebraicKnot
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (5, 31)])
+            sage: c = AlgebraicCablingCoordinates.from_knot(K)
+            sage: c.terms
+            ((1, (1, 5, 31)), (1, (5, 2, 3)))
+            sage: c.level, c.candidate_primes, c.supported_cyclotomic_indices
+            (930, (2, 3, 5, 31), (6, 30, 155))
+            sage: a = AlgebraicCablingCoordinates.from_terms({(1, 2, 3): 1, (1, 2, 5): -1})
+            sage: (2 * a).coordinates
+            (((1, 2, 3), 2), ((1, 2, 5), -2))
+            sage: (a - a).is_zero
+            True
     """
 
     coordinates: tuple = ()
@@ -227,7 +287,25 @@ class AlgebraicCablingCoordinates:
 
     @classmethod
     def from_terms(cls, terms_or_mapping):
-        """Construct collected coordinates from a dict or pair sequence."""
+        """Construct collected coordinates from a dict or pair sequence.
+
+        Args:
+            terms_or_mapping: A dictionary ``{(M, p, q): coefficient}``, or a
+                sequence of ``(coefficient, (M, p, q))`` or
+                ``((M, p, q), coefficient)`` pairs.  Torus pairs may be given in
+                either order; equal generators are added together.
+
+        Returns:
+            AlgebraicCablingCoordinates: The collected coordinates, with no
+            ``expanded_terms``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import AlgebraicCablingCoordinates
+                sage: AlgebraicCablingCoordinates.from_terms([(1, (1, 3, 2)), ((1, 2, 5), -1)]).coordinates
+                (((1, 2, 3), 1), ((1, 2, 5), -1))
+        """
         mapping = collect_coordinate_mapping(terms_or_mapping)
         return cls(
             coordinates=tuple(mapping.items()),
@@ -236,7 +314,20 @@ class AlgebraicCablingCoordinates:
 
     @classmethod
     def from_expanded_terms(cls, expanded_terms):
-        """Construct collected coordinates and retain provenance from expansion terms."""
+        """Construct collected coordinates and retain provenance from expansion terms.
+
+        Args:
+            expanded_terms: A list or tuple of :class:`CablingExpansionTerm`
+                records.
+
+        Returns:
+            AlgebraicCablingCoordinates: The signed sum of the records'
+            generators, keeping the records as ``expanded_terms``.
+
+        Raises:
+            TypeError: If ``expanded_terms`` is not a list or tuple of
+                :class:`CablingExpansionTerm` records.
+        """
         if not isinstance(expanded_terms, (list, tuple)):
             raise TypeError(
                 "expanded_terms must be a list or tuple of CablingExpansionTerm."
@@ -262,7 +353,19 @@ class AlgebraicCablingCoordinates:
 
     @classmethod
     def from_knot(cls, knot):
-        """Extract collected coordinates and expansion provenance from a knot."""
+        """Extract collected coordinates and expansion provenance from a knot.
+
+        Args:
+            knot: A :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
+
+        Returns:
+            AlgebraicCablingCoordinates: The knot's collected coordinates, with
+            one expansion term per cabling stage.
+
+        Raises:
+            TypeError: If ``knot`` is not a
+                :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot`.
+        """
         from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 
         if not isinstance(knot, GeneralizedAlgebraicKnot):
@@ -321,7 +424,16 @@ class AlgebraicCablingCoordinates:
         return dict(self.coordinates)
 
     def coefficient_of(self, M, p, q):
-        """Return the coefficient of ``(M, min(p,q), max(p,q))``."""
+        """Return the coefficient of ``(M, min(p,q), max(p,q))``.
+
+        Args:
+            M: Outer winding product.
+            p: A torus parameter.
+            q: The other torus parameter; ``p`` and ``q`` may be in either order.
+
+        Returns:
+            Integer: The coefficient, or ``0`` if the generator does not occur.
+        """
         key = normalize_cabling_generator(M, p, q)
         for triple, coeff in self.coordinates:
             if triple == key:
@@ -329,7 +441,25 @@ class AlgebraicCablingCoordinates:
         return Integer(0)
 
     def cable(self, k):
-        r"""Apply the cabling operator :math:`\Psi_k(e_{M;p,q}) = e_{kM;p,q}`."""
+        r"""Apply the cabling operator :math:`\Psi_k(e_{M;p,q}) = e_{kM;p,q}`.
+
+        Args:
+            k: Positive integer multiplier.
+
+        Returns:
+            AlgebraicCablingCoordinates: The coordinates with every ``M``
+            multiplied by ``k``.
+
+        Raises:
+            ValueError: If ``k < 1``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import AlgebraicCablingCoordinates
+                sage: AlgebraicCablingCoordinates.from_terms({(1, 2, 3): 1}).cable(5).coordinates
+                (((5, 2, 3), 1),)
+        """
         k = _validated_integer(k, "k")
         if k < 1:
             raise ValueError(f"Cabling multiplier k must be >= 1. Got {k}.")
@@ -499,6 +629,32 @@ def algebraic_cabling_coordinates(knot_or_terms):
     * a coordinate dictionary ``{(M, p, q): c, ...}`` or sequence of
       ``(c, (M, p, q))`` / ``((M, p, q), c)`` pairs (including empty ``[]`` or
       ``{}``).
+
+    Args:
+        knot_or_terms: Any of the inputs listed above.
+
+    Returns:
+        AlgebraicCablingCoordinates: The collected coordinates.  Knots and
+        knot descriptions keep their expansion terms as provenance.
+
+    Raises:
+        TypeError: If the input is none of the accepted kinds.
+
+    Examples:
+        The README knot ``J``: the cable ``T(2,3; 5,31)`` contributes
+        ``(1,5,31)`` and ``(5,2,3)``, and ``(1,5,31)`` cancels against
+        ``-T(5,31)``::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, algebraic_cabling_coordinates
+            sage: J = GeneralizedAlgebraicKnot([(1, [(2, 3)]), (1, [(2, 5)]), (1, [(3, 5)]),
+            ....:     (-1, [(5, 6)]), (1, [(2, 3), (5, 31)]), (-1, [(5, 31)])])
+            sage: c = algebraic_cabling_coordinates(J)
+            sage: c.terms
+            ((1, (1, 2, 3)), (1, (1, 2, 5)), (1, (1, 3, 5)), (-1, (1, 5, 6)), (1, (5, 2, 3)))
+            sage: len(c.expanded_terms)
+            7
+            sage: algebraic_cabling_coordinates({(1, 3, 2): 2}).coordinates
+            (((1, 2, 3), 2),)
     """
     from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 
@@ -533,11 +689,32 @@ def _cached_cabled_torus_jumps(M, p, q):
 
 
 def signature_from_cabling_coordinates(knot_or_terms):
-    r"""Compute the exact :class:`SignatureFunction` from collected coordinates.
+    r"""Compute the exact :class:`~gaknot.invariants.signature.SignatureFunction` from collected coordinates.
 
     Because formally cancelling cabling stages disappear when coordinates are
     collected, computing jumps from ``coordinates`` avoids redundant jump
     expansions while remaining mathematically identical to ``knot.signature()``.
+
+    Args:
+        knot_or_terms: Anything :func:`algebraic_cabling_coordinates`
+            accepts.
+
+    Returns:
+        SignatureFunction: The Levine--Tristram signature function of the
+        coordinates.
+
+    Raises:
+        TypeError: If the input is none of the accepted kinds.
+
+    Examples:
+        ::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, signature_from_cabling_coordinates
+            sage: signature_from_cabling_coordinates({(1, 2, 3): 1})(1/2)
+            -2
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: signature_from_cabling_coordinates(K) == K.signature()
+            True
     """
     coords = algebraic_cabling_coordinates(knot_or_terms)
     combined = {}
@@ -635,7 +812,31 @@ def _primary_evidence(d, contributing, primes):
 
 @dataclass(frozen=True)
 class PrimaryConcordanceComponent:
-    r"""Diagnostic and certificate data for one supported cyclotomic index ``d``."""
+    r"""Diagnostic and certificate data for one supported cyclotomic index ``d``.
+
+    Attributes:
+        d: The cyclotomic index.
+        contributing_coordinates: The ``((M, p, q), coefficient)`` pairs with
+            ``d`` in their support.
+        signed_rank_sum: :math:`s_d(c)`, the sum of the contributing
+            coefficients.
+        reduced_rank: The sum of their absolute values.
+        candidate_primes: Prime divisors of :math:`N(c)`.
+        inert_primes: Candidate primes inert in :math:`F_d/F_{0,d}`.
+        split_primes: Candidate primes that split.
+        ramified_primes: Candidate primes that ramify.
+        valuations_by_prime: ``(ell, valuation_sum)`` pairs, one per candidate
+            prime.
+        term_valuations: Per-generator valuations behind those sums.
+        inert_parities: ``(ell, parity)`` pairs for the inert primes.
+        obstruction_primes: Inert primes with parity ``1``.
+        discriminant: The
+            :class:`~gaknot.invariants.cyclotomic_discriminant.CyclotomicDiscriminantRepresentative`
+            at ``d``, or ``None`` when it was not computed.
+
+    Examples:
+        See :func:`algebraic_concordance_invariants`.
+    """
 
     d: Integer
     contributing_coordinates: tuple
@@ -774,7 +975,7 @@ class AlgebraicConcordanceResult:
             ``"discriminant_norm_obstruction"``, or
             ``"signature_and_discriminants_vanish"``.
         coordinates: Collected :class:`AlgebraicCablingCoordinates`.
-        signature_function: Exact :class:`SignatureFunction` of ``coordinates``.
+        signature_function: Exact :class:`~gaknot.invariants.signature.SignatureFunction` of ``coordinates``.
         signature_is_zero: Whether ``signature_function`` vanishes identically.
         signature_witness: :class:`SignatureJumpWitness` when
             ``not signature_is_zero``, else ``None``.
@@ -1010,7 +1211,19 @@ class AlgebraicConcordanceResult:
         return self.tested_cyclotomic_indices
 
     def discriminant_at(self, d):
-        """Return the :class:`CyclotomicDiscriminantRepresentative` at ``d``."""
+        """Return the :class:`~gaknot.invariants.cyclotomic_discriminant.CyclotomicDiscriminantRepresentative` at ``d``.
+
+        Args:
+            d: A tested cyclotomic index.
+
+        Returns:
+            CyclotomicDiscriminantRepresentative: The stored representative.
+
+        Raises:
+            ValueError: If the result was computed without
+                ``include_discriminants=True``.
+            KeyError: If no representative is stored for ``d``.
+        """
         if self.discriminants is None:
             raise ValueError(
                 "Exact discriminants were not computed; pass include_discriminants=True."
@@ -1045,6 +1258,52 @@ def algebraic_concordance_invariants(
     5. Return order ``2`` with ``obstruction_pairs`` if any parity is ``1``,
        or order ``1`` with ``reason="signature_and_discriminants_vanish"`` if
        all vanish.
+
+    Args:
+        knot_or_terms: Anything :func:`algebraic_cabling_coordinates`
+            accepts.
+        include_discriminants: Whether to compute the exact discriminant
+            representatives as well (keyword only, default ``False``).
+
+    Returns:
+        AlgebraicConcordanceResult: The decision and its certificate.
+
+    Raises:
+        TypeError: If the input is none of the accepted kinds.
+        ArithmeticError: If an internal consistency check fails.
+
+    Examples:
+        The README knot ``J`` has zero signature function but order two,
+        and ``J # J`` is algebraically slice::
+
+            sage: from gaknot import GeneralizedAlgebraicKnot, algebraic_concordance_invariants
+            sage: J = GeneralizedAlgebraicKnot([(1, [(2, 3)]), (1, [(2, 5)]), (1, [(3, 5)]),
+            ....:     (-1, [(5, 6)]), (1, [(2, 3), (5, 31)]), (-1, [(5, 31)])])
+            sage: result = algebraic_concordance_invariants(J, include_discriminants=True)
+            sage: result.is_algebraically_slice, result.algebraic_order, result.reason
+            (False, 2, 'discriminant_norm_obstruction')
+            sage: result.signature_is_zero, result.tested_cyclotomic_indices
+            (True, (6, 10, 15, 30))
+            sage: result.obstruction_pairs
+            ((6, 5), (10, 3), (30, 3), (30, 5))
+            sage: result.discriminant_at(6).representative
+            720
+            sage: component = result.primary_components[0]
+            sage: component.d, component.inert_parities, component.obstruction_primes
+            (6, ((2, 0), (5, 1)), (5,))
+            sage: algebraic_concordance_invariants(J + J).algebraic_order
+            1
+
+        A nonzero signature function stops the search early::
+
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: result = algebraic_concordance_invariants(K)
+            sage: result.algebraic_order, result.reason
+            (+Infinity, 'nonzero_signature')
+            sage: result.signature_witness
+            SignatureJumpWitness(argument=1/12, half_jump=-1, signature_jump=-2, midpoint_value=-1)
+            sage: algebraic_concordance_invariants(K - K).reason
+            'formal_cancellation'
     """
     coords = algebraic_cabling_coordinates(knot_or_terms)
 
@@ -1162,6 +1421,23 @@ def divisibility_level_generators(N):
 
         \mathscr C_N = \bigoplus_{\substack{(M,p,q)\in\mathcal T \\ Mpq \mid N}}
                        \mathbb Z e_{M;p,q}.
+
+    Args:
+        N: Positive integer level.
+
+    Returns:
+        tuple: The generators ``(M, p, q)`` with ``p < q`` and ``M*p*q``
+        dividing ``N``, in sorted order.
+
+    Raises:
+        ValueError: If ``N < 1``.
+
+    Examples:
+        ::
+
+            sage: from gaknot import divisibility_level_generators
+            sage: divisibility_level_generators(12)
+            ((1, 2, 3), (1, 3, 4), (2, 2, 3))
     """
     N = _validated_integer(N, "N")
     if N < 1:
@@ -1193,6 +1469,34 @@ class AlgebraicConcordanceLatticeResult:
       satisfying :math:`2L \subseteq A \subseteq L`,
       :math:`\operatorname{rank}_{\mathbb Z} A = \operatorname{rank}_{\mathbb Z} L = r`,
       :math:`[L:A] = 2^s`, and :math:`\dim_{\mathbb F_2}(A/2L) = r - s`.
+
+    Attributes:
+        level: The level ``N``, or the least common multiple of ``M*p*q``
+            over explicit generators.
+        generators: The generators :math:`t_1, \ldots, t_m`.
+        jump_arguments: The arguments indexing the rows of ``jump_matrix``.
+        jump_matrix: The jump matrix :math:`J`, one column per generator.
+        signature_kernel_basis_matrix: A basis of :math:`L`, as columns.
+        signature_kernel_vectors: That basis, as
+            :class:`AlgebraicCablingCoordinates`.
+        inert_pairs: The inert pairs ``(d, ell)`` indexing the parity map.
+        parity_matrix: The parity map on all generators, over
+            :math:`\mathbb F_2`.
+        restricted_parity_matrix: The parity map restricted to :math:`L`.
+        signature_kernel_rank: :math:`r`.
+        parity_rank: :math:`s`.
+        slice_lattice_rank: The rank of :math:`A`, equal to :math:`r`.
+        slice_lattice_index: :math:`[L:A] = 2^s`.
+        mod_2_kernel_dimension: :math:`\dim_{\mathbb F_2}(A/2L) = r - s`.
+        slice_lattice_basis_matrix: A basis of :math:`A`, as columns.
+        slice_lattice_vectors: That basis, as
+            :class:`AlgebraicCablingCoordinates`.
+
+    Raises:
+        ValueError: If the ranks and index are inconsistent.
+
+    Examples:
+        See :func:`algebraic_concordance_lattice`.
     """
 
     level: Integer
@@ -1268,6 +1572,38 @@ def algebraic_concordance_lattice(generators_or_level):
     ``generators_or_level`` may be either a positive integer divisibility level
     ``N`` (selecting :func:`divisibility_level_generators`) or an explicit
     iterable of ``(M, p, q)`` triples.
+
+    Args:
+        generators_or_level: A positive integer level ``N``, or a sequence of
+            ``(M, p, q)`` triples.
+
+    Returns:
+        AlgebraicConcordanceLatticeResult: The lattices :math:`L` and
+        :math:`A`.
+
+    Raises:
+        TypeError: If the argument is neither an integer nor a sequence.
+        ValueError: If a generator is not a triple ``(M, p, q)``, or the level
+            is not positive.
+        ArithmeticError: If an internal consistency check fails.
+
+    Examples:
+        At level ``30`` the signature kernel is spanned by the README knot
+        ``J``, which has order two, so the slice lattice is spanned by
+        ``2J``::
+
+            sage: from gaknot import algebraic_concordance_lattice
+            sage: lattice = algebraic_concordance_lattice(30)
+            sage: len(lattice.generators), lattice.signature_kernel_rank, lattice.parity_rank
+            (9, 1, 1)
+            sage: lattice.slice_lattice_index
+            2
+            sage: lattice.signature_kernel_vectors[0].terms
+            ((1, (1, 2, 3)), (1, (1, 2, 5)), (1, (1, 3, 5)), (-1, (1, 5, 6)), (1, (5, 2, 3)))
+            sage: lattice.slice_lattice_vectors[0].terms
+            ((2, (1, 2, 3)), (2, (1, 2, 5)), (2, (1, 3, 5)), (-2, (1, 5, 6)), (2, (5, 2, 3)))
+            sage: algebraic_concordance_lattice(12).signature_kernel_rank
+            0
     """
     if _is_integer(generators_or_level):
         level = _validated_integer(generators_or_level, "level")
