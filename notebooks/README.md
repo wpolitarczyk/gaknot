@@ -17,6 +17,7 @@ objects introduced earlier.
 | [`08_algebraic_sliceness_and_discriminants.ipynb`](08_algebraic_sliceness_and_discriminants.ipynb) | Collected cabling coordinates, the three algebraic-concordance orders (`1`, `2`, `Infinity`), local unramified inert-prime valuation parities, the level-30 relation `R_30` and its cabling dichotomy, optional exact cyclotomic discriminants, Yanagida's ordinary Blanchfield backend, and saturated relation lattices |
 | [`09_twisted_sliceness.ipynb`](09_twisted_sliceness.ipynb) | The twisted Alexander sliceness criterion in prime-power degrees, the certified obstruction for the Hedden--Kirk--Livingston knot, a ribbon control, deck invariance, several degrees, and optional logging |
 | [`10_comparing_obstructions.ipynb`](10_comparing_obstructions.ipynb) | A survey that runs every obstruction in the package (signatures, algebraic concordance, Gilmer's Casson--Gordon bound, twisted Alexander sliceness) on one set of knots and compares what each one detects |
+| [`11_characters_deck_action_and_blocks.ipynb`](11_characters_deck_action_and_blocks.ipynb) | The finite algebra under notebook 09: primary character spaces, the deck matrix, lines, cyclic subgroups and deck orbits, the blocks of the deck action, the parity test for invariant metabolizers, and user-supplied linking forms |
 
 For the formulas behind notebooks 02 and 07, see the
 [mathematical note](../notes/ga-torsion.tex); notebook 09 follows the
