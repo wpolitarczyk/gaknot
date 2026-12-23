@@ -53,11 +53,12 @@ A \emph{metabolizer} is a subgroup $L\subset H$ with $L=L^\perp$, and it is \emp
 
 Let $\chi:H\to\Q/\Z$ be a character whose image has order $m$, and put $\zeta_m=\exp(2\pi i/m)$, $F=\Q(\zeta_m)$ and $R=F[t^{\pm1}]$.
 The character defines a metabelian representation $\alpha(n,\chi)$ of the knot group on $R^n$, recalled in Section~\ref{sec:field}.
-For the zero surgery $M_K$, the \emph{twisted Alexander polynomial} of $\chi$ is the order of twisted first homology,
+For the zero surgery $M_K$, the \emph{twisted Alexander polynomial} of $\chi$, in the sense of Kirk and Livingston \cite{KL}, is the order of twisted first homology,
 \[
  P_\chi=\ord_R H_1(M_K;R^n_{\alpha(n,\chi)}).
 \]
 This module is torsion (Section~\ref{sec:square}), so $P_\chi\ne0$, and we normalize $P_\chi$ to its unique monic polynomial representative with nonzero constant term.
+For twisted Alexander polynomials in general and their relation to Reidemeister torsion see \cite{Wa,Ki,FV}.
 Throughout, $\doteq$ denotes equality up to a factor $ct^j$ with $c\in F^\times$ and $j\in\Z$.
 
 \subsection{The theorem}
@@ -68,11 +69,12 @@ If a GA-knot $K$ is slice, then for every prime power $n>1$ there is an $s$-inva
 \]
 for every nonzero character $\chi$ of prime-power order vanishing on $L$.
 This includes characters of $2$-power order.
-The same conclusion holds for $2$-solvable GA-knots.
+The same conclusion holds for $2$-solvable GA-knots, in the sense of \cite{COT}.
 \end{thm}
 
 The proof occupies Sections~\ref{sec:field}--\ref{sec:square}.
 The topological input is the metabolicity theorem of Miller and Powell \cite{MP}: for characters vanishing on a suitable metabolizer, the twisted Blanchfield form is metabolic, so $P_\chi$ is a norm $ff^\#$ over a possibly larger cyclotomic field.
+Twisted Alexander polynomials were first used in this way by Kirk and Livingston \cite{KL,KL2} and by Herald, Kirk and Livingston \cite{HeKL}.
 For a general knot a norm need not be a square, and the coefficient field matters.
 The additional fact for GA-knots is that every root of $P_\chi$ is a root of unity (Lemma~\ref{lem:support}); for such polynomials, being a norm over any conjugation-stable extension of $F$ is equivalent to being a square over $F$ (Proposition~\ref{prop:square}).
 
@@ -150,7 +152,7 @@ Choosing an arbitrary lift of a residue modulo $q^a$ would instead change the ch
 
 \section{From torsion to roots of unity}\label{sec:roots}
 We recall the ingredients of \cite[Propositions~1--4]{GA}, keeping track of all possible zeros and poles.
-Write $E$ and $S$ for the exterior and zero-surgery torsions, respectively.
+Write $E$ and $S$ for the exterior and zero-surgery Reidemeister torsions, respectively; see \cite{Tu86,Tu01} for background.
 The filling solid torus has core holonomy $A$, so
 \[
  D=\det(A-I)=(-1)^{n-1}(t-1),\qquad S\doteq E/D .
@@ -211,7 +213,7 @@ The exterior order $P_X$ and the surgery order $P_\chi$ satisfy
 Indeed, the meridian coinvariants have one generator, killed by $t-1$.
 A nonzero character gives a commutator with a nonidentity diagonal entry, which kills that generator by a scalar unit, so $H_0$ has order $D^\epsilon$.
 The exterior has a two-dimensional spine, so its twisted $H_2$ is free and torsion, hence zero.
-For the surgery, $H_3$ vanishes for the same reason, as a torsion submodule of the free top chain module, and $H_2$ has the conjugate order of $H_0$ by duality and universal coefficients.
+For the surgery, $H_3$ vanishes for the same reason, as a torsion submodule of the free top chain module, and $H_2$ has the conjugate order of $H_0$ by Milnor's duality \cite{Mi62} and universal coefficients.
 The identities then follow from the torsion as in \cite[Proposition~4]{GA}.
 In particular, Lemma~\ref{lem:support} applies to $P_\chi$.
 
@@ -572,21 +574,21 @@ since precisely the second coordinate shifts the trefoil pair on the $15$ side.
 All four lines fail, so by Corollary~\ref{cor:dual} the knot $J$ is not slice, and no linking matrix was needed.
 
 \begingroup\small
-\begin{thebibliography}{HKL}
+\begin{thebibliography}{HeKL}
 \bibitem[BCP]{BCP}
 M.~Borodzik, A.~Conway and W.~Politarczyk,
 \href{https://doi.org/10.1017/S0017089524000077}{Twisted Blanchfield pairings and twisted signatures III: Applications},
 Glasg. Math. J. \textbf{66} (2024), 501--540.
+\bibitem[COT]{COT} T.~D. Cochran, K.~E. Orr and P.~Teichner, \href{https://doi.org/10.4007/annals.2003.157.433}{Knot concordance, Whitney towers and $L^2$-signatures}, Ann. of Math. (2) \textbf{157} (2003), 433--519.
+\bibitem[FV]{FV} S.~Friedl and S.~Vidussi, \href{https://doi.org/10.1007/978-3-642-15637-3_3}{A survey of twisted Alexander polynomials}, in \emph{The Mathematics of Knots}, Contrib. Math. Comput. Sci. \textbf{1}, Springer, Heidelberg, 2011, 45--94; \href{https://arxiv.org/abs/0905.0591}{arXiv:0905.0591}.
 \bibitem[GA]{GA}
 \emph{Metabelian Alexander torsion of GA-knots}, accompanying project note, \texttt{notes/ga-torsion.tex}.
-\bibitem[HKL]{HKL}
-M.~Hedden, P.~Kirk and C.~Livingston,
-\href{https://doi.org/10.4171/JEMS/330}{Non-slice linear combinations of algebraic knots},
-J. Eur. Math. Soc. \textbf{14} (2012), 1181--1208.
-\bibitem[KL]{KL}
-P.~Kirk and C.~Livingston,
-\href{https://doi.org/10.1016/S0040-9383(98)00039-1}{Twisted Alexander invariants, Reidemeister torsion, and Casson--Gordon invariants},
-Topology \textbf{38} (1999), 635--661.
+\bibitem[HeKL]{HeKL} C.~Herald, P.~Kirk and C.~Livingston, \href{https://doi.org/10.1007/s00209-009-0548-1}{Metabelian representations, twisted Alexander polynomials, knot slicing, and mutation}, Math. Z. \textbf{265} (2010), 925--949.
+\bibitem[HKL]{HKL} M.~Hedden, P.~Kirk and C.~Livingston, \href{https://doi.org/10.4171/JEMS/330}{Non-slice linear combinations of algebraic knots}, J. Eur. Math. Soc. \textbf{14} (2012), 1181--1208.
+\bibitem[Ki]{Ki} T.~Kitano, \href{https://doi.org/10.2140/pjm.1996.174.431}{Twisted Alexander polynomial and Reidemeister torsion}, Pacific J. Math. \textbf{174} (1996), 431--442.
+\bibitem[KL1]{KL} P.~Kirk and C.~Livingston, \href{https://doi.org/10.1016/S0040-9383(98)00039-1}{Twisted Alexander invariants, Reidemeister torsion, and Casson--Gordon invariants}, Topology \textbf{38} (1999), 635--661.
+\bibitem[KL2]{KL2} P.~Kirk and C.~Livingston, \href{https://doi.org/10.1016/S0040-9383(98)00040-8}{Twisted knot polynomials: inversion, mutation and concordance}, Topology \textbf{38} (1999), 663--671.
+\bibitem[Mi1]{Mi62} J.~Milnor, \href{https://doi.org/10.2307/1970268}{A duality theorem for Reidemeister torsion}, Ann. of Math. (2) \textbf{76} (1962), 137--147.
 \bibitem[MP]{MP}
 A.~N.~Miller and M.~Powell,
 \href{https://msp.org/agt/2018/18-6/agt-v18-n6-p09-p.pdf}{Symmetric chain complexes, twisted Blanchfield pairings and knot concordance},
@@ -595,6 +597,9 @@ Algebr. Geom. Topol. \textbf{18} (2018), 3425--3476.
 W.~Politarczyk,
 \href{https://arxiv.org/abs/2612.12781}{Rigidity of linking forms of higher branched covers},
 arXiv:2612.12781 (2026).
+\bibitem[Tu1]{Tu86} V.~G. Turaev, \href{https://doi.org/10.1070/RM1986v041n01ABEH003204}{Reidemeister torsion in knot theory}, Russian Math. Surveys \textbf{41} (1986), no.~1, 119--182.
+\bibitem[Tu2]{Tu01} V.~Turaev, \href{https://doi.org/10.1007/978-3-0348-8321-4}{Introduction to Combinatorial Torsions}, Lectures in Mathematics ETH Z\"urich, Birkh\"auser, Basel, 2001.
+\bibitem[Wa]{Wa} M.~Wada, \href{https://doi.org/10.1016/0040-9383(94)90013-2}{Twisted Alexander polynomial for finitely presentable groups}, Topology \textbf{33} (1994), 241--256.
 \end{thebibliography}
 \endgroup
 \end{document}
