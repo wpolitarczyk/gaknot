@@ -417,6 +417,8 @@ So reducing a metabolizer modulo $q$ does not halve the dimension in general.
 
 \subsection{Blocks of the deck action}
 The candidates $\Xi$ can be cut down further using the deck action alone.
+This subsection summarizes, in the notation of this note, results from the author's paper \cite{Pol} on deck-equivariant linking forms of branched covers, where the roles of the primes $p$ and $q$ are exchanged.
+The block decomposition below, the vanishing of the $t-1$ block, the parity criterion for invariant metabolizers and the rigidity of invariant forms all come from there; we include short proofs of the statements we use, so that the subsection can be read on its own.
 Since $q\ne p$, the polynomial $t^n-1$ is separable modulo $q$.
 Its monic irreducible factors $f_u$ lift to $\Z_q[t]$, and the ring $\Lambda=\Z_q[t]/(t^n-1)$ splits as a product of unramified discrete valuation rings $O_u=\Z_q[t]/(f_u)$, with residue fields $\F_u=\F_q[t]/(f_u)$ of degree $d_u$ over $\F_q$.
 Let $\varepsilon_u\in\Lambda$ be the corresponding idempotents.
@@ -431,7 +433,7 @@ On a self-dual factor other than $t\pm1$ the involution induced on $\F_u$ is non
 Letting $t$ act on $H_q$ by $s$ gives $H_q=\bigoplus_u H_u$, with $H_u=\varepsilon_u(s)H_q$ a finite $O_u$-module.
 For a finite $O_u$-module $M$ put $\ell(M)=\log_q|M|/d_u$, its length.
 We write $\ell_u=\ell(H_u)$ and call $H_u$ \emph{elementary} if $qH_u=0$, that is, if $H_u$ is an $\F_u$-vector space of dimension $\ell_u$.
-The factor $t-1$ contributes nothing, because $s-1$ is invertible on $H$.
+The factor $t-1$ contributes nothing, because $s-1$ is invertible on $H$ \cite[Lemma~5.2.1]{Pol}.
 Let $C_u\subset\widehat H_q$ be the characters vanishing on every $H_v$ with $v\ne u$; restriction identifies $C_u$ with $\Hom(H_u,\Q/\Z)$, and $\widehat H_q=\bigoplus_u C_u$.
 The projection of $\chi$ to $C_u$ is $\chi\circ\varepsilon_u(s)$, a polynomial in the deck action on characters, so every invariant $\Xi\subset\widehat H_q$ is the direct sum of its parts $\Xi_u=\Xi\cap C_u$.
 
