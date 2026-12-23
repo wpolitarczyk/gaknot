@@ -63,7 +63,7 @@ def test_large_primary_part_is_decided_from_few_lines():
 
 
 def test_one_sided_ribbon_characters_fail_without_obstructing():
-    """Section 8 control: on T(2,5) # -T(2,5), characters supported on one
+    """Section 7 ribbon control: on T(2,5) # -T(2,5), characters supported on one
     summand fail the square test, but the diagonal metabolizer passes."""
     knot = Knot.torus_knot(2, 5)
     record = twisted_sliceness_obstruction(knot + (-knot), 2).record(5)
