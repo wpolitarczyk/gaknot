@@ -80,3 +80,49 @@ fails the build), and the notes are built as PDFs when
 `.sage` source on GitHub. The `Documentation` workflow builds the site and
 runs `make doctest` for every push and pull request to `master`, and deploys
 the site from `master` to GitHub Pages.
+
+## Releasing
+
+Releases are published by the `Release` workflow when a tag `vX.Y.Z` is
+pushed on a commit of `master`. To make a release:
+
+1. Set the version `X.Y.Z` in `pyproject.toml`, in `__version__` in
+   `src/gaknot/__init__.py`, and in the suggested citation in `README.md`.
+2. Rename the `Unreleased` section of `CHANGELOG.md` to `X.Y.Z - DATE`, and
+   start a new empty `Unreleased` section above it.
+3. Merge these changes into `master`, then tag the merged commit and push
+   the tag:
+
+   ```bash
+   git switch master && git pull
+   git tag -a vX.Y.Z -m "gaknot X.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+Before tagging, `python3 scripts/release_check.py vX.Y.Z` runs the same
+consistency checks as the workflow. The workflow then:
+
+- checks that the tagged commit is on `master` and that the tag, the three
+  versions and the changelog section agree;
+- runs the test suite in the Sage container, builds the sdist and the wheel,
+  and checks them with `twine`;
+- publishes the distributions to PyPI through trusted publishing;
+- creates a GitHub release named after the version, with the changelog
+  section as its notes and the distributions attached.
+
+A version can be uploaded to PyPI only once, so a failed check stops the
+workflow before anything is published. Pull requests that change the
+packaging, and manual runs of the workflow, build and check the
+distributions without publishing them.
+
+Publishing needs a one-time setup on PyPI. Under *Your account → Publishing*,
+add a trusted publisher for the project `gaknot` with owner `wpolitarczyk`,
+repository `gaknot`, workflow `release.yml` and environment `pypi`. Before
+the first release this is a *pending* publisher, which creates the project on
+its first upload. The `pypi` environment is created on GitHub when the
+workflow first uses it; adding required reviewers to it in the repository
+settings makes each upload wait for an approval.
+
+The wheel contains the preparsed Python modules and runs on any platform, but
+it needs a SageMath installation: install it with `sage -pip install gaknot`.
+

@@ -48,11 +48,11 @@ The documentation at <https://wpolitarczyk.github.io/gaknot/> contains:
   with worked examples, starting from
   [installation and first steps](https://wpolitarczyk.github.io/gaknot/guide/getting-started.html);
 - the [tutorial notebooks](https://wpolitarczyk.github.io/gaknot/tutorials/index.html), also in
-  [`notebooks/`](notebooks/);
+  [`notebooks/`](https://github.com/wpolitarczyk/gaknot/tree/master/notebooks);
 - the [API reference](https://wpolitarczyk.github.io/gaknot/reference/index.html), generated from the
   docstrings;
 - the [mathematical notes](https://wpolitarczyk.github.io/gaknot/notes.html) behind the twisted Alexander
-  calculations and the sliceness obstructions, also in [`notes/`](notes/);
+  calculations and the sliceness obstructions, also in [`notes/`](https://github.com/wpolitarczyk/gaknot/tree/master/notes);
 - the [references](https://wpolitarczyk.github.io/gaknot/references.html) and the
   [changelog](https://wpolitarczyk.github.io/gaknot/changelog.html).
 
@@ -104,8 +104,9 @@ make docs       # the documentation, into docs/_build/html
 make notebooks  # run every tutorial notebook in a fresh kernel
 ```
 
-See the [development guide](https://wpolitarczyk.github.io/gaknot/guide/development.html) for the project
-layout, test options, and how the documentation is built and deployed.
+See the [development guide](https://wpolitarczyk.github.io/gaknot/guide/development.html)
+for the project layout, test options, how the documentation is built and
+deployed, and how releases are published to PyPI from version tags.
 
 ## Citing `gaknot`
 

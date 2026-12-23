@@ -7,6 +7,16 @@ possible invariant for every generalized algebraic knot.
 
 ## Unreleased
 
+### Packaging and releases
+
+- Publish releases with a `Release` workflow. Pushing a tag `vX.Y.Z` on a
+  commit of `master` checks that the tag matches the version in
+  `pyproject.toml`, `gaknot.__version__`, the README citation and a
+  changelog section, runs the tests, builds and checks the sdist and the
+  wheel, publishes them to PyPI through trusted publishing, and creates a
+  GitHub release with the changelog section as its notes. The checks are
+  also available as `scripts/release_check.py`.
+
 ## 1.3.0 - 2026-12-23
 
 ### Twisted Alexander sliceness obstructions
