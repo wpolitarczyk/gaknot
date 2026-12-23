@@ -943,9 +943,13 @@ also be a pytest node id, for example
 only one test function should run.
 
 The documentation is built by Sphinx, which ships with Sage, from `docs/`.
-Its API reference is generated from the docstrings, which use Google-style
-sections and `sage:` examples. Warnings fail the build, and each documented
-object links to its `.sage` source on GitHub.
+It also needs `myst-nb` (listed in `environment.yml` and as the `docs` extra),
+which reads Markdown pages and notebooks. Its API reference is generated from
+the docstrings, which use Google-style sections and `sage:` examples. The
+guide pages take their text from this README, the tutorials are the notebooks
+without their outputs, and the notes are built as PDFs when `latexmk` is
+installed. Warnings fail the build, and each documented object links to its
+`.sage` source on GitHub.
 
 ## Citing `gaknot`
 

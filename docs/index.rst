@@ -8,11 +8,15 @@ characters, twisted Alexander polynomials, metabelian twisted signatures,
 Casson--Gordon signatures, four-genus bounds, algebraic concordance, and
 twisted Alexander obstructions to sliceness.
 
-The package is written in SageMath. Installation, a tutorial overview and the
-bibliography are in the `README <https://github.com/wpolitarczyk/gaknot#readme>`_.
+The package is written in SageMath. Start with :doc:`guide/getting-started`;
+the source is on `GitHub <https://github.com/wpolitarczyk/gaknot>`__.
 
 .. toctree::
    :maxdepth: 2
 
+   guide/index
+   tutorials/index
    reference/index
+   notes
    references
+   changelog

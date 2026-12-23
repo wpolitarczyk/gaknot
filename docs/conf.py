@@ -8,6 +8,9 @@ files; ``make docs`` runs ``make build`` for this.
 import difflib
 import functools
 import inspect
+import json
+import os
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -42,9 +45,21 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx.ext.mathjax",
     "sphinx.ext.linkcode",
+    "myst_nb",
 ]
 
 exclude_patterns = ["_build"]
+
+# -- Markdown and notebooks ---------------------------------------------------
+#
+# The guide, the tutorials and the changelog are Markdown, read by MyST.
+# Their text is not copied into ``docs/``: the guide pages and the changelog
+# hold markers that ``expand_markers`` replaces with sections of the README
+# and with CHANGELOG.md, and ``generate_tutorials`` copies the notebooks into
+# ``docs/tutorials/`` (ignored by git) without their outputs.
+
+myst_enable_extensions = ["dollarmath"]
+nb_execution_mode = "off"
 templates_path = []
 
 # Docstrings use Google-style sections, rendered by napoleon.
@@ -254,6 +269,10 @@ class GaknotModuleDirective(SphinxDirective):
 
 import re
 
+from sphinx.util import logging
+
+logger = logging.getLogger(__name__)
+
 
 def _markdown_inline_to_rest(text):
     """Convert the inline Markdown used in the README bibliography to reST."""
@@ -295,7 +314,174 @@ class GaknotBibliographyDirective(SphinxDirective):
         return self.parse_text_to_nodes("\n".join(lines))
 
 
+# -- Guide, tutorials, notes and changelog -------------------------------------
+
+DOCS = ROOT / "docs"
+TUTORIALS = DOCS / "tutorials"
+NOTES_PDF = DOCS / "_build" / "notes"
+NOTES = {
+    "ga-torsion": "Metabelian Alexander torsion of GA-knots",
+    "ga-twisted-sliceness": "Twisted Alexander obstructions to sliceness for GA-knots",
+}
+
+
+def _blob(path, anchor=""):
+    """Return the GitHub URL of a repository file at the documented commit."""
+    return f"{GITHUB}/blob/{_revision()}/{path}{anchor}"
+
+
+def _rewrite_links(text, source, document):
+    """Point the relative links of a Markdown file at the documentation.
+
+    ``source`` is the repository path of the file the text comes from, and
+    ``document`` the path, relative to ``docs/``, of the page it appears on.
+    Links to notebooks and to the notebook index go to the tutorial pages,
+    links to CHANGELOG.md to the changelog page, and every other relative
+    link to the file on GitHub. Bracketed citation keys in code spans, such
+    as ``[MP18]``, link to the references page.
+    """
+    here = (DOCS / document).parent
+
+    def target(match):
+        url = match.group(1)
+        if re.match(r"[a-z]+:", url):
+            return match.group(0)
+        path, _, anchor = url.partition("#")
+        anchor = f"#{anchor}" if anchor else ""
+        if not path:
+            return f"]({_blob(source, anchor)})"
+        resolved = (ROOT / source).parent.joinpath(path).resolve()
+        relative = resolved.relative_to(ROOT).as_posix()
+        page = None
+        if relative.startswith("notebooks/") and relative.endswith(".ipynb"):
+            page = TUTORIALS / resolved.name
+        elif relative == "notebooks/README.md" and not anchor:
+            page = TUTORIALS / "index.md"
+        elif relative == "CHANGELOG.md" and not anchor:
+            page = DOCS / "changelog.md"
+        if page is not None:
+            return f"]({Path(os.path.relpath(page, here)).as_posix()})"
+        return f"]({_blob(relative.rstrip('/') + ('/' if resolved.is_dir() else ''), anchor)})"
+
+    text = re.sub(r"\]\(([^)\s]+)\)", target, text)
+    references = Path(os.path.relpath(DOCS / "references.rst", here)).as_posix()
+    return re.sub(r"`\[([A-Z][A-Za-z-]*\d*)\]`", rf"[[\1]]({references})", text)
+
+
+def _readme_section(title):
+    """Return the README section with this heading, its heading made ``##``."""
+    lines = (ROOT / "README.md").read_text(encoding="utf-8").split("\n")
+    for start, line in enumerate(lines):
+        match = re.match(r"(#+) (.*)", line)
+        if match and match.group(2).strip() == title:
+            level = len(match.group(1))
+            break
+    else:
+        raise ValueError(f"README has no section titled {title!r}.")
+    end, fenced = len(lines), False
+    for index in range(start + 1, len(lines)):
+        if lines[index].startswith("```"):
+            fenced = not fenced
+        match = None if fenced else re.match(r"(#+) ", lines[index])
+        if match and len(match.group(1)) <= level:
+            end = index
+            break
+    section, fenced = [], False
+    for line in lines[start:end]:
+        if line.startswith("```"):
+            fenced = not fenced
+        match = None if fenced else re.match(r"(#+)( .*)", line)
+        if match:
+            line = "#" * (len(match.group(1)) - level + 2) + match.group(2)
+        section.append(line)
+    return "\n".join(section).strip() + "\n"
+
+
+def _note_link(name):
+    """Return a link to the PDF of a note, or to its source without LaTeX."""
+    pdf = NOTES_PDF / f"{name}.pdf"
+    if pdf.exists():
+        return f"{{download}}`PDF <{pdf.relative_to(DOCS).as_posix()}>` and [LaTeX source]({_blob(f'notes/{name}.tex')})"
+    return f"[LaTeX source]({_blob(f'notes/{name}.tex')}) (the PDF is built when ``latexmk`` is available)"
+
+
+def expand_markers(app, docname, source):
+    """Replace the include markers of a Markdown page (``source-read``).
+
+    ``<!-- readme: Title -->`` becomes that README section,
+    ``<!-- include: PATH -->`` the whole file, and ``<!-- note: NAME -->`` a
+    link to the note's PDF.
+    """
+    document = app.env.doc2path(docname, base=False)
+    if not str(document).endswith(".md"):
+        return
+
+    def replace(match):
+        kind, argument = match.group(1), match.group(2).strip()
+        if kind == "readme":
+            return _rewrite_links(_readme_section(argument), "README.md", document)
+        if kind == "include":
+            text = (ROOT / argument).read_text(encoding="utf-8")
+            return _rewrite_links(text, argument, document)
+        return _note_link(argument)
+
+    source[0] = re.sub(r"<!-- (readme|include|note): (.+?) -->", replace, source[0])
+
+
+def _write_if_changed(path, text):
+    """Write ``text`` to ``path`` unless it already holds exactly that."""
+    if not path.exists() or path.read_text(encoding="utf-8") != text:
+        path.write_text(text, encoding="utf-8")
+
+
+def generate_tutorials(app):
+    """Copy the notebooks into ``docs/tutorials/`` without their outputs.
+
+    Code cells lose their outputs and execution counts, so the pages show
+    the code as committed. Markdown links are rewritten as for the guide,
+    and the notebook index becomes ``tutorials/index.md``.
+    """
+    TUTORIALS.mkdir(exist_ok=True)
+    names = []
+    for path in sorted((ROOT / "notebooks").glob("*.ipynb")):
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        for cell in notebook["cells"]:
+            if cell["cell_type"] == "code":
+                cell["outputs"], cell["execution_count"] = [], None
+            elif cell["cell_type"] == "markdown":
+                text = "".join(cell["source"]) if isinstance(cell["source"], list) else cell["source"]
+                cell["source"] = _rewrite_links(text, f"notebooks/{path.name}", f"tutorials/{path.name}")
+        _write_if_changed(TUTORIALS / path.name, json.dumps(notebook, indent=1, ensure_ascii=False) + "\n")
+        names.append(path.stem)
+    index = (ROOT / "notebooks" / "README.md").read_text(encoding="utf-8")
+    index = _rewrite_links(index, "notebooks/README.md", "tutorials/index.md")
+    index += "\n```{toctree}\n:hidden:\n\n" + "\n".join(names) + "\n```\n"
+    _write_if_changed(TUTORIALS / "index.md", index)
+
+
+def build_notes(app):
+    """Build the PDFs of the notes with ``latexmk``, when it is installed."""
+    if shutil.which("latexmk") is None:
+        logger.info("latexmk not found: the notes page links to the LaTeX sources.")
+        return
+    NOTES_PDF.mkdir(parents=True, exist_ok=True)
+    for name in NOTES:
+        tex, pdf = ROOT / "notes" / f"{name}.tex", NOTES_PDF / f"{name}.pdf"
+        if pdf.exists() and pdf.stat().st_mtime >= tex.stat().st_mtime:
+            continue
+        result = subprocess.run(
+            ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error",
+             f"-outdir={NOTES_PDF}", str(tex)],
+            cwd=tex.parent, capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            logger.warning(f"latexmk failed on notes/{name}.tex:\n{result.stdout[-2000:]}")
+
+
 def setup(app):
+    app.connect("builder-inited", generate_tutorials)
+    app.connect("builder-inited", build_notes)
+    app.connect("source-read", expand_markers)
     app.add_autodocumenter(GaknotModuleDocumenter, override=True)
     app.add_directive("gaknot-module", GaknotModuleDirective)
     app.add_directive("gaknot-bibliography", GaknotBibliographyDirective)

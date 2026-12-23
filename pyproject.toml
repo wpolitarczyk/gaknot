@@ -32,6 +32,9 @@ notebooks = [
     "nbclient",
     "nbformat",
 ]
+docs = [
+    "myst-nb>=1.0",
+]
 
 [project.urls]
 "Homepage" = "https://github.com/wpolitarczyk/gaknot"
