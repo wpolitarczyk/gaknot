@@ -97,6 +97,26 @@ def canonical_bezout_coefficients(m, n):
     The negative representative for ``r`` is selected deliberately: powers
     of ``X`` and ``Y`` in the definitions of ``M`` and ``Psi`` depend on this
     convention, not merely on an arbitrary Bezout identity.
+
+    Args:
+        m: An integer greater than one.
+        n: An integer greater than one, coprime to ``m``.
+
+    Returns:
+        tuple: The pair ``(r, s)``.
+
+    Raises:
+        TypeError: If ``m`` or ``n`` is not an integer.
+        ValueError: If ``m`` or ``n`` is at most one, or they are not coprime.
+
+    Examples:
+        ::
+
+            sage: from gaknot import canonical_bezout_coefficients
+            sage: canonical_bezout_coefficients(3, 5)
+            (-3, 2)
+            sage: 3 * (-3) + 5 * 2
+            1
     """
     m = _validated_integer(m, "m")
     n = _validated_integer(n, "n")
@@ -187,6 +207,26 @@ def yanagida_involution(value):
     coefficient field supports complex conjugation, as cyclotomic fields do.
     Numerator and denominator coefficient lists are reversed and conjugated in
     ``O(d)`` time without symbolic expressions or numerical approximations.
+
+    Args:
+        value: An element of ``F(t)`` for a cyclotomic field ``F``.
+
+    Returns:
+        The image ``conjugate(value)(t^-1)`` in the same field.
+
+    Raises:
+        TypeError: If ``value`` is not in an exact univariate rational
+            function field.
+
+    Examples:
+        ::
+
+            sage: from gaknot import YanagidaTorusData
+            sage: from gaknot.invariants.torus_twisted_blanchfield import yanagida_involution
+            sage: data = YanagidaTorusData(2, 5, (4, 1))
+            sage: t, zeta = data.t, data.zeta
+            sage: yanagida_involution(t + zeta) == 1/t + zeta^-1
+            True
     """
     function_field = value.parent() if hasattr(value, "parent") else None
     if (
@@ -216,7 +256,14 @@ def yanagida_involution(value):
 
 
 def yanagida_adjoint(matrix_value):
-    r"""Return ``matrix_value^(# transpose)`` for Yanagida's involution."""
+    r"""Return ``matrix_value^(# transpose)`` for Yanagida's involution.
+
+    Args:
+        matrix_value: A matrix over ``F(t)``.
+
+    Returns:
+        The transpose with :func:`yanagida_involution` applied entrywise.
+    """
     function_field = matrix_value.base_ring()
     result = matrix(
         function_field,
@@ -266,6 +313,30 @@ def local_valuation(value, root):
     ``root`` exactly when this valuation is nonnegative, and is a local unit
     exactly when it is zero.  The zero rational function has valuation
     ``+Infinity``.
+
+    Args:
+        value: An element of ``F(t)``.
+        root: An exact root of unity in ``F``.
+
+    Returns:
+        The integer order of ``value`` at ``t = root``, or ``+Infinity``.
+
+    Raises:
+        TypeError: If ``value`` is not a rational function or ``root`` is
+            not exact.
+
+    Examples:
+        ::
+
+            sage: from gaknot import YanagidaTorusData
+            sage: from gaknot.invariants.torus_twisted_blanchfield import (
+            ....:     is_local_unit, is_regular_at, local_valuation)
+            sage: data = YanagidaTorusData(2, 5, (4, 1))
+            sage: t, zeta = data.t, data.zeta
+            sage: local_valuation((t - zeta)^2 / (t + 1), zeta)
+            2
+            sage: is_regular_at(1 / (t - zeta), zeta), is_local_unit(t, zeta)
+            (False, True)
     """
     if not hasattr(value, "numerator") or not hasattr(value, "denominator"):
         raise TypeError("value must be a rational function.")
@@ -279,12 +350,28 @@ def local_valuation(value, root):
 
 
 def is_regular_at(value, root):
-    """Return whether ``value`` defines a germ regular at ``t = root``."""
+    """Return whether ``value`` defines a germ regular at ``t = root``.
+
+    Args:
+        value: An element of ``F(t)``.
+        root: An exact root of unity in ``F``.
+
+    Returns:
+        bool: Whether :func:`local_valuation` is nonnegative.
+    """
     return local_valuation(value, root) >= 0
 
 
 def is_local_unit(value, root):
-    """Return whether ``value`` is invertible in the local ring at ``root``."""
+    """Return whether ``value`` is invertible in the local ring at ``root``.
+
+    Args:
+        value: An element of ``F(t)``.
+        root: An exact root of unity in ``F``.
+
+    Returns:
+        bool: Whether ``value`` is nonzero with valuation zero.
+    """
     _validated_exact_root(root)
     return not value.is_zero() and local_valuation(value, root) == 0
 
@@ -301,6 +388,36 @@ class YanagidaTorusData:
     of Section 5.1 of Yanagida's paper.  ``psi`` is equation (19); it is stored
     globally because its displayed expression does not actually contain the
     localization parameter ``a``.
+
+    Attributes:
+        m: The first torus parameter, the size of the matrices.
+        n: The second torus parameter, the order of the character.
+        b: The character orbit in ``(Z/nZ)^m``, with ``sum(b) = 0``.
+        coefficient_field: ``Q(zeta_n)``.
+        polynomial_ring: ``Q(zeta_n)[t]``.
+        function_field: ``Q(zeta_n)(t)``.
+        t: The generator of :attr:`polynomial_ring`.
+        zeta: The primitive root ``zeta_n``.
+        r: The canonical Bezout coefficient with ``-n < r < 0``.
+        s: The canonical Bezout coefficient with ``0 < s < m``.
+        C: Yanagida's matrix ``C``.
+        X: Yanagida's matrix ``X``.
+        Y: Yanagida's matrix ``Y``.
+        M: Yanagida's matrix ``M``.
+        psi: The matrix ``Psi_b`` of equation (19).
+
+    Examples:
+        The orbit ``(4, 1)`` on the double cover of ``T(2,5)``::
+
+            sage: from gaknot import YanagidaTorusData
+            sage: data = YanagidaTorusData(2, 5, (4, 1))
+            sage: data
+            YanagidaTorusData(m=2, n=5, b=(4, 1), r=-2, s=1)
+            sage: data.X
+            [  0 t^2]
+            [t^3   0]
+            sage: data.local_model(2).is_generic, data.local_model(1).is_generic
+            (True, False)
     """
 
     m: object
@@ -408,7 +525,14 @@ class YanagidaTorusData:
         )
 
     def local_model(self, a):
-        """Return the exact model localized at ``t = zeta_n^a``."""
+        """Return the exact model localized at ``t = zeta_n^a``.
+
+        Args:
+            a: A nonzero residue modulo ``n``.
+
+        Returns:
+            YanagidaLocalModel: The local model at ``zeta_n^a``.
+        """
         return YanagidaLocalModel(self, a)
 
 
@@ -424,7 +548,26 @@ class YanagidaLocalPairing:
     ``order`` is the representative printed in the target of Theorem 1.3.
     ``symmetric_order`` is equation (17), which is invariant under the
     involution.  They differ by ``t^(n(m-1))``, a unit in every local ring
-    considered here, and therefore generate the same local ideal.
+    considered here, and therefore generate the same local ideal.  Obtain it
+    from :attr:`YanagidaLocalModel.pairing`.
+
+    Attributes:
+        a: The residue ``a`` of the root.
+        root: The root ``zeta_n^a``.
+        presentation: The matrix ``Theta_b(a)``.
+        matrix: The matrix ``t^n Psi_b(a)``.
+        order: The order printed in Theorem 1.3.
+        symmetric_order: The involution-invariant order of equation (17).
+
+    Examples:
+        ::
+
+            sage: from gaknot import YanagidaTorusData
+            sage: pairing = YanagidaTorusData(2, 5, (4, 1)).local_model(2).pairing
+            sage: pairing
+            YanagidaLocalPairing(a=2, root=zeta5^2)
+            sage: pairing.symmetric_order
+            (-t^4 - t^3 - t^2 - t - 1)/t^2
     """
 
     a: object
@@ -460,6 +603,14 @@ class YanagidaLocalModel:
     restriction ``a not in {-b_1, ..., -b_m}``.  The :attr:`pairing` property
     enforces that restriction instead of returning a rational matrix that
     does not define the claimed local germ.
+
+    Attributes:
+        data: The global :class:`YanagidaTorusData`.
+        a: The residue ``a``, reduced modulo ``n``.
+        root: The root ``zeta_n^a``.
+        projection: The projection ``P_a`` of equation (14).
+        theta: The presentation ``Theta_b(a)``.
+        is_generic: Whether ``a`` avoids every ``-b_i``.
     """
 
     data: YanagidaTorusData
@@ -510,7 +661,23 @@ class YanagidaLocalModel:
 
     @property
     def pairing(self):
-        """Return the Theorem 1.3 pairing, rejecting exceptional roots."""
+        """Return the Theorem 1.3 pairing, rejecting exceptional roots.
+
+        Returns:
+            YanagidaLocalPairing: The local pairing at ``zeta_n^a``.
+
+        Raises:
+            ValueError: If ``a`` is congruent to some ``-b_i`` modulo ``n``.
+
+        Examples:
+            ::
+
+                sage: from gaknot import YanagidaTorusData
+                sage: YanagidaTorusData(2, 5, (4, 1)).local_model(1).pairing
+                Traceback (most recent call last):
+                ...
+                ValueError: Yanagida's pairing formula requires a not congruent to any -b_i modulo n; excluded nonzero values are [1, 4].
+        """
         if not self.is_generic:
             excluded = sorted(
                 {

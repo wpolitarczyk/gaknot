@@ -91,6 +91,21 @@ class IteratedTorusMetabelianSignatureResult:
     The expanded record is deliberate: when a total jump is unresolved, a
     caller can determine whether the gap came from Yanagida's pattern formula
     and can inspect the exact orbit that selected the exceptional root.
+
+    Attributes:
+        cable_sequence: The ``(p, q)`` pairs, innermost first.
+        orbit: The
+            :class:`~gaknot.invariants.torus_character.TorusCharacterOrbit`
+            of the outer pattern.
+        yanagida_profile: The
+            :class:`~gaknot.invariants.torus_twisted_signature.YanagidaSignatureProfile`
+            of the outer pattern.
+        companion_signature: The ordinary signature of the inner layers.
+        satellite_result: The
+            :class:`~gaknot.invariants.metabelian_satellite.Theorem419SignatureResult`.
+
+    Examples:
+        See :func:`iterated_torus_metabelian_signature_jumps`.
     """
 
     cable_sequence: tuple
@@ -205,6 +220,20 @@ class NondivisibleIteratedTorusMetabelianSignatureResult:
     nondivisible ``(p,q)`` cabling stage the satellite cover degree is not
     ``p``, so manufacturing a Yanagida profile there would assert a formula
     outside its proved domain.
+
+    Attributes:
+        cable_sequence: The ``(p, q)`` pairs, innermost first.
+        transport: The
+            :class:`~gaknot.invariants.character_transport.InducedCompanionCharacters`.
+        pattern_profile: The caller-supplied outer profile.
+        companion_results: One
+            :class:`IteratedTorusMetabelianSignatureResult` per induced
+            character.
+        satellite_result: The
+            :class:`~gaknot.invariants.metabelian_satellite.Theorem419SignatureResult`.
+
+    Examples:
+        See :func:`iterated_torus_nondivisible_signature_jumps`.
     """
 
     cable_sequence: tuple
@@ -411,6 +440,15 @@ class IteratedTorusMetabelianSignatureFunctionResult:
     ``sign_av_omega(tau(K,chi)) - sign_av_1(tau(K,chi))``
 
     by negating that value, exactly as prescribed by Theorem 4.14(b).
+
+    Attributes:
+        jump_result: The :class:`IteratedTorusMetabelianSignatureResult`.
+        character_order: The prime-power order of the character.
+        signature_function: The
+            :class:`~gaknot.invariants.metabelian_satellite.AveragedTwistedSignatureFunction`.
+
+    Examples:
+        See :func:`iterated_torus_metabelian_signature_function`.
     """
 
     jump_result: IteratedTorusMetabelianSignatureResult = field(repr=False)
@@ -523,7 +561,15 @@ class IteratedTorusMetabelianSignatureFunctionResult:
         return self.signature_function(argument)
 
     def casson_gordon_signature_difference_at(self, argument):
-        r"""Return the Casson--Gordon signature difference at ``argument``."""
+        r"""Return the Casson--Gordon signature difference at ``argument``.
+
+        Args:
+            argument: A rational number in ``[0, 1)``.
+
+        Returns:
+            Integer: ``sign_av_omega(tau) - sign_av_1(tau)``, the negative
+            of the averaged twisted signature at ``argument``.
+        """
         return -self.signature_function(argument)
 
 
@@ -531,10 +577,11 @@ def iterated_torus_metabelian_signature_jumps(knot, character):
     r"""Compute twisted signature jumps for a positive common-``p`` cable.
 
     Args:
-        knot: A one-summand positive :class:`GeneralizedAlgebraicKnot` whose
+        knot: A one-summand positive
+            :class:`~gaknot.core.gaknot.GeneralizedAlgebraicKnot` whose
             cable sequence is ``[(p,q_1),...,(p,q_l)]``.
-        character: A :class:`Character` on the ``p``-fold branched-cover
-            homology of the same structural knot.
+        character: A :class:`~gaknot.invariants.character.Character` on the
+            ``p``-fold branched-cover homology of the same structural knot.
 
     Returns:
         An :class:`IteratedTorusMetabelianSignatureResult` exposing the
@@ -557,6 +604,20 @@ def iterated_torus_metabelian_signature_jumps(knot, character):
     * the inner sequence has its ordinary Levine--Tristram signature; and
     * Theorem 4.19 is called with cover degree ``p``, winding ``p``, phase
       arguments ``a_i/q_l``, and exponent ``p/p=1``.
+
+    Examples:
+        The double cover of the ``(2,5)``-cable of the trefoil; the jump at
+        ``t=1`` stays unresolved::
+
+            sage: from gaknot import (BranchedCoverHomology, Character, GeneralizedAlgebraicKnot,
+            ....:     iterated_torus_metabelian_signature_jumps)
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 2), [[[1/5], []]])
+            sage: result = iterated_torus_metabelian_signature_jumps(K, chi)
+            sage: result.orbit.a_values, result.satellite_result.case
+            ((4, 1), 'ordinary_companion')
+            sage: result.unresolved_arguments, result.is_complete
+            ((0,), False)
     """
     if not isinstance(knot, GeneralizedAlgebraicKnot):
         raise TypeError("knot must be a GeneralizedAlgebraicKnot object.")
@@ -666,11 +727,12 @@ def iterated_torus_nondivisible_signature_jumps(
     Args:
         knot: A positive one-summand iterated torus knot with at least two
             cabling layers.
-        character: A :class:`Character` on the branched cover of ``knot``.
-            Its cover degree ``n`` and outer winding ``w`` must satisfy
-            ``n`` not dividing ``w``.
+        character: A :class:`~gaknot.invariants.character.Character` on the
+            branched cover of ``knot``.  Its cover degree ``n`` and outer
+            winding ``w`` must satisfy ``n`` not dividing ``w``.
         pattern_profile: A coverage-aware
-            :class:`TwistedSignatureJumpProfile` for the outer torus pattern
+            :class:`~gaknot.invariants.metabelian_satellite.TwistedSignatureJumpProfile`
+            for the outer torus pattern
             in the original ``n``-dimensional representation.  The profile
             must declare ``cover_degree=n``.
 
@@ -697,6 +759,25 @@ def iterated_torus_nondivisible_signature_jumps(
     forces the original cover degree away from the currently supported
     ``m=w`` situation.  The function therefore never substitutes an empty
     profile for an unknown outer contribution.
+
+    Examples:
+        The four-fold cover of the ``(2,5)``-cable of the trefoil, with the
+        outer pattern's contribution left entirely unknown; the companion
+        side is still computed::
+
+            sage: from gaknot import (BranchedCoverHomology, Character, GeneralizedAlgebraicKnot,
+            ....:     SignatureJumpGap, TwistedSignatureJumpProfile,
+            ....:     iterated_torus_nondivisible_signature_jumps)
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 4), [[[1/5], [1/3, 2/3]]])
+            sage: unknown = TwistedSignatureJumpProfile(
+            ....:     unresolved=(SignatureJumpGap(0, "outer pattern not computed"),),
+            ....:     cover_degree=4)
+            sage: result = iterated_torus_nondivisible_signature_jumps(K, chi, unknown)
+            sage: [psi.values for psi in result.induced_characters], result.phase_arguments
+            ([[1/3], [2/3]], (3/5, 2/5))
+            sage: result.satellite_result.case
+            'metabelian_companion'
     """
 
     if not isinstance(knot, GeneralizedAlgebraicKnot):
@@ -815,7 +896,8 @@ def iterated_torus_metabelian_signature_function(knot, character):
     Args:
         knot: A positive common-``p`` iterated torus knot accepted by
             :func:`iterated_torus_metabelian_signature_jumps`.
-        character: A nontrivial prime-power-order :class:`Character` on the
+        character: A nontrivial prime-power-order
+            :class:`~gaknot.invariants.character.Character` on the
             ``p``-fold branched cover of ``knot``.
 
     Returns:
@@ -834,6 +916,21 @@ def iterated_torus_metabelian_signature_function(knot, character):
         NotImplementedError: If the knot lies outside the current common-``p``
             domain or if a positive-dimensional exceptional Yanagida module
             leaves a nontrivial-root jump unresolved.
+
+    Examples:
+        Representability completes the jump at ``t=1``::
+
+            sage: from gaknot import (BranchedCoverHomology, Character, GeneralizedAlgebraicKnot,
+            ....:     iterated_torus_metabelian_signature_function)
+            sage: K = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 5)])
+            sage: chi = Character(BranchedCoverHomology(K, 2), [[[1/5], []]])
+            sage: sigma = iterated_torus_metabelian_signature_function(K, chi)
+            sage: sigma
+            IteratedTorusMetabelianSignatureFunctionResult(character_order=5)
+            sage: sigma(0), sigma(1/10)
+            (0, 2)
+            sage: sigma.casson_gordon_signature_difference_at(1/10)
+            -2
     """
     jump_result = iterated_torus_metabelian_signature_jumps(knot, character)
 
