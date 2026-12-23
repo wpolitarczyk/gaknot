@@ -68,7 +68,10 @@ make notebooks NOTEBOOK_FILE=notebooks/02_branched_covers_and_characters.ipynb
 ```
 
 The `CI Tests` workflow runs `make notebooks` on every pull request, so a
-broken example fails the check. Notebook execution is a tutorial-level smoke
+broken example fails the check. The documentation build also executes every
+notebook with the `sagemath` kernel, so the tutorial pages on the site show
+fresh outputs; results are cached in `docs/_build/.jupyter_cache` and a
+notebook is rerun only when its source changes. Notebook execution is a tutorial-level smoke
 test. The pytest suite remains
 the authoritative correctness and regression test suite; run it with
 `make test`.

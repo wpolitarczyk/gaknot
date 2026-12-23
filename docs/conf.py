@@ -57,9 +57,19 @@ exclude_patterns = ["_build"]
 # that ``expand_markers`` replaces with CHANGELOG.md, and
 # ``generate_tutorials`` copies the notebooks into ``docs/tutorials/``
 # (ignored by git) without their outputs.
+#
+# The tutorial notebooks are executed during the build, in the SageMath
+# kernel named by their metadata, so the pages show their outputs. Results are
+# cached by jupyter-cache next to the build directory, so a notebook runs
+# again only when its code changes. A cell that raises fails the build.
+# Standard error is dropped: it carries only Sage's deprecation chatter.
 
 myst_enable_extensions = ["dollarmath"]
-nb_execution_mode = "off"
+nb_execution_mode = "cache"
+nb_execution_timeout = 300
+nb_execution_raise_on_error = True
+nb_execution_show_tb = True
+nb_output_stderr = "remove"
 templates_path = []
 
 # Docstrings use Google-style sections, rendered by napoleon.
@@ -349,9 +359,10 @@ def _write_if_changed(path, text):
 def generate_tutorials(app):
     """Copy the notebooks into ``docs/tutorials/`` without their outputs.
 
-    Code cells lose their outputs and execution counts, so the pages show
-    the code as committed. Markdown links are rewritten as for the guide,
-    and the notebook index becomes ``tutorials/index.md``.
+    Code cells lose any saved outputs and execution counts; the build then
+    executes the copies (``nb_execution_mode``), so the pages show fresh
+    outputs. Markdown links are rewritten as for the guide, and the notebook
+    index becomes ``tutorials/index.md``.
     """
     TUTORIALS.mkdir(exist_ok=True)
     names = []
