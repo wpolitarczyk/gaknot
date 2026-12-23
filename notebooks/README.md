@@ -51,7 +51,10 @@ The committed notebooks intentionally contain no execution counts or saved
 outputs. This keeps reviews focused on source changes and prevents stale
 results from looking authoritative. `make prep_commit` removes outputs,
 execution counts, and transient execution metadata from every notebook in the
-repository. To execute every notebook in a fresh Sage kernel without modifying
+repository. It also undoes the changes Jupyter makes on every save
+(sources stored as lists of lines, the kernel language and the patch version
+of Python), so saving a notebook without editing it leaves no diff. A test
+checks that every committed notebook is already in this form. To execute every notebook in a fresh Sage kernel without modifying
 the files, run:
 
 ```bash
@@ -64,7 +67,9 @@ To check one notebook while editing it, use:
 make notebooks NOTEBOOK_FILE=notebooks/02_branched_covers_and_characters.ipynb
 ```
 
-Notebook execution is a tutorial-level smoke test. The pytest suite remains
+The `CI Tests` workflow runs `make notebooks` on every pull request, so a
+broken example fails the check. Notebook execution is a tutorial-level smoke
+test. The pytest suite remains
 the authoritative correctness and regression test suite; run it with
 `make test`.
 
