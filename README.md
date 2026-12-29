@@ -188,3 +188,4 @@ work.
 terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version. See [LICENSE](LICENSE) for the full text.
+Maria Marchwicka agrees to distribute her contributions to gaknot under the terms of the GNU General Public License v3.0 or later.
