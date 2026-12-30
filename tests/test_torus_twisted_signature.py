@@ -238,7 +238,7 @@ def test_minus_one_root_is_handled_without_floating_point_extension():
 
     For ``n=2`` the cyclotomic coefficient field is rational.  The residue
     nevertheless becomes a Hermitian form over ``QQbar`` after division by
-    ``r_xi(xi)=-2i``.  In this example it is hyperbolic and has jump zero.
+    ``r_xi(xi)=2i``.  In this example it is hyperbolic and has jump zero.
     """
     data = YanagidaTorusData(3, 2, (0, 0, 0))
 
@@ -249,6 +249,34 @@ def test_minus_one_root_is_handled_without_floating_point_extension():
     assert result.inertia == HermitianInertia(1, 1, 0)
     assert result.jump == 0
     assert result.residue_form == result.residue_form.conjugate_transpose()
+
+
+@pytest.mark.parametrize(
+    "b, expected_jump",
+    [((1, 1, 6), -2), ((7, 7, 2), 2), ((6, 1, 1), -2), ((2, 7, 7), 2)],
+)
+def test_minus_one_normalizer_has_the_xi_positive_sign(b, expected_jump):
+    r"""The sign at ``xi=-1`` is fixed by a definite residue form.
+
+    The test above has signature zero, so it cannot detect the sign of the
+    ``xi=-1`` normalizer.  For ``T(3,8)`` and ``b=(1,1,6)`` the residue form at
+    ``a=4`` is definite.  The value ``-2`` agrees with two independent
+    computations of the twisted signature function: the closed formula for
+    torus knots in arXiv:2612.05779 (Proposition 4.2, from a Fox-calculus
+    Blanchfield matrix) and a direct calculation of the eigenspace
+    intersection forms of the periodic monodromy on the fiber.  The
+    complex-conjugate character ``-b`` has the opposite jump at the
+    self-conjugate root ``-1``.  The trivial character cannot test this
+    sign, because its jump at ``-1`` always vanishes.
+    """
+    data = YanagidaTorusData(3, 8, b)
+
+    result = yanagida_local_signature_jump(data, 4)
+
+    assert result.root == -1
+    assert result.module_dimension == 2
+    assert abs(result.inertia.signature) == 2
+    assert result.jump == expected_jump
 
 
 def test_odd_dimensional_yanagida_matrix_can_have_cancelling_hodge_signs():

@@ -44,8 +44,10 @@ pole.  Multiplying by ``t-xi`` and evaluating at ``xi`` gives its principal
 residue form.
 
 Finally, a residue by itself has a root-dependent complex phase.  Dividing by
-the value at ``xi`` of the explicit ``xi``-positive polynomial from Example
-2.3 of the Applications paper turns it into an ordinary Hermitian matrix.
+the value at ``xi`` of an explicit ``xi``-positive polynomial (Definition 2.1
+of the Applications paper and the example after it; see
+:func:`_xi_positive_residue_value` for ``xi=-1``) turns it into an ordinary
+Hermitian matrix.
 Its inertia is calculated over ``QQbar`` using exact algebraic arithmetic;
 no floating-point eigenvalue threshold enters the result.
 
@@ -233,17 +235,26 @@ def exact_hermitian_inertia(matrix_value):
 def _xi_positive_residue_value(root, a, n):
     r"""Return ``r_xi(xi)`` for the standard ``xi``-positive polynomial.
 
-    For a nonreal root, Example 2.3 permits ``1-xi*t`` in the upper half-plane
-    and its negative in the lower half-plane.  At ``xi=-1`` it permits
-    ``i(t-1)``.  The root ``xi=1`` corresponds to ``a=0`` and is outside
-    Yanagida's hypotheses.
+    Definition 2.1 of BCP-III calls ``r`` ``xi``-positive when
+    ``theta -> (exp(-i*theta) - conj(xi)) * r(exp(i*theta))`` changes sign
+    from positive to negative as ``exp(i*theta)`` crosses ``xi``.  For a
+    nonreal root, the example following that definition gives ``1-xi*t`` in
+    the upper half-plane and its negative in the lower half-plane.
+
+    Both choices degenerate at ``xi=-1``.  There the polynomial ``-i(t-1)``
+    is ``xi``-positive: ``(t^-1+1) * (-i)(t-1) = -i(t-t^-1)`` equals
+    ``2*sin(theta)`` on the unit circle, which goes from positive to negative
+    at ``theta=pi``.  (Its negative ``i(t-1)`` is ``xi``-negative.)  The value
+    ``-i(t-1)|_{t=-1} = 2i`` is also the common limiting phase of the
+    nonreal normalizers ``1-xi^2`` and ``xi^2-1`` as ``xi -> -1``.  The root
+    ``xi=1`` corresponds to ``a=0`` and is outside Yanagida's hypotheses.
     """
     xi = QQbar(root)
     if 2 * a < n:
         return 1 - xi ** 2
     if 2 * a > n:
         return xi ** 2 - 1
-    return QQbar(-2 * I)
+    return QQbar(2 * I)
 
 
 def _specialize_regular_matrix(matrix_value, root, coefficient_field):
