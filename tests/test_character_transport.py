@@ -16,7 +16,7 @@ visible failure rather than producing an isomorphic-looking result.
 from dataclasses import FrozenInstanceError
 
 import pytest
-from sage.all import QQ
+from sage.all import QQ, ZZ
 
 from gaknot import (
     BranchedCoverHomology,
@@ -80,8 +80,17 @@ def test_two_induced_characters_are_the_two_deck_translated_copies():
     assert transport.pattern_phase_orbit.smith_coordinates == (
         (-1,),
         (-4,),
+        (-1,),
+        (1,),
     )
-    assert transport.phase_arguments == (QQ(4) / 5, QQ(1) / 5)
+    # A lift of the infection curve closes after d=n/h=2 sheets, so each
+    # phase is the character on the closed lift t_Q^(i-1)(1+t_Q^(-2))x:
+    # 4/5+4/5 and 1/5+1/5.  The single-sheet values 4/5, 1/5 of the published
+    # BCP-II Theorem 4.19 omit the deck norm (BCP corrigendum).
+    assert transport.sheet_phase_arguments == (
+        QQ(4) / 5, QQ(1) / 5, QQ(4) / 5, QQ(1) / 5,
+    )
+    assert transport.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
     assert [character.values for character in transport] == [
         [QQ(1) / 3],
         [QQ(2) / 3],
@@ -97,7 +106,41 @@ def test_two_induced_characters_are_the_two_deck_translated_copies():
         [QQ(1) / 3],
         [QQ(2) / 3],
     ]
-    assert via_method.phase_arguments == (QQ(4) / 5, QQ(1) / 5)
+    assert via_method.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
+
+
+def test_closed_lift_phases_vanish_when_cover_degree_is_prime_to_winding():
+    r"""For ``gcd(n,w)=1`` every nondivisible-branch phase is zero.
+
+    The three-fold cover of ``T(2,3;2,9)`` has ``h=1`` and ``d=3``.  The lift
+    of the infection curve closes only after all three sheets, so the phase is
+    the character on the full deck norm of ``x``, which vanishes on ``H_1``
+    (Litherland, Corollary 1 to Theorem 2).  For the character below the
+    single-sheet values are ``(1/2,0,1/2)``, so the single-sheet rule would
+    wrongly use the phase ``1/2``.
+    """
+
+    knot = GeneralizedAlgebraicKnot.iterated_torus_knot([(2, 3), (2, 9)])
+    homology = BranchedCoverHomology(knot, 3)
+    source = Character(homology, [[[QQ(1) / 2, 0], [0, 0]]])
+
+    transport = source.induced_companion_characters()
+
+    assert transport.h == 1
+    assert transport.lower_cover_degree == 3
+    assert transport.sheet_phase_arguments == (QQ(1) / 2, 0, QQ(1) / 2)
+    assert transport.phase_arguments == (0,)
+
+    # Every character satisfies the same identity, not just this one.
+    for first in (0, QQ(1) / 2):
+        for second in (0, QQ(1) / 2):
+            character = Character(homology, [[[first, second], [0, 0]]])
+            assert sum(
+                character.induced_companion_characters().sheet_phase_arguments
+            ) in ZZ
+            assert character.induced_companion_characters().phase_arguments == (
+                0,
+            )
 
 
 def test_outer_pattern_phase_api_can_return_the_complete_deck_orbit():
@@ -106,9 +149,10 @@ def test_outer_pattern_phase_api_can_return_the_complete_deck_orbit():
     For the four-fold cover of ``T(2,5)``, the homology is ``Z/5``.  In the
     project's fixed Smith basis, the distinguished element and its first
     three translates have coordinates ``-1,-4,-1,1``.  A character taking the
-    Smith generator to ``1/5`` therefore gives phases
-    ``4/5,1/5,4/5,1/5``.  Induced transport needs only the first ``h=2`` of
-    these, whereas the standalone API deliberately exposes the full orbit.
+    Smith generator to ``1/5`` therefore gives the single-sheet values
+    ``4/5,1/5,4/5,1/5``.  In the divisible branch these are the phases.
+    Induced transport for a winding-two cable instead sums them over the
+    residue classes modulo ``h=2`` (closed lifts of the infection curve).
     """
 
     knot = GeneralizedAlgebraicKnot.torus_knot(2, 5)

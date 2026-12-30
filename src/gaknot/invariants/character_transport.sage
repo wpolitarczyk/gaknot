@@ -21,26 +21,38 @@ length ``r``.  Restricting the source character to block ``i-1`` in every
 inner layer produces ``chi_i`` in the same structural Smith bases.
 
 For a standard ``(p,q)`` cable, the infection curve is the core ``eta`` of the
-complementary solid torus and ``w=p``.  The phase in the same companion term is
-the source character evaluated on
+complementary solid torus and ``w=p``.  Put ``x = q_Q(mu_Q^(-p) eta)``, the
+distinguished torus-pattern Alexander-module generator, and ``d = n/h``.  A
+lift of ``eta`` closes only after ``d`` traversals, so the phase in the same
+companion term is the source character evaluated on the *closed* lift
 
-``t_Q^(i-1) q_Q(mu_Q^(-p) eta)``.
+``t_Q^(i-1) N_(w,d) x``,   ``N_(w,d) = sum_(k=0)^(d-1) t_Q^(-k w)``,
 
-The class without the deck translate is the distinguished torus-pattern
-Alexander-module generator.  This module obtains its exact Smith coordinates
-from :func:`torus_pattern_phase_orbit` and attaches the resulting ``h`` phase
-arguments to the transported characters.  Thus the two ordered tuples have
+as in the corrected satellite formula (Borodzik--Conway--Politarczyk,
+corrigendum to BCP-II Theorem 4.19 and BCP-III Theorem 4.3).  Since ``w``
+generates the subgroup ``hZ/nZ``, the sheets ``i-1-kw`` run over the residue
+class of ``i-1`` modulo ``h``.  The phase is therefore the sum of the
+single-sheet values ``chi(t_Q^j x)`` over ``j = i-1 (mod h)``.  It is *not* the
+single-sheet value ``chi(t_Q^(i-1) x)``, which gives the wrong Witt class when
+``d>1``.  In particular, when ``gcd(n,w)=1`` the full deck norm vanishes on
+``H_1`` and every phase is zero.  The same cycle sums appear in
+:mod:`gaknot.invariants.twisted_alexander`.
+
+This module obtains the complete single-sheet orbit from
+:func:`torus_pattern_phase_orbit` and attaches the resulting ``h`` closed-lift
+phase arguments to the transported characters.  Thus the two ordered tuples have
 the same index: ``characters[j]`` and ``phase_arguments[j]`` belong to the
 same summand of Theorem 4.19.
 """
 
 from dataclasses import dataclass, field
 
-from sage.all import Integer, gcd
+from sage.all import QQ, Integer, gcd
 
 from gaknot.core.gaknot import GeneralizedAlgebraicKnot
 from gaknot.invariants.H1_branched_cover import BranchedCoverHomology
 from gaknot.invariants.character import Character
+from gaknot.utils.utility import mod_one
 from gaknot.invariants.torus_character import (
     TorusPatternPhaseOrbit,
     torus_pattern_phase_orbit,
@@ -78,10 +90,11 @@ def outer_torus_pattern_phase_orbit(
     its unique homology copy, and checks that independently computed Smith
     factors agree with the structural homology layer.
 
-    The default returns the complete orbit of length equal to the branched
-    cover degree.  Passing ``gcd(n,p)`` gives exactly the phases required by
-    the nondivisible branch of Theorem 4.19; passing ``n`` gives the phases in
-    the divisible branch.
+    The default returns the complete single-sheet orbit of length equal to
+    the branched cover degree.  In the divisible branch of Theorem 4.19 these
+    are the phases.  In the nondivisible branch the phases are sums of these
+    values over each residue class modulo ``gcd(n,p)``; see
+    :attr:`InducedCompanionCharacters.phase_arguments`.
     """
 
     if not isinstance(character, Character):
@@ -218,7 +231,7 @@ class InducedCompanionCharacters:
         if (
             self.pattern_phase_orbit.cover_degree != self.cover_degree
             or self.pattern_phase_orbit.p != self.winding
-            or self.pattern_phase_orbit.orbit_length != self.h
+            or self.pattern_phase_orbit.orbit_length != self.cover_degree
         ):
             raise ValueError(
                 "pattern_phase_orbit has incompatible cover, winding, or "
@@ -253,10 +266,29 @@ class InducedCompanionCharacters:
         return tuple(Integer(index) for index in range(int(self.h)))
 
     @property
-    def phase_arguments(self):
-        r"""Return ``chi(t_Q^j q_Q(mu_Q^(-w) eta))`` for ``j=0,...,h-1``."""
+    def sheet_phase_arguments(self):
+        r"""Return the single-sheet values ``chi(t_Q^j x)``, ``j=0,...,n-1``.
+
+        Here ``x = q_Q(mu_Q^(-w) eta)``.  These are diagnostic data; the
+        satellite formula uses :attr:`phase_arguments`.
+        """
 
         return self.pattern_phase_orbit.phase_arguments
+
+    @property
+    def phase_arguments(self):
+        r"""Return the closed-lift phases ``chi(t_Q^j N_(w,d) x)``, ``j<h``.
+
+        With ``N_(w,d) = sum_(k<d) t_Q^(-k w)`` and ``d=n/h``, the sheets
+        ``j-kw`` run over the residue class of ``j`` modulo ``h``.  The phase
+        is therefore the sum of the single-sheet values on that class.
+        """
+
+        sheets = self.pattern_phase_orbit.phase_arguments
+        h = int(self.h)
+        return tuple(
+            mod_one(sum(sheets[j::h], QQ(0))) for j in range(h)
+        )
 
     def __len__(self):
         """Return the number ``h`` of induced characters."""
@@ -419,7 +451,7 @@ def induced_companion_characters(character, component_index=0):
     pattern_phase_orbit = outer_torus_pattern_phase_orbit(
         character,
         component_index,
-        orbit_length=h,
+        orbit_length=cover_degree,
     )
     return InducedCompanionCharacters(
         source_character=character,

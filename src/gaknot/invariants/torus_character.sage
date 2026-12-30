@@ -29,7 +29,10 @@ The second public factory, :func:`torus_pattern_phase_orbit`, uses the same
 companion and Smith bases for an arbitrary cyclic-cover degree.  It evaluates
 a character on the class of ``mu^(-p) eta`` for the standard ``(p,q)`` cable
 and on its deck translates.  These exact ``Q/Z`` values are the phase
-arguments in BCP-II, Theorem 4.19, including its nondivisible-winding branch.
+arguments in the divisible branch of BCP-II, Theorem 4.19.  In the
+nondivisible branch, the corrected formula evaluates the character on closed
+lifts, i.e. on sums of these values over residue classes modulo
+``gcd(cover_degree,p)``; see :mod:`gaknot.invariants.character_transport`.
 """
 
 from dataclasses import dataclass

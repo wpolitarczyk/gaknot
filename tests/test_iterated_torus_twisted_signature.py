@@ -499,13 +499,20 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     the outer ``(2,5)`` pattern from the four-cover fixture leaves the trefoil
     in its double cover.  Character transport produces, in theorem order,
 
-    ``chi_1=(1/3), phase_1=4/5`` and
-    ``chi_2=(2/3), phase_2=1/5``.
+    ``chi_1=(1/3), phase_1=3/5`` and
+    ``chi_2=(2/3), phase_2=2/5``.
+
+    The phases are closed-lift values.  The outer generator's single-sheet
+    orbit in the four-cover is ``(4/5,1/5,4/5,1/5)``, and ``d=n/h=2``, so each
+    lift of the infection curve closes after two sheets:
+    ``phase_1 = 4/5+4/5`` and ``phase_2 = 1/5+1/5`` modulo one.  (The
+    single-sheet values ``4/5,1/5`` from the published Theorem 4.19 give the
+    wrong Witt class; see the BCP corrigendum.)
 
     The two characters give Yanagida orbit vectors ``(2,1)`` and ``(1,2)``.
     Both trefoil calculations have only Yanagida's unresolved root ``t=1``;
-    the outer phase substitutions move those gaps to arguments ``1/5`` and
-    ``4/5``, respectively.  The synthetic jump at ``1/7`` represents a
+    the outer phase substitutions move those gaps to arguments ``2/5`` and
+    ``3/5``, respectively.  The synthetic jump at ``1/7`` represents a
     separately computed outer-pattern contribution and must pass through
     unchanged.  Checking each intermediate record makes a phase permutation,
     character reuse, or silently discarded coverage gap visible immediately.
@@ -551,7 +558,10 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
         [QQ(1) / 3],
         [QQ(2) / 3],
     ]
-    assert result.phase_arguments == (QQ(4) / 5, QQ(1) / 5)
+    assert result.transport.sheet_phase_arguments == (
+        QQ(4) / 5, QQ(1) / 5, QQ(4) / 5, QQ(1) / 5,
+    )
+    assert result.phase_arguments == (QQ(3) / 5, QQ(2) / 5)
     assert len(result.companion_results) == 2
     assert all(
         companion.cable_sequence == ((2, 3),)
@@ -586,7 +596,7 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     assert theorem_result.h == 2
 
     # Here the substitution exponent is w/h=1.  Pulling the root-zero gaps
-    # back by phases 4/5 and 1/5 therefore sends them to 1/5 and 4/5.  Build
+    # back by phases 3/5 and 2/5 therefore sends them to 2/5 and 3/5.  Build
     # the expected summands from the raw profiles to verify the association,
     # not merely the unordered set of final gap locations.
     expected_summands = tuple(
@@ -603,15 +613,15 @@ def test_nondivisible_stage_pairs_each_induced_profile_with_its_phase():
     assert result.companion_summands == expected_summands
     assert [
         summand.unresolved_arguments for summand in result.companion_summands
-    ] == [(QQ(1) / 5,), (QQ(4) / 5,)]
+    ] == [(QQ(2) / 5,), (QQ(3) / 5,)]
 
     # Only the explicitly supplied pattern jump is known.  The two companion
     # gaps remain unresolved in the total instead of being treated as zeros.
     assert result.total_profile.known_jumps == ((QQ(1) / 7, 2),)
-    assert result.unresolved_arguments == (QQ(1) / 5, QQ(4) / 5)
+    assert result.unresolved_arguments == (QQ(2) / 5, QQ(3) / 5)
     assert not result.is_complete
-    with pytest.raises(NotImplementedError, match="argument 1/5"):
-        result.total_profile.jump_at(QQ(1) / 5)
+    with pytest.raises(NotImplementedError, match="argument 2/5"):
+        result.total_profile.jump_at(QQ(2) / 5)
 
 
 def test_nondivisible_result_is_an_immutable_diagnostic_record():
