@@ -183,6 +183,8 @@ slice knot examples.
 The current `src/gaknot/legacy/compute_signature.sage` retains part of that
 work.
 
+Mateusz Kujawski and Weronika Obcowska agree to distribute their contributions to gaknot under the terms of the GNU General Public License v3.0 or later.
+
 ## License
 
 `gaknot` is free software: you can redistribute it and/or modify it under the
